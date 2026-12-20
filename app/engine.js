@@ -333,6 +333,27 @@ const shuffle = (arr) => {
 // ---------- the player ----------
 let run = null; // current unit run; set to null when stopped
 
+// ----- letter tracing ("ghuntvu") -----
+// Strokes on a 400 × 300 page with four writing lines (top 45, middle 130, base 228, bottom 275).
+const TRACE = {
+  b: { color: '#2f6fe0', strokes: ['M175 45 L175 228', 'M175 174 C188 138 256 128 258 180 C260 232 200 240 175 212'],
+    how: 'Down the stick, then up and around!', start: 'b starts at the top of the stick!' },
+  d: { color: '#e03131', strokes: ['M240 152 C222 126 146 128 144 180 C142 232 214 240 240 212', 'M240 45 L240 228'],
+    how: 'Around like a c, then down the stick!', start: 'd starts like a c!' },
+};
+const TRACE_SAY = {
+  full: 'Now you! Start at the green dot.',
+  dotted: 'Again! Follow the dots.',
+  start: 'Only the green dot helps you now.',
+  free: (ch) => `All by yourself! Write ${ch}.`,
+  dot: 'Start at the green dot!',
+};
+export const TRACE_LEVELS = ['full', 'full', 'dotted', 'start', 'free'];
+const traceLines = (st) => {
+  const t = TRACE[st.letter];
+  return [`Let's write ${st.letter}! Watch me first.`, t.how, t.start, TRACE_SAY.full, TRACE_SAY.dotted, TRACE_SAY.start, TRACE_SAY.free(st.letter), TRACE_SAY.dot];
+};
+
 export function stopUnit() {
   if (!run) return;
   run.stopped = true;
@@ -348,7 +369,7 @@ export async function playUnit(root, unit, ctx) {
   run = me;
   prefetch([
     ...PRAISE, ...OOPS,
-    ...unit.steps.flatMap((st) => [st.say, st.hint, ...(st.beats || []).map((b) => b.say), ...(st.answer && st.letters ? st.answer.map((l) => SOUNDS[l]) : [])]),
+    ...unit.steps.flatMap((st) => [st.say, st.hint, ...(st.beats || []).map((b) => b.say), ...(st.answer && st.letters ? st.answer.map((l) => SOUNDS[l]) : []), ...(st.type === 'trace' ? traceLines(st) : [])]),
   ]);
 
   root.innerHTML = `
@@ -1162,7 +1183,141 @@ export async function playUnit(root, unit, ctx) {
     });
   }
 
-  const RUN = { teach, tap, drag, order, mission, choose, count, match, hop, build, sentence, blend };
+  // Trace a letter with a finger, several times, with less help each round (step.levels).
+  // Each stroke must start at its start point and follow the line in the right direction.
+  async function trace(step) {
+    const g = me.gen;
+    const gone = () => me.stopped || g !== me.gen;
+    const t = TRACE[step.letter];
+    const levels = step.levels || TRACE_LEVELS;
+    scene([], 'trace');
+    actions.innerHTML = '';
+    const NS = 'http://www.w3.org/2000/svg';
+    const mk = (tag, attrs, parent) => {
+      const el = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      parent.appendChild(el);
+      return el;
+    };
+    const svg = mk('svg', { viewBox: '0 0 400 300', class: 'trace' }, stage);
+    for (const [y, c] of [[45, '#a9c1ff'], [130, '#ffb8b8'], [228, '#ffb8b8'], [275, '#a9c1ff']]) mk('line', { x1: 14, x2: 386, y1: y, y2: y, stroke: c, 'stroke-width': 2 }, svg);
+    const layer = mk('g', {}, svg);
+    // Points along each stroke, every 5 units, in writing order.
+    const strokes = t.strokes.map((d) => {
+      const path = mk('path', { d, fill: 'none' }, layer);
+      const len = path.getTotalLength();
+      const pts = [];
+      for (let l = 0; l <= len; l += 5) { const q = path.getPointAtLength(l); pts.push([q.x, q.y]); }
+      const end = path.getPointAtLength(len);
+      pts.push([end.x, end.y]);
+      return { d, pts, len };
+    });
+    const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const toSvg = (e) => {
+      const m = svg.getScreenCTM().inverse();
+      return [e.clientX * m.a + e.clientY * m.c + m.e, e.clientX * m.b + e.clientY * m.d + m.f];
+    };
+    const arrow = (s, at, parent) => {
+      const k = Math.min(s.pts.length - 2, Math.round(s.pts.length * at));
+      const [x1, y1] = s.pts[k]; const [x2, y2] = s.pts[k + 1];
+      const deg = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+      mk('path', { d: 'M-9 -9 L5 0 L-9 9', fill: 'none', stroke: '#7c8db5', 'stroke-width': 4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', transform: `translate(${x1} ${y1}) rotate(${deg})` }, parent);
+    };
+
+    // Round 1 starts with a demo: a dot writes the letter while the voice explains.
+    if (levels[0] === 'full') {
+      await waitFor(talk(`Let's write ${step.letter}! Watch me first.`));
+      if (gone()) return;
+      const demo = mk('g', {}, layer);
+      strokes.forEach((s) => mk('path', { d: s.d, fill: 'none', stroke: '#e3e8f5', 'stroke-width': 26, 'stroke-linecap': 'round' }, demo));
+      const said = talk(t.how);
+      for (const s of strokes) {
+        const ink = mk('path', { d: s.d, fill: 'none', stroke: t.color, 'stroke-width': 14, 'stroke-linecap': 'round', 'stroke-dasharray': s.len, 'stroke-dashoffset': s.len }, demo);
+        const pen = mk('circle', { r: 11, fill: '#2bb673' }, demo);
+        const t0 = performance.now();
+        await waitFor(new Promise((done) => {
+          const tick = (now) => {
+            if (gone()) return done();
+            const f = Math.min(1, (now - t0) / 1400);
+            ink.setAttribute('stroke-dashoffset', s.len * (1 - f));
+            const [x, y] = s.pts[Math.round(f * (s.pts.length - 1))];
+            pen.setAttribute('cx', x); pen.setAttribute('cy', y);
+            if (f < 1) requestAnimationFrame(tick); else done();
+          };
+          requestAnimationFrame(tick);
+        }));
+        pen.remove();
+        if (gone()) return;
+      }
+      await waitFor(said);
+      await waitFor(sleep(500));
+      if (gone()) return;
+      demo.remove();
+    }
+
+    let missed = false;
+    for (const level of levels) {
+      if (gone()) return;
+      layer.innerHTML = '';
+      const guide = mk('g', {}, layer);
+      if (level === 'full') {
+        strokes.forEach((s) => mk('path', { d: s.d, fill: 'none', stroke: '#e3e8f5', 'stroke-width': 26, 'stroke-linecap': 'round' }, guide));
+        strokes.forEach((s) => arrow(s, 0.3, guide));
+      } else if (level === 'dotted') {
+        strokes.forEach((s) => mk('path', { d: s.d, fill: 'none', stroke: '#b9c3de', 'stroke-width': 7, 'stroke-linecap': 'round', 'stroke-dasharray': '0.1 16' }, guide));
+      }
+      const say = level === 'free' ? TRACE_SAY.free(step.letter) : TRACE_SAY[level];
+      talk(say);
+      const tol = level === 'free' || level === 'start' ? 42 : 34;
+      for (let si = 0; si < strokes.length; si++) {
+        const s = strokes[si];
+        const dot = mk('circle', { cx: s.pts[0][0], cy: s.pts[0][1], r: 13, fill: '#2bb673', class: 'trace-dot' }, layer);
+        if (level === 'free') dot.style.display = 'none';
+        const ok = await waitFor(new Promise((done) => {
+          let k = 0;
+          let ink = null;
+          let line = '';
+          svg.onpointerdown = (e) => {
+            const p = toSvg(e);
+            if (dist(p, s.pts[k]) < (k === 0 ? 44 : tol)) {
+              svg.setPointerCapture?.(e.pointerId);
+              line = `M${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
+              ink = mk('path', { d: line, fill: 'none', stroke: t.color, 'stroke-width': 14, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, layer);
+              return;
+            }
+            if (k > 0) return;
+            if (!missed) { missed = true; me.mistakes++; }
+            me.first ??= 'wrong start';
+            dot.style.display = '';
+            dot.classList.remove('pulse'); void dot.getBBox(); dot.classList.add('pulse');
+            sfx.bad();
+            talk(level === 'free' ? t.start : TRACE_SAY.dot);
+          };
+          svg.onpointermove = (e) => {
+            if (!ink) return;
+            const p = toSvg(e);
+            line += ` L${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
+            ink.setAttribute('d', line);
+            for (let j = Math.min(s.pts.length - 1, k + 14); j > k; j--) {
+              if (dist(p, s.pts[j]) < tol) { k = j; break; }
+            }
+            if (k >= s.pts.length - 3) { ink = null; done(true); }
+          };
+          svg.onpointerup = svg.onpointercancel = () => { ink = null; };
+        }));
+        if (gone() || ok !== true) return;
+        me.first ??= 'traced';
+        dot.remove();
+        sfx.pop();
+      }
+      svg.onpointerdown = svg.onpointermove = svg.onpointerup = null;
+      sfx.good();
+      await waitFor(talk(praise()));
+      await waitFor(sleep(400));
+    }
+  }
+
+  const RUN = { teach, tap, drag, order, mission, choose, count, match, hop, build, sentence, blend, trace };
 
   // ----- play all steps -----
   // Each question step is logged (first try right or not) for the parent report.

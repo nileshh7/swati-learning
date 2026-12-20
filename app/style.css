@@ -1,3 +1,5 @@
+@font-face { font-family: 'Andika'; font-weight: 400; font-display: swap; src: url(fonts/andika-400.woff2) format('woff2'); }
+@font-face { font-family: 'Andika'; font-weight: 700 900; font-display: swap; src: url(fonts/andika-700.woff2) format('woff2'); }
 :root {
   --sky: #bde9ff;
   --sky2: #e8f7ff;
@@ -6,7 +8,7 @@
   --go-dark: #e04848;
   --star: #ffd23f;
   --radius: 28px;
-  font-family: 'Baloo 2', 'Comic Sans MS', 'Trebuchet MS', sans-serif;
+  font-family: 'Andika', 'Trebuchet MS', sans-serif;
   color: var(--ink);
 }
 
@@ -371,7 +373,7 @@ h1, h2 { margin: 0; line-height: 1.1; }
 .btn-small { font-size: 18px; padding: 8px 20px; }
 .report { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; user-select: text; }
 .r-card { background: #fff; border-radius: 20px; padding: 18px 20px; box-shadow: 0 6px 0 rgba(0,0,0,.08); font-family: system-ui, sans-serif; }
-.r-card h2 { font-family: 'Baloo 2', sans-serif; font-size: 28px; }
+.r-card h2 { font-family: 'Andika', sans-serif; font-size: 28px; }
 .r-card h3 { margin: 18px 0 6px; }
 .r-date { color: #7a7f95; margin: 4px 0 12px; }
 .r-table { width: 100%; border-collapse: collapse; font-size: 15px; }
@@ -453,3 +455,9 @@ h1, h2 { margin: 0; line-height: 1.1; }
 .nav-btn { width: 46px; height: 46px; font-size: 20px; flex: none; }
 .nav-btn:disabled { opacity: .3; pointer-events: none; }
 .nav-btn[hidden] { display: none; }
+
+/* letter tracing */
+.bg-trace { background: #fffdf5; }
+.stage svg.trace { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; }
+.trace-dot.pulse { animation: dotPulse .5s ease-in-out 3; transform-box: fill-box; transform-origin: center; }
+@keyframes dotPulse { 50% { transform: scale(1.6); } }

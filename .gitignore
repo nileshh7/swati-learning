@@ -18,3 +18,4 @@ __pycache__/
 # Made by the server itself (Gemini voice) and the Python environment
 app/voice/
 .venv/
+art/incoming/

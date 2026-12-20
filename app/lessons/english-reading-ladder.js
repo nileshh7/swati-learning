@@ -48,6 +48,7 @@ const spell = (word, e, extra) => ({
   say: `Spell ${word}. Listen: ${word}.`, show: 'Listen, then spell the word! 🔊', scene: [E('pic', e, 50, 48, 34, { p: 1 })],
   answer: word.split(''), extra: [extra],
 });
+const trace = (letter, levels) => ({ type: 'trace', letter, levels, skill: 'write', rid: `write-${letter}`, label: `write ${letter}`, want: letter, say: `Write ${letter}.` });
 const P = (w, e) => ({ w, e });
 const mission = (emoji, text) => ({ type: 'mission', emoji, say: text });
 const sideBySide = () => (Math.random() < 0.5 ? [30, 70] : [70, 30]);
@@ -121,7 +122,7 @@ export default {
   id: 'english-reading-ladder',
   title: 'Reading Ladder',
   track: true,
-  skills: { bd: 'b and d', read: 'Reading 3-letter words', spell: 'Spelling 3-letter words', sight: 'Little words (the, is, a…)', sentence: 'Tiny sentences' },
+  skills: { bd: 'b and d', read: 'Reading 3-letter words', spell: 'Spelling 3-letter words', sight: 'Little words (the, is, a…)', sentence: 'Tiny sentences', write: 'Writing b and d' },
   // Two of these (no colours) start every session from Day 2, so b and d keep coming back.
   drill: {
     perSession: 2,
@@ -229,6 +230,7 @@ export default {
     {
       id: 'bd-4', icon: '🔍', title: 'Day 7 · b and d inside words',
       steps: [
+        trace('b', ['dotted', 'free']), trace('d', ['dotted', 'free']),
         {
           type: 'teach', bg: 'paper',
           scene: [S('dog', 'card', 32, 46, 30, 30, { text: 'dog', fs: 18 }), S('bog', 'card', 68, 46, 30, 30, { text: 'bog', fs: 18 }), E('pic', '🐕', 50, 84, 16, { p: 1 })],
@@ -275,6 +277,7 @@ export default {
     {
       id: 'bd-5', icon: '🦸', title: 'Day 11 · b and d super challenge',
       steps: [
+        trace('b', ['dotted', 'free']), trace('d', ['dotted', 'free']),
         wordPick('drum', '🥁'), wordPick('door', '🚪'), wordPick('book', '📖'), wordPick('bat', '🦇'),
         startLetter('bell', '🔔'), startLetter('deer', '🦌'), startLetter('bag', '🎒'),
         endLetter('crab', '🦀'), endLetter('bread', '🍞'), findAll('b', 'bddbdb'),

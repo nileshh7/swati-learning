@@ -18,8 +18,17 @@ function findVoice() {
 // Recorded Gemini voice (app/voice/index.json maps sentence -> mp3). Sentences without a
 // recording use the browser voice for now and are reported so the server records them.
 let voiceMap = null;
+// When the server says this device is no longer logged in, go to the login page instead of
+// carrying on with the robot voice and unsaved progress.
+export function sessionLost() {
+  if (!location.pathname.startsWith('/login')) location.href = '/login';
+}
 export async function loadVoices() {
-  try { voiceMap = await (await fetch('voice/index.json', { cache: 'no-store' })).json(); } catch { voiceMap = voiceMap || {}; }
+  try {
+    const r = await fetch('voice/index.json', { cache: 'no-store' });
+    if (r.redirected && new URL(r.url).pathname === '/login') { sessionLost(); return; }
+    voiceMap = await r.json();
+  } catch { voiceMap = voiceMap || {}; }
 }
 // Her name is never sent to Google: "Super, Swati!" is recorded as "Super!".
 let privateWords = [];
@@ -58,6 +67,7 @@ async function fetchLive(key) {
   const timer = setTimeout(() => ctl.abort(), 9000);
   try {
     const r = await fetch(`/api/tts?text=${encodeURIComponent(key)}`, { signal: ctl.signal });
+    if (r.status === 401) { sessionLost(); return null; }
     const data = r.ok ? await r.json() : null;
     if (data?.file) voiceMap[key] = data.file;
     return data?.file || null;
@@ -118,7 +128,11 @@ function playFile(file) {
     let started = false;
     player.onplaying = () => { if (!started) { started = true; me.startedAt = performance.now(); } };
     player.onended = () => me.finish(true);
-    player.onerror = () => { vlog({ ev: 'audio-error', file, code: player.error?.code }); me.finish(false); };
+    player.onerror = () => {
+      vlog({ ev: 'audio-error', file, code: player.error?.code });
+      loadVoices(); // finds out whether the login has ended
+      me.finish(false);
+    };
     player.src = `voice/${file}`;
     setTimeout(() => { if (!started && !done) { vlog({ ev: 'no-start', file }); me.finish(false); } }, 4000);
     setTimeout(() => me.finish(true), 20000);

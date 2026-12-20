@@ -1,4 +1,4 @@
-import { say, playUnit, stopUnit, loadVoices, setPrivateWords, setWho } from './engine.js';
+import { say, playUnit, stopUnit, loadVoices, setPrivateWords, setWho, sessionLost } from './engine.js';
 import { LESSONS, EXTRAS } from './lessons/index.js';
 
 const ISLANDS = [
@@ -40,6 +40,7 @@ async function api(path, method = 'GET', body) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await r.json().catch(() => ({}));
+  if (r.status === 401 && path !== 'me') sessionLost();
   if (!r.ok) throw Object.assign(new Error(data.error || `${path}: ${r.status}`), { status: r.status });
   return data;
 }

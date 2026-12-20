@@ -36,6 +36,8 @@ SHEETS = {
     17: "bat-up ball-red drum-front drumstick letter-b letter-d bed-side bed-word thumbs-bed",
     18: "mithu mithu-talk mithu-jump mithu-thumbs mithu-point mithu-think mithu-oops mithu-clap mithu-wave",
     19: "isle-math isle-english isle-phonics isle-hindi isle-evs isle-writing isle-computer isle-ladder isle-treasure",
+    20: "six-apples box net star stick-one stick-bundle marble plate-empty bowl-empty",
+    21: "cat-run cat-sleep girl-read dog-ball boy-kick girl-apple family-park woman-drive woman-fix",
 }
 SIZE = 360  # pictures are traced at this size (longest side)
 CONFIG = vtracer.Config(filter_speckle=6, color_precision=6, layer_difference=24, corner_threshold=60,

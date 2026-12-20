@@ -646,3 +646,58 @@ svg.ic.good { color: #2fb86b; } svg.ic.dim { color: #b9c0d0; }
   .today-btn .t-icon { font-size: 40px; }
 }
 .today-btn .t-go { display: grid; place-items: center; font-size: 26px; }
+
+/* helper picture inside the speech bubble (b = bat + ball, d = drum + stick) */
+.prompt img.hint-pic { width: 2.6em; height: 2.6em; float: left; margin: -4px 10px -4px -4px; animation: item-in .5s cubic-bezier(.3,1.5,.5,1); }
+.digit { display: inline-block; font-weight: 800; color: #ff8a3d; line-height: 1; -webkit-text-stroke: .04em #2b2d42; text-shadow: 0 .05em 0 rgba(0,0,0,.15); }
+/* a sleeping animal: slow breathing and little z's floating up */
+.item.anim-sleep img.pic { animation: breathe 2.6s ease-in-out infinite; transform-origin: 50% 100%; filter: saturate(.9); }
+@keyframes breathe { 50% { transform: scale(1.03, .97); } }
+.item.anim-sleep::after {
+  content: 'z'; position: absolute; right: 8%; top: 4%; font-size: .32em; font-weight: 800; color: #7c5cff;
+  animation: zzz 2.4s ease-out infinite;
+}
+@keyframes zzz { 0% { transform: translate(0, 0) scale(.6); opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(40%, -120%) scale(1.3); opacity: 0; } }
+
+/* ===== Round 2 art ===== */
+/* Mithu the parrot as the buddy */
+.buddy { font-size: 74px; }
+.buddy img.mascot { width: 1.15em; height: 1.15em; filter: drop-shadow(0 4px 0 rgba(43,45,66,.12)); }
+.play-main.side .buddy { font-size: 150px; }
+.play-main.side .buddy img.mascot { transform: scaleX(-1); }
+@media (max-width: 480px) { .buddy { font-size: 64px; } }
+.done-buddy { font-size: 150px; }
+.done-buddy img.mascot { width: 1em; height: 1em; }
+.map-hint { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.hint-mithu { font-size: 64px; line-height: 1; animation: bob 3s ease-in-out infinite; }
+.hint-mithu img.pic { display: block; }
+
+/* painted backgrounds behind the scenes */
+.bg-park { background: #bfe6ff url(backgrounds/park.webp) center / cover no-repeat; }
+.bg-room { background: #fff3e0 url(backgrounds/room.webp) center / cover no-repeat; }
+.bg-sky { background: #c9eaff url(backgrounds/sky.webp) center / cover no-repeat; }
+.bg-sea { background: #bfe9ff url(backgrounds/sea.webp) center / cover no-repeat; }
+.bg-run { background: #bfe6ff url(backgrounds/park.webp) center / cover no-repeat; }
+
+/* islands on the map */
+.island { padding: 12px 10px 14px; overflow: visible; }
+.island .emoji { font-size: 120px; line-height: 1; margin: -6px auto 2px; }
+.island .emoji img.isle { width: 1em; height: 1em; display: block; margin: 0 auto; filter: drop-shadow(0 6px 0 rgba(0,0,0,.12)); }
+@media (max-width: 480px) { .island .emoji { font-size: 104px; } }
+.today-btn .t-icon { font-size: 60px; line-height: 1; }
+.today-btn .t-icon img.pic { display: block; width: 1em; height: 1em; }
+.title-emoji img.pic { width: 1.1em; height: 1.1em; }
+
+/* maths things drawn in code get the same thick outline as the drawings */
+.shape-img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.shape.plate, .shape.bowl { background: none !important; box-shadow: none !important; border-radius: 0; }
+.shape.plate img, .shape.bowl img { filter: drop-shadow(0 4px 0 rgba(0,0,0,.1)); }
+.shape.stick { background: linear-gradient(90deg, #f1c27d, #f9dcaa 55%, #efbd76); border: max(2px, calc(var(--u) * .45)) solid #2b2d42; box-shadow: none; }
+.shape.bundle i { background: linear-gradient(90deg, #f1c27d, #f9dcaa 55%, #efbd76); border: max(1.5px, calc(var(--u) * .35)) solid #2b2d42; }
+.shape.bundle em { background: #e5484d; border: max(1.5px, calc(var(--u) * .3)) solid #2b2d42; border-radius: 99px; }
+.shape.bead, .shape.abacus .ab-bead { border: max(1.5px, calc(var(--u) * .4)) solid #2b2d42; }
+.shape.tower i, .shape.scoop, .shape.book, .shape.bogie .car { border: max(2px, calc(var(--u) * .45)) solid #2b2d42; }
+.shape.bogie .wheel { border: max(2px, calc(var(--u) * .4)) solid #2b2d42; }
+.shape.table .t-top, .shape.table .t-leg, .shape.shelf .sh-side, .shape.shelf .sh-plank { border: max(1.5px, calc(var(--u) * .4)) solid #2b2d42; }
+.shape.pencil .body, .shape.pencil .eraser { border-top: max(1.5px, calc(var(--u) * .4)) solid #2b2d42; border-bottom: max(1.5px, calc(var(--u) * .4)) solid #2b2d42; }
+.shape.box, .box-front i { border: max(2px, calc(var(--u) * .45)) solid #2b2d42; }

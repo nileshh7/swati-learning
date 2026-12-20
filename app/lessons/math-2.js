@@ -231,7 +231,7 @@ export default {
 
     // 7 ─────────────────────────────────────────────
     {
-      id: 'tens-plus-ones', icon: '➕', title: 'Tens + Ones',
+      id: 'tens-plus-ones', icon: '🥢', title: 'Tens + Ones',
       steps: [
         {
           type: 'teach', bg: 'paper',
@@ -337,7 +337,7 @@ export default {
         { type: 'choose', bg: 'paper', say: 'Which sign goes here?', scene: compare('18', '14'), options: ['<', '>', '='], answer: '>', hint: 'The open mouth faces the bigger number, 18!' },
         { type: 'choose', bg: 'paper', say: 'And here?', scene: compare('8', '8'), options: ['<', '>', '='], answer: '=', hint: 'They are the same!' },
         { type: 'choose', bg: 'paper', say: 'One more! Which sign?', scene: compare('16', '6'), options: ['<', '>', '='], answer: '>', hint: 'A two-digit number is always bigger than a one-digit number!' },
-        { type: 'mission', emoji: '🃏', say: 'Mission! Write two numbers on paper. Ask Papa which one is greater, and check if he is right!' },
+        { type: 'mission', emoji: '📝', say: 'Mission! Write two numbers on paper. Ask Papa which one is greater, and check if he is right!' },
       ],
     },
 
@@ -385,7 +385,7 @@ export default {
             {
               bg: 'paper',
               scene: [card('a', '18', 22, 30, 18, 24), card('b', '15', 50, 50, 18, 24), card('c', '7', 78, 70, 18, 24)],
-              say: 'Descending order means greatest to smallest. Like going DOWN a slide!', label: L('DESCENDING ⬇', 50, 90, ORANGE),
+              say: 'Descending order means greatest to smallest. Like going DOWN a slide!', label: L('DESCENDING ↓', 50, 90, ORANGE),
             },
           ],
         },

@@ -165,7 +165,7 @@ p#msg{color:#d94141;min-height:1.3em;margin:8px 0 0;font-weight:700} .or{display
 @keyframes bob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-6px) rotate(2deg)}}
 @keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
 </style></head><body>
-<div class="card" id="card"><div class="hero"><img src="/app/pictures/books.svg" alt=""></div>
+<div class="card" id="card"><div class="hero"><img src="/app/pictures/mithu-wave.svg" alt=""></div>
 <form id="f"><h1>Who is playing?</h1><p class="sub">Type your name and PIN</p>
 <input id="u" placeholder="Username" autocomplete="username" autocapitalize="none" required>
 <input id="p" type="password" placeholder="PIN or password" autocomplete="current-password" required>

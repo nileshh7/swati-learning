@@ -5,6 +5,8 @@ const E = (id, e, x, y, s, more = {}) => ({ id, e, x, y, s, ...more });
 const S = (id, shape, x, y, w, h, more = {}) => ({ id, shape, x, y, w, h, ...more });
 // One to three emoji side by side as the picture.
 const pic = (...emoji) => emoji.map((e, k) => E(`p${k}`, e, 50 + (k - (emoji.length - 1) / 2) * 30, 50, emoji.length > 2 ? 26 : 34, { p: 1 }));
+// One drawing that shows the whole action of the sentence.
+const act = (e) => [E('p0', e, 50, 50, 44, { p: 1 })];
 const card = (id, text, x, sub) => S(id, 'card', x, 48, 20, 40, { text, sub, fs: 18 });
 
 export const LEVELS = {
@@ -36,17 +38,17 @@ export default {
         },
 
         // Level 1 — short word order
-        { type: 'sentence', level: 1, say: 'Put the words in the right order.', scene: pic('🐈', '💨'), answer: ['The', 'cat', 'runs'] },
+        { type: 'sentence', level: 1, say: 'Put the words in the right order.', scene: [E('p0', '#cat-run', 50, 50, 44, { p: 1 })], answer: ['The', 'cat', 'runs'] },
         { type: 'sentence', level: 1, say: 'Make a sentence!', scene: pic('😋', '🥭'), answer: ['I', 'like', 'mangoes'] },
         { type: 'sentence', level: 1, say: 'Make a sentence about the dog.', scene: pic('🐕'), answer: ['The', 'dog', 'is', 'big'] },
 
         // Level 2 — reading: which sentence matches the picture
         {
-          type: 'choose', level: 2, say: 'Which sentence tells about the picture? Read and tap.', scene: pic('🐶', '⚽'),
+          type: 'choose', level: 2, say: 'Which sentence tells about the picture? Read and tap.', scene: act('#dog-ball'),
           options: ['The dog is sleeping.', 'The dog is playing with a ball.', 'The cat is eating.'], answer: 'The dog is playing with a ball.',
         },
         {
-          type: 'choose', level: 2, say: 'Which sentence matches this picture?', scene: pic('👧', '📖'),
+          type: 'choose', level: 2, say: 'Which sentence matches this picture?', scene: act('#girl-read'),
           options: ['The boy is reading.', 'The girl is singing.', 'The girl is reading a book.'], answer: 'The girl is reading a book.',
         },
 
@@ -57,27 +59,27 @@ export default {
           hint: 'A sentence starts with a capital letter and ends with a full stop.',
         },
         {
-          type: 'choose', level: 3, say: 'Which one is written correctly?', scene: pic('👧', '👋'),
+          type: 'choose', level: 3, say: 'Which one is written correctly?', scene: [E('p0', '🗣️', 50, 50, 40, { p: 1 })],
           options: ['my name is Riya.', 'My name is Riya', 'My name is Riya.'], answer: 'My name is Riya.',
           hint: 'Capital letter at the start, full stop at the end!',
         },
 
         // Level 4 — longer sentences with a full stop tile
-        { type: 'sentence', level: 4, say: 'Make a sentence. Do not forget the full stop!', scene: pic('👧', '📖'), answer: ['The', 'girl', 'is', 'reading', 'a', 'book', '.'] },
-        { type: 'sentence', level: 4, say: 'Make a sentence about the park.', scene: pic('👨‍👩‍👧', '🛝'), answer: ['We', 'went', 'to', 'the', 'park', '.'] },
+        { type: 'sentence', level: 4, say: 'Make a sentence. Do not forget the full stop!', scene: act('#girl-read'), answer: ['The', 'girl', 'is', 'reading', 'a', 'book', '.'] },
+        { type: 'sentence', level: 4, say: 'Make a sentence about the park.', scene: act('#family-park'), answer: ['We', 'went', 'to', 'the', 'park', '.'] },
         { type: 'sentence', level: 4, say: 'Make a sentence about the sun.', scene: pic('☀️', '🥵'), answer: ['The', 'sun', 'is', 'very', 'hot', '.'] },
 
         // Level 5 — picture sentence with extra words that do not belong
         {
-          type: 'sentence', level: 5, say: 'Look at the picture. Some words do not belong. Make the right sentence.', scene: pic('👧', '🍎'),
+          type: 'sentence', level: 5, say: 'Look at the picture. Some words do not belong. Make the right sentence.', scene: act('#girl-apple'),
           answer: ['The', 'girl', 'is', 'eating', 'an', 'apple', '.'], extra: ['boy', 'sleeping'],
         },
         {
-          type: 'sentence', level: 5, say: 'Make a sentence about the picture.', scene: pic('👦', '⚽'),
+          type: 'sentence', level: 5, say: 'Make a sentence about the picture.', scene: act('#boy-kick'),
           answer: ['The', 'boy', 'is', 'kicking', 'a', 'ball', '.'], extra: ['girl', 'eating'],
         },
         {
-          type: 'sentence', level: 5, say: 'One more! What is the cat doing?', scene: pic('🐈', '😴'),
+          type: 'sentence', level: 5, say: 'One more! What is the cat doing?', scene: [E('p0', '#cat-sleep', 50, 52, 44, { p: 1, anim: 'sleep' })],
           answer: ['The', 'cat', 'is', 'sleeping', '.'], extra: ['dog', 'running'],
         },
 
@@ -95,11 +97,11 @@ export default {
 
         // Level 7 — the flat tyre story from her worksheet, one sentence per picture
         {
-          type: 'sentence', level: 7, say: 'Story time! Picture 1. Make the first sentence of the story.', scene: pic('👩', '🚗'),
+          type: 'sentence', level: 7, say: 'Story time! Picture 1. Make the first sentence of the story.', scene: act('#woman-drive'),
           answer: ['First', 'she', 'drove', 'the', 'car', '.'], extra: ['Then', 'Finally'],
         },
         {
-          type: 'sentence', level: 7, say: 'Picture 2. A nail went into the tyre! What happened next?', scene: pic('📌', '🛞', '💥'),
+          type: 'sentence', level: 7, say: 'Picture 2. A nail went into the tyre! What happened next?', scene: pic('📌', '🛞'),
           answer: ['Then', 'the', 'tyre', 'went', 'flat', '.'], extra: ['First', 'Finally'],
         },
         {
@@ -107,7 +109,7 @@ export default {
           answer: ['After', 'that', 'she', 'took', 'out', 'her', 'tools', '.'], extra: ['First', 'Finally'],
         },
         {
-          type: 'sentence', level: 7, say: 'Picture 4. The end of the story!', scene: pic('🔧', '🛞', '😊'),
+          type: 'sentence', level: 7, say: 'Picture 4. The end of the story!', scene: act('#woman-fix'),
           answer: ['Finally', 'she', 'fixed', 'the', 'tyre', '.'], extra: ['First', 'Then'],
         },
         { type: 'mission', emoji: '🗣️', say: 'Mission! Tell Mumma the flat tyre story in your own words. First, then, after that, finally!' },

@@ -14,11 +14,13 @@ function letterCards(color) {
   const [left, right] = Math.random() < 0.5 ? ['b', 'd'] : ['d', 'b'];
   return [left, right].map((ch, k) => S(`L${ch}`, 'card', k ? 68 : 32, 76, 20, 30, { text: colorize(ch, color), fs: 24 }));
 }
+// When she is stuck, the speech bubble shows the helper picture: bat + ball for b, drum + stick for d.
+const helper = (ch) => (ch === 'b' ? '#letter-b' : '#letter-d');
 const startLetter = (word, e, color = false) => ({
   type: 'tap', skill: 'bd', rid: `bd-start-${word}`, label: `${word} starts with ${word[0]}`, want: word[0],
   say: `${word}! Does ${word} start with b, or d?`, show: 'Does it start with b or d? 🔊', bg: 'paper',
   scene: [E('pic', e, 50, 32, 30, { p: 1 }), ...letterCards(color)], answer: `L${word[0]}`,
-  hint: word[0] === 'b' ? 'b is a bat, then a ball!' : 'd is a drum, then a stick!',
+  hint: word[0] === 'b' ? 'b is a bat, then a ball!' : 'd is a drum, then a stick!', hintPic: helper(word[0]),
   // Right answer: the picture moves aside, the word appears, and the letter flies into its place.
   fill: { word, at: 0, color, move: { pic: { x: 28 } }, x: 68, y: 32, w: 40, h: 26, fs: 15 },
 });
@@ -29,6 +31,7 @@ const endLetter = (word, e, color = false) => {
     say: `${word}! Which letter is missing at the end?`, show: 'Which letter is missing at the end? 🔊', bg: 'paper',
     scene: [E('pic', e, 24, 34, 28, { p: 1 }), S('w', 'card', 68, 34, 36, 26, { text: `${colorize(word.slice(0, -1), color)}<span class="slot">_</span>`, fs: 15, p: 1 }), ...letterCards(color)],
     answer: `L${last}`, fill: { card: 'w', word, at: word.length - 1, color },
+    hint: last === 'b' ? 'b is a bat, then a ball!' : 'd is a drum, then a stick!', hintPic: helper(last),
   };
 };
 const findAll = (letter, seq, color = false) => {
@@ -38,7 +41,7 @@ const findAll = (letter, seq, color = false) => {
     say: `Tap ALL the ${letter}s! ${letter} says ${SOUNDS[letter]}.`, bg: 'paper', all: true,
     scene: seq.split('').map((ch, k) => S(`F${k}`, 'card', 8 + gap * (k + 0.5), 52, gap * 0.8, 30, { text: colorize(ch, color), fs: 22 })),
     answer: seq.split('').flatMap((ch, k) => (ch === letter ? [`F${k}`] : [])),
-    hint: letter === 'b' ? 'b is a stick first, then the ball!' : 'd is a ball first, then the stick!',
+    hint: letter === 'b' ? 'b is a bat first, then the ball!' : 'd is a drum first, then the stick!', hintPic: helper(letter),
   };
 };
 const read = (word, pics) => ({
@@ -64,6 +67,7 @@ const wordPick = (word, e) => {
     scene: [E('pic', e, 50, 30, 28, { p: 1 }), S('Wok', 'card', x1, 74, 30, 24, { text: word, fs: 14 }), S('Wno', 'card', x2, 74, 30, 24, { text: swapBD(word), fs: 14 })],
     after: { set: { Wok: { x: 50 }, Wno: { hide: true } }, say: `${word}!` },
     answer: 'Wok', hint: word.includes('b') && word.indexOf('b') < (word.indexOf('d') + 1 || 99) ? 'b is a bat, then a ball!' : 'd is a drum, then a stick!',
+    hintPic: helper(word.includes('b') && word.indexOf('b') < (word.indexOf('d') + 1 || 99) ? 'b' : 'd'),
   };
 };
 // Little words (sight words): tap the word you hear, among look-alikes.
@@ -118,7 +122,7 @@ const CAT = P('cat', '🐈'); const HAT = P('hat', '🎩'); const BAT = P('bat',
 const VAN = P('van', '🚐'); const MAN = P('man', '👨'); const CAN = P('can', '🥫'); const MAP = P('map', '🗺️'); const PAN = P('pan', '🍳');
 const DOG = P('dog', '🐕'); const FOX = P('fox', '🦊'); const BOX = P('box', '📦'); const LOG = P('log', '🪵');
 const PIG = P('pig', '🐖'); const PIN = P('pin', '📌'); const BIN = P('bin', '🗑️'); const SIX = P('six', '6️⃣');
-const BED = P('bed', '🛏️'); const HEN = P('hen', '🐔'); const PEN = P('pen', '🖊️'); const NET = P('net', '🥅');
+const BED = P('bed', '#bed-side'); const HEN = P('hen', '🐔'); const PEN = P('pen', '🖊️'); const NET = P('net', '🥅');
 const BUS = P('bus', '🚌'); const SUN = P('sun', '☀️'); const CUP = P('cup', '☕'); const BUG = P('bug', '🐛');
 
 export default {
@@ -134,8 +138,8 @@ export default {
       startLetter('bag', '🎒'), startLetter('duck', '🦆'), startLetter('bell', '🔔'), startLetter('door', '🚪'), startLetter('bus', '🚌'),
       startLetter('dog', '🐕'), startLetter('bat', '🏏'), startLetter('dice', '🎲'), startLetter('book', '📖'), startLetter('drum', '🥁'),
       startLetter('bird', '🐦'), startLetter('deer', '🦌'), startLetter('boat', '⛵'), startLetter('doll', '🪆'), startLetter('bee', '🐝'),
-      endLetter('bed', '🛏️'), endLetter('web', '🕸️'), endLetter('crab', '🦀'), endLetter('hand', '✋'), endLetter('tub', '🛁'), endLetter('bread', '🍞'),
-      wordPick('dog', '🐕'), wordPick('bed', '🛏️'), wordPick('bus', '🚌'), wordPick('duck', '🦆'), wordPick('ball', '🏀'),
+      endLetter('bed', '#bed-side'), endLetter('web', '🕸️'), endLetter('crab', '🦀'), endLetter('hand', '✋'), endLetter('tub', '🛁'), endLetter('bread', '🍞'),
+      wordPick('dog', '🐕'), wordPick('bed', '#bed-side'), wordPick('bus', '🚌'), wordPick('duck', '🦆'), wordPick('ball', '🏀'),
       wordPick('drum', '🥁'), wordPick('door', '🚪'), wordPick('book', '📖'), wordPick('bat', '🦇'), wordPick('dice', '🎲'),
       findAll('b', 'dbdbbd'), findAll('d', 'bdbddb'),
     ],
@@ -184,8 +188,12 @@ export default {
       steps: [
         {
           type: 'teach', bg: 'paper',
-          scene: [S('bed', 'card', 50, 42, 52, 36, { text: 'bed', fs: 28 }), E('pic', '🛏️', 50, 82, 18)],
-          beats: [{ say: 'No more colours today! Remember: b is a bat, then a ball. d is a drum, then a stick. And bed looks like a bed!' }],
+          scene: [E('lb', '#letter-b', 30, 46, 46), E('ld', '#letter-d', 70, 46, 46)],
+          beats: [
+            { say: 'No more colours today! Remember: b is a bat, then a ball.', pulse: 'lb' },
+            { say: 'd is a drum, then a stick.', pulse: 'ld' },
+            { scene: [E('bw', '#bed-word', 29, 48, 38), E('bs', '#bed-side', 72, 48, 38)], say: 'And the word bed looks like a bed! b is the head, d is the foot.' },
+          ],
         },
         startLetter('bear', '🐻'), startLetter('doll', '🪆'), startLetter('box', '📦'), startLetter('dice', '🎲'),
         endLetter('tub', '🛁'), endLetter('bird', '🐦'), endLetter('bread', '🍞'),
@@ -234,14 +242,15 @@ export default {
         trace('b', ['dotted', 'free']), trace('d', ['dotted', 'free']),
         {
           type: 'teach', bg: 'paper',
-          scene: [S('dog', 'card', 32, 46, 30, 30, { text: 'dog', fs: 18 }), S('bog', 'card', 68, 46, 30, 30, { text: 'bog', fs: 18 }), E('pic', '🐕', 50, 84, 16, { p: 1 })],
+          scene: [S('dog', 'card', 32, 46, 30, 30, { text: 'dog', fs: 18 }), S('bog', 'card', 68, 46, 30, 30, { text: 'bog', fs: 18 }), E('pic', '🐕', 50, 79, 22, { p: 1 })],
           beats: [
             { say: 'Today b and d hide inside words! Look carefully.' },
-            { say: 'This one says dog. d is a drum, then a stick.', pulse: 'dog' },
-            { say: 'This one is not a real word. It starts with bee, so it says bog!', pulse: 'bog' },
+            { scene: [S('dog', 'card', 32, 46, 30, 30, { text: 'dog', fs: 18 }), E('ld', '#letter-d', 70, 46, 40)], say: 'This one says dog. It starts with d: a drum, then a stick.', pulse: 'dog' },
+            { scene: [S('bog', 'card', 32, 46, 30, 30, { text: 'bog', fs: 18 }), E('lb', '#letter-b', 70, 46, 40)], say: 'This one starts with b: a bat, then a ball. It says bog. That is not a real word!', pulse: 'bog' },
+            { scene: [S('dog', 'card', 32, 46, 30, 30, { text: 'dog', fs: 18 }), S('bog', 'card', 68, 46, 30, 30, { text: 'bog', fs: 18 }), E('pic', '🐕', 50, 79, 22, { p: 1 })], say: 'So the dog picture goes with dog!', pulse: 'dog' },
           ],
         },
-        wordPick('dog', '🐕'), wordPick('bed', '🛏️'), wordPick('bus', '🚌'), wordPick('duck', '🦆'), wordPick('ball', '🏀'),
+        wordPick('dog', '🐕'), wordPick('bed', '#bed-side'), wordPick('bus', '🚌'), wordPick('duck', '🦆'), wordPick('ball', '🏀'),
         startLetter('bat', '🏏'), startLetter('dice', '🎲'), findAll('d', 'dbbdbd'), endLetter('bird', '🐦'),
       ],
     },
@@ -271,7 +280,7 @@ export default {
     {
       id: 'spell-eu', icon: '☀️', title: 'Day 10 · Spell words with e and u',
       steps: [
-        spell('bed', '🛏️', 'b'), spell('hen', '🐔', 'm'), spell('pen', '🖊️', 'b'), spell('net', '🥅', 'm'),
+        spell('bed', '#bed-side', 'b'), spell('hen', '🐔', 'm'), spell('pen', '🖊️', 'b'), spell('net', '🥅', 'm'),
         spell('bus', '🚌', 'd'), spell('sun', '☀️', 'm'), spell('cup', '☕', 'k'), spell('bug', '🐛', 'd'),
       ],
     },

@@ -1,16 +1,16 @@
 import { say, playUnit, stopUnit, loadVoices, setPrivateWords, setWho, sessionLost } from './engine.js';
 import { LESSONS, EXTRAS } from './lessons/index.js';
-import { pic, face } from './pictures.js';
+import { pic, face, mascot } from './pictures.js';
 import { ic, starRow } from './icons.js';
 
 const ISLANDS = [
-  { subject: 'Math', name: 'Number Mountain', emoji: '🏔️', color: '#ff8a3d' },
-  { subject: 'English', name: 'Word Castle', emoji: '🏰', color: '#7c5cff' },
-  { subject: 'Symphonics Ride To Read', name: 'Sound Sea', emoji: '🐬', color: '#22a6f2' },
-  { subject: 'Hindi', name: 'हिंदी बगीचा', emoji: '🌺', color: '#ff5c8a' },
-  { subject: 'EVS', name: 'Nature Jungle', emoji: '🌳', color: '#2fb86b' },
-  { subject: 'Handwriting Helper', name: 'Writing Rainbow', emoji: '🌈', color: '#e0a800' },
-  { subject: 'Computer Studies', name: 'Robot Lab', emoji: '🤖', color: '#5a6b80' },
+  { subject: 'Math', art: '#isle-math', name: 'Number Mountain', emoji: '🏔️', color: '#ff8a3d' },
+  { subject: 'English', art: '#isle-english', name: 'Word Castle', emoji: '🏰', color: '#7c5cff' },
+  { subject: 'Symphonics Ride To Read', art: '#isle-phonics', name: 'Sound Sea', emoji: '🐬', color: '#22a6f2' },
+  { subject: 'Hindi', art: '#isle-hindi', name: 'हिंदी बगीचा', emoji: '🌺', color: '#ff5c8a' },
+  { subject: 'EVS', art: '#isle-evs', name: 'Nature Jungle', emoji: '🌳', color: '#2fb86b' },
+  { subject: 'Handwriting Helper', art: '#isle-writing', name: 'Writing Rainbow', emoji: '🌈', color: '#e0a800' },
+  { subject: 'Computer Studies', art: '#isle-computer', name: 'Robot Lab', emoji: '🤖', color: '#5a6b80' },
 ];
 const AVATARS = ['🦁', '🐼', '🐰', '🦄', '🐱', '🐶', '🦋', '🐸'];
 
@@ -112,7 +112,7 @@ async function renderAdmin() {
       <td><b>${esc(u.name)}</b><br><span class="r-q">@${esc(u.id)} · ${roleName(u.role)}${u.disabled ? ' · switched off' : ''}${u.role !== 'guest' && !u.hasPin ? ' · no PIN yet' : ''}</span></td>
       <td class="a-btns">
         <a class="a-btn" href="#/report/${u.id}">${ic('chart')} Report</a>
-        ${u.role !== 'guest' ? `<button class="a-btn" data-act="pin" data-id="${u.id}">${ic('key')} PIN</button>` : `<button class="a-btn" data-act="clear" data-id="guest">🧹 Clear</button>`}
+        ${u.role !== 'guest' ? `<button class="a-btn" data-act="pin" data-id="${u.id}">${ic('key')} PIN</button>` : `<button class="a-btn" data-act="clear" data-id="guest">${ic('x')} Clear</button>`}
         ${u.id !== profile.id ? `<button class="a-btn" data-act="${u.disabled ? 'on' : 'off'}" data-id="${u.id}">${ic('power')} ${u.disabled ? 'Switch on' : 'Switch off'}</button>` : ''}
         ${u.id !== profile.id && u.role !== 'guest' ? `<button class="a-btn" data-act="del" data-id="${u.id}" aria-label="Delete">${ic('x')}</button>` : ''}
       </td></tr>`).join('');
@@ -186,7 +186,7 @@ function renderMap() {
     el.className = 'island';
     el.style.background = isl.color;
     el.innerHTML = `
-      <span class="emoji">${pic(isl.emoji)}</span>
+      <span class="emoji">${pic(isl.art || isl.emoji, 'pic isle')}</span>
       <span class="name">${isl.name}</span>
       <span class="sub">${isl.subject === 'Symphonics Ride To Read' ? 'Phonics' : isl.subject}</span>
       <div class="progress"><i style="width:${(done / all.length) * 100}%"></i></div>`;
@@ -206,7 +206,7 @@ function renderIsland(i, b = 0) {
   const screen = $('#island');
   screen.style.setProperty('--island', isl.color);
   $('#islandTitle').textContent = isl.name;
-  $('#islandEmoji').innerHTML = pic(isl.emoji);
+  $('#islandEmoji').innerHTML = pic(isl.art || isl.emoji);
 
   const extras = $('#extras');
   extras.innerHTML = '';
@@ -271,7 +271,7 @@ async function renderChapter(ref) {
   if (!lesson) { location.hash = '#/'; return; }
   $('#chapter').style.setProperty('--island', ref.isl.color);
   $('#chapterTitle').textContent = lesson.title;
-  $('#chapterEmoji').innerHTML = pic(ref.isl.emoji);
+  $('#chapterEmoji').innerHTML = pic(ref.isl.art || ref.isl.emoji);
 
   const list = $('#units');
   list.innerHTML = '';

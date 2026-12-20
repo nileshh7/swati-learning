@@ -95,6 +95,12 @@ Add before the list: *"All 9 drawings show the SAME character: Mithu, a cute you
 **Sheet 19: islands for the map** (add: *"Each drawing is a small floating island seen from the side, with a little grass on top and rocky bottom, like islands in the sky in a game map."*)
 1 a tall mountain made of colourful stacked toy blocks, an abacus at its foot · 2 a purple castle with flags and a big open book in front · 3 a small sandy island in blue sea water with a dolphin jumping beside it · 4 a flower garden with red hibiscus flowers and a little wooden swing · 5 a jungle with tall trees and a monkey and a parrot peeking out · 6 a rainbow arching over two giant colour pencils · 7 a little dome-shaped science lab with a friendly robot at the door · 8 a ladder going up to a big shining star · 9 an open treasure chest full of gold stars
 
+**Sheet 20: fixes for pictures that do not match their word, and maths things** (normal style text)
+1 six red apples in two neat rows of three · 2 an open brown cardboard box, empty · 3 a butterfly net with a wooden handle · 4 a shiny yellow star (no face) · 5 one wooden ice-cream stick standing straight up · 6 a bundle of ten ice-cream sticks standing up, tied in the middle with a red rubber band · 7 one shiny blue glass marble · 8 an empty white plate seen from slightly above · 9 an empty blue bowl seen from the front
+
+**Sheet 21: one picture for each sentence in Sentence Detective** (normal style text; each drawing shows the whole action)
+1 a cat running fast · 2 a cat sleeping, curled up, eyes closed · 3 a girl reading a book · 4 a dog playing with a ball · 5 a boy kicking a football · 6 a girl eating an apple · 7 a family walking in a park · 8 a woman driving a small car · 9 a woman fixing a car tyre with a spanner
+
 **Backgrounds (4 separate images, not a grid)**
 Paste this, then one line at a time:
 ```
@@ -107,4 +113,4 @@ The middle of the picture must stay simple and empty, because game pictures go o
 - **bg-sky**: open sky: light blue fading to almost white, a few fluffy clouds, a thin strip of green hills at the very bottom
 - **bg-sea**: a beach: light sky in the top half, blue sea in the bottom half, a little sand at the bottom left
 
-Save them as `art\incoming\sheet-18.png`, `sheet-19.png`, and `bg-park.png`, `bg-room.png`, `bg-sky.png`, `bg-sea.png`.
+Save them as `art\incoming\sheet-18.png`, `sheet-19.png`, `sheet-20.png`, and `bg-park.png`, `bg-room.png`, `bg-sky.png`, `bg-sea.png`.

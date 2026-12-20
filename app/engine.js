@@ -1,4 +1,4 @@
-import { pic } from './pictures.js';
+import { pic, picsIn, mascot, MASCOT } from './pictures.js';
 import { ic, starRow } from './icons.js';
 // Lesson engine: plays one "adventure" (unit) made of steps: teach, tap, drag, order, mission.
 
@@ -305,11 +305,11 @@ const SHAPES = {
   bogie: () => '<i class="car"></i><i class="wheel l"></i><i class="wheel r"></i>',
   scale: () => '<i class="base"></i><i class="post"></i><div class="beam"><i class="bar"></i>'
     + '<i class="str l"></i><i class="str r"></i><i class="pan l"></i><i class="pan r"></i></div><i class="pivot"></i>',
-  card: (it) => `<b>${it.text ?? ''}</b>${it.sub ? `<small>${it.sub}</small>` : ''}`,
+  card: (it) => `<b>${picsIn(it.text)}</b>${it.sub ? `<small>${it.sub}</small>` : ''}`,
   stick: () => '',
   bundle: () => `${'<i></i>'.repeat(10)}<em></em>`,
-  plate: () => '',
-  bowl: () => '',
+  plate: () => '<img class="shape-img" src="pictures/plate-empty.svg" alt="" draggable="false">',
+  bowl: () => '<img class="shape-img" src="pictures/bowl-empty.svg" alt="" draggable="false">',
   bead: () => '',
   abacus: (it) => {
     const beads = (n, x, c) => Array.from({ length: n }, (_, k) => `<i class="ab-bead" style="left:${x}%;bottom:${12 + k * 8.6}%;--c:${c}"></i>`).join('');
@@ -407,7 +407,7 @@ export async function playUnit(root, unit, ctx) {
       <div class="stage"></div>
       <div class="panel">
         <div class="talk">
-          <div class="buddy">${ctx.avatar}</div>
+          <div class="buddy">${mascot('idle')}</div>
           <div class="bubble"><span class="prompt"></span></div>
           <button class="btn-round replay" aria-label="Say again">${ic('speaker')}</button>
         </div>
@@ -453,17 +453,37 @@ export async function playUnit(root, unit, ctx) {
   let prompt = '';
   // A step can show different words than it speaks (step.show), so the bubble never gives the answer away.
   let hidden = null;
-  const talk = async (text) => {
+  // A help line can show a small picture in the bubble (step.hintPic, like bat + ball for b).
+  // Mithu's pose follows what is happening: talking, pointing while explaining, jumping for a right
+  // answer, scratching his head for a wrong one, standing still otherwise.
+  Object.values(MASCOT).forEach((n) => { new Image().src = `pictures/${n}.svg`; });
+  let speaking = false;
+  let reactPose = null;
+  let reactUntil = 0;
+  const showPose = () => {
+    const pose = Date.now() < reactUntil ? reactPose : speaking ? (me.teaching ? 'point' : 'talk') : 'idle';
+    const im = $('.buddy img');
+    if (im && im.dataset.pose !== pose) { im.src = `pictures/${MASCOT[pose]}.svg`; im.dataset.pose = pose; }
+  };
+  const talk = async (text, withPic) => {
     prompt = text;
     const shown = hidden && text === hidden.say ? hidden.show : text;
-    $('.prompt').innerHTML = shown.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]).replace(/\s*🔊\s*$/, ` ${ic('speaker', 'hint')}`);
+    $('.prompt').innerHTML = (withPic ? pic(withPic, 'pic hint-pic') : '') + shown.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]).replace(/\s*🔊\s*$/, ` ${ic('speaker', 'hint')}`);
     $('.buddy').classList.add('speaking');
+    speaking = true;
+    showPose();
     await say(text);
+    speaking = false;
+    showPose();
     $('.buddy').classList.remove('speaking');
   };
   $('.replay').onclick = () => talk(prompt);
   // The buddy jumps for a right answer and tilts its head for a wrong one.
   const buddyDo = (cls) => {
+    reactPose = cls === 'cheer' ? 'cheer' : 'oops';
+    reactUntil = Date.now() + 1300;
+    showPose();
+    setTimeout(showPose, 1350);
     const b = $('.buddy');
     b.classList.remove('cheer', 'hmm');
     void b.offsetWidth;
@@ -551,7 +571,7 @@ export async function playUnit(root, unit, ctx) {
     for (const one of [].concat(l)) {
       const d = document.createElement('div');
       d.className = 'word';
-      d.textContent = one.text;
+      d.innerHTML = picsIn(one.text);
       d.style.left = `${one.x}%`;
       d.style.top = `${one.y}%`;
       if (one.c) d.style.background = one.c;
@@ -753,7 +773,7 @@ export async function playUnit(root, unit, ctx) {
             if (wrong >= 2) {
               const left = [...answers].find((a) => !got.has(a));
               flash(left, 'pulse', 2400);
-              talk(step.hint || `Look here! ${step.say}`);
+              talk(step.hint || `Look here! ${step.say}`, step.hintPic);
             } else {
               talk(oops());
             }
@@ -1294,7 +1314,7 @@ export async function playUnit(root, unit, ctx) {
       const pics = shuffle(step.pics);
       const pg = 30;
       const px0 = 50 - (pg * (pics.length - 1)) / 2;
-      const picItems = pics.map((pc, k) => ({ id: `P_${pc.w}`, shape: 'card', text: pc.e, x: px0 + pg * k, y: 74, w: 22, h: 32, fs: 20, hide: true }));
+      const picItems = pics.map((pc, k) => ({ id: `P_${pc.w}`, shape: 'card', text: pic(pc.e), x: px0 + pg * k, y: 74, w: 22, h: 32, fs: 20, hide: true }));
       scene([...letterItems, ...picItems], 'paper');
       actions.innerHTML = '';
       talk(step.say || 'Tap each letter and listen. Then find the picture!');
@@ -1531,6 +1551,7 @@ export async function playUnit(root, unit, ctx) {
     const reserve = step.type === 'sentence' ? (step.letters ? 230 : 260) : 90;
     if (reserve !== me.reserve) { me.reserve = reserve; me.fit(); }
     me.gen++;
+    me.teaching = step.type === 'teach';
     window.__step = step;
     root.dataset.step = `${i}:${step.type}`;
     actions.classList.remove('stack');
@@ -1584,7 +1605,7 @@ export async function playUnit(root, unit, ctx) {
   const over = document.createElement('div');
   over.className = 'overlay done';
   over.innerHTML = `<div class="done-card">
-      <div class="done-buddy">${ctx.cheer || ctx.avatar}</div>
+      <div class="done-buddy">${mascot('cheer')}</div>
       <h2>${unit.adaptive ? 'Super detective!' : 'Adventure complete!'}</h2>
       <div class="stars">${[1, 2, 3].map((n) => `<span class="${n <= stars ? 'lit' : ''}" style="animation-delay:${n * 0.35}s">${ic('star')}</span>`).join('')}</div>
       <div class="done-actions"></div>

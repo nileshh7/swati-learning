@@ -3,6 +3,7 @@
 Home PC: open to the home Wi-Fi, no login (unless a family password is set with auth.py).
 VPS: run behind Nginx with LEARN_HOST=127.0.0.1 LEARN_NO_BROWSER=1 and a family password set.
 """
+import datetime
 import http.cookies
 import http.server
 import json
@@ -14,6 +15,7 @@ import webbrowser
 import accounts
 import auth
 import voice_maker
+import voice_report
 
 HOST = os.environ.get("LEARN_HOST", "0.0.0.0")
 PORT = int(os.environ.get("LEARN_PORT", "8000"))
@@ -126,6 +128,17 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return
         if self.path.startswith(("/api/profiles", "/api/progress")):
             return self._accounts("GET")
+        if self.path.startswith("/api/activity?"):
+            # One child's day for the parent page: /api/activity?who=swati&day=2026-12-20
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            who = q.get("who", [""])[0]
+            try:
+                day = datetime.date.fromisoformat(q.get("day", [""])[0])
+            except ValueError:
+                return self._json(400, {"error": "bad day"})
+            if not accounts.valid_id(who):
+                return self._json(400, {"error": "bad player"})
+            return self._json(200, voice_report.summary(who, day))
         if self.path.startswith("/api/tts?"):
             # One sentence the app needs now: recorded file name, made live if needed.
             text = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("text", [""])[0]

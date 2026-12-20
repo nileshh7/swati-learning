@@ -1186,6 +1186,7 @@ export async function playUnit(root, unit, ctx) {
 
   // ----- celebration -----
   const stars = unit.adaptive ? 3 : me.mistakes === 0 ? 3 : me.mistakes <= 3 ? 2 : 1;
+  vlog({ ev: 'unit-done', unit: unit.id, stars, mistakes: me.mistakes });
   const over = document.createElement('div');
   over.className = 'overlay';
   over.innerHTML = `<div class="done-card">

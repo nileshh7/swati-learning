@@ -400,19 +400,54 @@ function trackCard(key, lesson, d) {
   </div>`;
 }
 
-async function renderReport(pid) {
+// Day of activity from the voice diary on the server: sessions, times, mistakes, voice.
+const unitTitle = (id) => {
+  for (const lesson of Object.values(lessonCache)) {
+    const u = lesson?.units.find((x) => x.id === id);
+    if (u) return u.title;
+  }
+  return id;
+};
+const isoDay = (d) => d.toLocaleDateString('en-CA');
+async function activityCard(who, day) {
+  let a;
+  try { a = await api(`activity?who=${who.id}&day=${day}`); } catch { return ''; }
+  const d = new Date(`${day}T12:00:00`);
+  const step = (n) => { const x = new Date(d); x.setDate(x.getDate() + n); return isoDay(x); };
+  const today = isoDay(new Date());
+  const nav = `<div class="r-daynav"><a href="#/report/${who.id}/${step(-1)}">◀</a>
+    <b>${d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })}</b>
+    ${day < today ? `<a href="#/report/${who.id}/${step(1)}">▶</a>` : '<span></span>'}</div>`;
+  if (!a.questions && !a.sessions.length) return `<div class="r-card"><h2>📅 Activity</h2>${nav}<p>No games played on this day.</p></div>`;
+  const sessions = a.sessions.map((s) => `<li><b>${s.start}</b> · ${esc(unitTitle(s.unit))} · ${s.questions} question${s.questions === 1 ? '' : 's'}${s.wrong ? `, ${s.wrong} needed another try` : ''}
+    ${s.stars ? ` · ${'⭐'.repeat(s.stars)}` : s.quit ? ' · left early' : ''} · ${s.minutes} min</li>`).join('');
+  const mistakes = a.mistakes.map((m) => `<li>${m.time} · ${esc(m.label)} <span class="r-q">(${m.tries} wrong, ${m.seconds} s)</span></li>`).join('');
+  const slow = a.slowest.map((m) => `<li>${m.seconds} s · ${esc(m.label)}</li>`).join('');
+  return `<div class="r-card">
+    <h2>📅 Activity</h2>${nav}
+    <p class="r-stats"><span>🎮 ${a.questions} question${a.questions === 1 ? '' : 's'}</span><span>✅ ${pct(a.firstTry, a.questions)}% right first time</span>
+      <span>⏱️ ${a.medianSeconds ?? '–'} s per question (typical)</span></p>
+    <h3>Sessions</h3>${sessions ? `<ul class="r-miss">${sessions}</ul>` : '<p>Only quick peeks, no questions answered.</p>'}
+    <h3>Needed another try</h3>${mistakes ? `<ul class="r-miss">${mistakes}</ul>` : '<p>None! 🎉</p>'}
+    <h3>Slowest questions</h3><ul class="r-miss">${slow}</ul>
+    <p class="r-q">Voice: ${a.voice.gemini} Gemini lines, ${a.voice.robot} robot voice${a.voice.problems ? `, ${a.voice.problems} sound problems` : ''} · ${a.devices.join(', ')}</p>
+  </div>`;
+}
+
+async function renderReport(pid, day) {
   const body = $('#reportBody');
   try { profiles = await api('profiles'); } catch { /* keep the list we have */ }
   const who = profiles.find((p) => p.id === pid) || profile || profiles[0];
-  const tabs = `<div class="r-tabs">${profiles.map((p) => `<a class="${p.id === who?.id ? 'on' : ''}" href="#/report/${p.id}">${p.avatar} ${esc(p.name)}</a>`).join('')}</div>`;
+  const tabs = `<div class="r-tabs">${profiles.map((p) => `<a class="${p.id === who?.id ? 'on' : ''}" href="#/report/${p.id}${day ? `/${day}` : ''}">${p.avatar} ${esc(p.name)}</a>`).join('')}</div>`;
   let d = {};
   try { d = who ? await api(`progress/${who.id}`) : {}; } catch { d = who ? store.get(`progress:${who.id}`, {}) : {}; }
   const { reports = {}, lessonStars = {} } = d;
   const starsTotal = Object.values(lessonStars).reduce((sum, units) => sum + Object.values(units).reduce((a, b) => a + b, 0), 0);
-  const head = `${tabs}<div class="r-card r-who"><h2>${who ? `${who.avatar} ${esc(who.name)}` : 'No players yet'}</h2><p>⭐ ${starsTotal} stars · progress saved on this PC, the same on every device</p></div>`;
+  const activity = who ? await activityCard(who, day || isoDay(new Date())) : '';
+  const head = `${tabs}<div class="r-card r-who"><h2>${who ? `${who.avatar} ${esc(who.name)}` : 'No players yet'}</h2><p>⭐ ${starsTotal} stars · progress saved on the server, the same on every device</p></div>`;
   const keys = Object.keys(reports);
   if (!keys.length) {
-    body.innerHTML = `${head}<div class="r-card"><p>Nothing played yet.</p></div>`;
+    body.innerHTML = `${head}${activity}<div class="r-card"><p>Nothing played yet.</p></div>`;
     show('report');
     return;
   }
@@ -442,7 +477,7 @@ async function renderReport(pid) {
       ${misses ? `<h3>Her mistakes</h3><ul class="r-miss">${misses}</ul>` : '<p>No mistakes! 🎉</p>'}
     </div>`);
   }
-  body.innerHTML = head + cards.join('');
+  body.innerHTML = head + activity + cards.join('');
   show('report');
 }
 
@@ -458,7 +493,7 @@ function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   stopUnit();
   if (parts[0] === 'welcome') return renderWelcome();
-  if (parts[0] === 'report') return renderReport(parts[1]);
+  if (parts[0] === 'report') return renderReport(parts[1], parts[2]);
   if (!profile || parts[0] === 'who') return renderWho();
   if (parts[0] === 'island') return renderIsland(+parts[1], +(parts[2] || 0));
   if (parts[0] === 'chapter') return renderChapter(chapterRef(+parts[1], +parts[2], +parts[3]));

@@ -61,8 +61,18 @@ LISTEN_MODELS = ["gemini-flash-latest", "gemini-3.5-flash", "gemini-2.5-flash"]
 LISTEN = ("This short audio clip should be a phonics teacher saying ONE English letter sound to a child. "
           "Reply with JSON only: {\"letter\": the letter whose SOUND it is (for example \"m\" for mmm, \"c\" or \"k\" for "
           "the k sound, \"x\" for ks, \"q\" for kw), \"name\": true if the speaker said the letter's NAME (like em, bee, "
-          "ay, eye, oh, you) instead of its sound, \"extra\": true if there are any other words or sounds}")
-SAME = {"c": {"c", "k"}, "k": {"c", "k"}, "q": {"q", "k", "c"}, "x": {"x"}}
+          "ay, eye, oh, you) instead of its sound, \"extra\": true if there are any other words or sounds, "
+          "\"ipa\": the sound in IPA, for example \"m\", \"æ\", \"ɪ\", \"aɪ\"}")
+# Short vowels must be the short sound (ɪ in ink), never the letter name (aɪ for i).
+VOWELS = {"a": {"æ", "a", "ɛ"}, "e": {"ɛ", "e"}, "i": {"ɪ", "i"}, "o": {"ɒ", "ɔ", "ɑ", "o"}, "u": {"ʌ", "ə", "ɐ"}}
+SAME = {"c": {"c", "k"}, "k": {"c", "k"}, "q": {"q", "k", "c"}, "x": {"x"}, "u": {"u", "uh"}}
+
+
+def good(letter, heard):
+    ipa = str(heard.get("ipa", "")).strip("/[] ").replace("ː", "")
+    vowel_ok = letter not in VOWELS or ipa in VOWELS[letter]
+    return (str(heard.get("letter", "")).lower() in SAME.get(letter, {letter})
+            and not heard.get("name") and not heard.get("extra") and vowel_ok)
 
 
 def sounds_in_app():
@@ -166,8 +176,7 @@ def main(letters):
                     print(f"{letter} take {take}: rejected ({seconds:.2f}s, said {said.strip()!r})")
                     continue
                 heard = listen(mp3, key)
-                ok = (str(heard.get("letter", "")).lower() in SAME.get(letter, {letter})
-                      and not heard.get("name") and not heard.get("extra"))
+                ok = good(letter, heard)
                 print(f"{letter} take {take}: {seconds:.2f}s, said {said.strip()!r}, heard {heard} -> {'KEEP' if ok else 'no'}")
                 if ok:
                     name = f"ph-{letter}-{int(time.time())}.mp3"
@@ -184,5 +193,21 @@ def main(letters):
     print(f"\nnew recordings: {len(done)} of {len(letters)}")
 
 
+def check(letters):
+    """Listen to the recordings the app uses now and say which ones pass."""
+    key = vm.load_key()
+    keys = sounds_in_app()
+    index = vm._read(vm.INDEX, {})
+    bad = []
+    for letter in letters:
+        f = index.get(keys[letter])
+        heard = listen(open(os.path.join(vm.VOICE_DIR, f), "rb").read(), key) if f else {}
+        ok = good(letter, heard)
+        bad += [] if ok else [letter]
+        print(f"{letter}  {keys[letter]:<5} {f or '-':<26} heard {heard} -> {'ok' if ok else 'REDO'}")
+    print("redo:", " ".join(bad) or "none")
+
+
 if __name__ == "__main__":
-    main([a for a in sys.argv[1:] if a in LETTERS] or list(LETTERS))
+    picked = [a for a in sys.argv[1:] if a in LETTERS] or list(LETTERS)
+    check(picked) if "--check" in sys.argv else main(picked)

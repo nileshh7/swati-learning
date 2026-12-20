@@ -139,6 +139,19 @@ def listen(mp3, key):
     raise RuntimeError("listening check failed: " + ", ".join(problems))
 
 
+def save(done):
+    """File the new recordings under the app's letter-sound texts, keeping the old names for going back."""
+    with vm._lock:
+        index = vm._read(vm.INDEX, {})
+        old_path = os.path.join(vm.VOICE_DIR, "phonics-old.json")
+        old = vm._read(old_path, {})
+        for text in done:
+            old.setdefault(text, index.get(text))
+        vm._write(old_path, old)
+        index.update(done)
+        vm._write(vm.INDEX, index)
+
+
 def main(letters):
     key = vm.load_key()
     keys = sounds_in_app()
@@ -161,22 +174,13 @@ def main(letters):
                     with open(os.path.join(vm.VOICE_DIR, name), "wb") as f:
                         f.write(mp3)
                     done[keys[letter]] = name
+                    save({keys[letter]: name})  # saved at once, so a stop halfway loses nothing
                     break
             except Exception as e:  # one bad take should not stop the others
                 print(f"{letter} take {take}: error {type(e).__name__} {str(e)[:120]}")
                 time.sleep(2)
         else:
             print(f"{letter}: no good take, the old recording stays")
-    with vm._lock:
-        index = vm._read(vm.INDEX, {})
-        # Keep the old file names, so a letter can be switched back to its old recording.
-        old_path = os.path.join(vm.VOICE_DIR, "phonics-old.json")
-        old = vm._read(old_path, {})
-        for text in done:
-            old.setdefault(text, index.get(text))
-        vm._write(old_path, old)
-        index.update(done)
-        vm._write(vm.INDEX, index)
     print(f"\nnew recordings: {len(done)} of {len(letters)}")
 
 

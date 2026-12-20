@@ -1,0 +1,28 @@
+# Swati's Learning Adventure on the VPS. Install as /etc/systemd/system/learn.service
+[Unit]
+Description=Swati's Learning Adventure
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=learn
+Group=learn
+WorkingDirectory=/srv/learn
+Environment=LEARN_HOST=127.0.0.1
+Environment=LEARN_PORT=8070
+Environment=LEARN_NO_BROWSER=1
+Environment=PYTHONUNBUFFERED=1
+# GEMINI_API_KEY=... lives here, readable only by root (chmod 600). Optional: without it the
+# recorded voice still works and new sentences use the browser voice.
+EnvironmentFile=-/etc/learn/secrets.env
+ExecStart=/srv/learn/.venv/bin/python serve.py
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/srv/learn/data /srv/learn/app/voice /srv/learn
+
+[Install]
+WantedBy=multi-user.target

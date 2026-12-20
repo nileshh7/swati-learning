@@ -1,0 +1,16 @@
+# Private: keys, passwords, Swati's notes and progress, logs
+gemini_api.json
+DOWNLOAD_NOTES.md
+SWATI_NOTES.md
+data/
+voice_log.txt
+
+# Not part of the game (school PDFs stay on the home PC only)
+ebooks/
+download_*.py
+voice_samples/
+dist/
+_voice_batch.wav
+app/voice/queue.json
+*.tmp
+__pycache__/

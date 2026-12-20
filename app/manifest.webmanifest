@@ -1,0 +1,12 @@
+{
+  "name": "Swati's Learning Adventure",
+  "short_name": "Swati Learns",
+  "start_url": "/app/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#bde9ff",
+  "theme_color": "#4cc3ff",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

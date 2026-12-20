@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#4cc3ff">
+  <title>Swati's Learning Adventure</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Welcome: name + avatar -->
+  <section id="welcome" class="screen">
+    <div class="welcome-card">
+      <div class="big-emoji bounce">🌟</div>
+      <h1>Hello!</h1>
+      <p class="lead">What is your name?</p>
+      <input id="nameInput" maxlength="20" autocomplete="off" value="Swati">
+      <p class="lead">Pick your buddy</p>
+      <div id="avatarGrid" class="avatar-grid"></div>
+      <button id="startBtn" class="btn btn-go">Let's Go! 🚀</button>
+    </div>
+  </section>
+
+  <!-- Who is playing? -->
+  <section id="who" class="screen">
+    <div class="welcome-card">
+      <div class="big-emoji bounce">👋</div>
+      <h1>Who is playing?</h1>
+      <div id="whoList" class="who-list"></div>
+      <button id="newPlayerBtn" class="btn btn-soft btn-small">➕ New player</button>
+      <button id="whoReportBtn" class="btn btn-soft btn-small">📊 Parent report</button>
+    </div>
+  </section>
+
+  <!-- World map -->
+  <section id="map" class="screen">
+    <header class="topbar">
+      <button id="profileBtn" class="avatar-chip" aria-label="Change buddy">
+        <span id="chipAvatar">🦁</span>
+      </button>
+      <h1 id="hello">Hi!</h1>
+      <div class="star-chip">⭐ <span id="starCount">0</span></div>
+    </header>
+    <button id="todayBtn" class="today-btn"><span class="t-icon">🪜</span><span><b>Today's practice</b><small>Reading Ladder · 10 minutes</small></span><span class="t-go">▶</span></button>
+    <p class="map-hint">Choose an island to explore!</p>
+    <div id="islands" class="islands"></div>
+    <div class="parent-row"><button id="reportBtn" class="btn btn-soft btn-small">📊 Parent report</button></div>
+  </section>
+
+  <!-- Parent report -->
+  <section id="report" class="screen">
+    <header class="topbar">
+      <button class="btn-round" data-back aria-label="Back">⬅</button>
+      <h1>📊 Parent report</h1>
+      <span class="title-emoji"></span>
+    </header>
+    <div id="reportBody" class="report"></div>
+  </section>
+
+  <!-- Island: books + levels -->
+  <section id="island" class="screen">
+    <header class="topbar">
+      <button class="btn-round" data-back aria-label="Back">⬅</button>
+      <h1 id="islandTitle"></h1>
+      <span id="islandEmoji" class="title-emoji"></span>
+    </header>
+    <div id="extras" class="extras"></div>
+    <div id="bookTabs" class="book-tabs"></div>
+    <div id="levels" class="levels"></div>
+  </section>
+
+  <!-- Chapter: adventure path -->
+  <section id="chapter" class="screen">
+    <header class="topbar">
+      <button class="btn-round" data-back aria-label="Back">⬅</button>
+      <h1 id="chapterTitle"></h1>
+      <span id="chapterEmoji" class="title-emoji"></span>
+    </header>
+    <div id="units" class="levels"></div>
+  </section>
+
+  <!-- Play: one adventure -->
+  <section id="play" class="screen"></section>
+
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

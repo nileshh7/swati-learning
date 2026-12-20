@@ -1,0 +1,1217 @@
+// Lesson engine: plays one "adventure" (unit) made of steps: teach, tap, drag, order, mission.
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+// ---------- voice ----------
+let voice = null;
+function findVoice() {
+  if (voice || !('speechSynthesis' in window)) return voice;
+  const vs = speechSynthesis.getVoices();
+  voice = vs.find((v) => v.lang === 'en-IN' && /female|heera|neerja/i.test(v.name))
+    || vs.find((v) => v.lang === 'en-IN')
+    || vs.find((v) => /^en/.test(v.lang) && /female|zira|samantha/i.test(v.name))
+    || null;
+  return voice;
+}
+
+// Recorded Gemini voice (app/voice/index.json maps sentence -> mp3). Sentences without a
+// recording use the browser voice for now and are reported so the server records them.
+let voiceMap = null;
+export async function loadVoices() {
+  try { voiceMap = await (await fetch('voice/index.json', { cache: 'no-store' })).json(); } catch { voiceMap = voiceMap || {}; }
+}
+// Her name is never sent to Google: "Super, Swati!" is recorded as "Super!".
+let privateWords = [];
+export const setPrivateWords = (words) => { privateWords = words.filter(Boolean); };
+export function forCloud(text) {
+  let t = String(text);
+  for (const w of privateWords) {
+    const safe = w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    t = t.replace(new RegExp(`,?\\s*\\b${safe}\\b`, 'gi'), '');
+  }
+  return spellLetters(t.replace(/\s+([!?.,])/g, '$1').replace(/\s+/g, ' ').trim());
+}
+// A letter on its own is easy to mishear ("d" sounds like "the"), so the voice gets its name.
+const LETTER_NAMES = {
+  b: 'bee', c: 'see', d: 'dee', e: 'ee', f: 'ef', g: 'jee', h: 'aych', j: 'jay', k: 'kay', l: 'el', m: 'em', n: 'en', o: 'oh',
+  p: 'pee', q: 'kyoo', r: 'ar', s: 'ess', t: 'tee', u: 'you', v: 'vee', w: 'double you', x: 'ex', y: 'why', z: 'zee',
+};
+function spellLetters(t) {
+  if (Object.values(SOUNDS).includes(t)) return t; // a letter sound like "ks" stays as it is
+  return t
+    .replace(/(?<![\w'’])a(?= says\b)/g, 'ay')
+    .replace(/(?<![\w'’])i(?= says\b)/g, 'eye')
+    .replace(/(?<![\w'’])([b-hj-z])s(?![\w'’])/g, (m, ch) => `${LETTER_NAMES[ch]}s`)
+    .replace(/(?<![\w'’_])([b-hj-z])(?![\w'’_])/g, (m, ch) => LETTER_NAMES[ch]);
+}
+// Ask the server for sentences ahead of time (priority), so they are recorded before she needs them.
+export function prefetch(texts) {
+  if (!voiceMap) return;
+  const want = [...new Set(texts.filter(Boolean).map(forCloud))].filter((t) => t && t.length <= 300 && !voiceMap[t]);
+  if (!want.length) return;
+  fetch('/api/voice-miss', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texts: want, priority: true }) }).catch(() => {});
+}
+// A sentence with no recording yet: the server makes it live (a few seconds) and returns the file.
+async function fetchLive(key) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 9000);
+  try {
+    const r = await fetch(`/api/tts?text=${encodeURIComponent(key)}`, { signal: ctl.signal });
+    const data = r.ok ? await r.json() : null;
+    if (data?.file) voiceMap[key] = data.file;
+    return data?.file || null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// One audio player for the whole app, unlocked by her first tap: browsers may refuse sound
+// that a page starts by itself, so a fresh player for every sentence can be silently blocked.
+const player = new Audio();
+player.preload = 'auto';
+// 0.1 s of silence as a WAV, used once to unlock the player.
+function silentWav() {
+  const n = 800;
+  const v = new DataView(new ArrayBuffer(44 + n));
+  const text = (o, str) => [...str].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  text(0, 'RIFF'); v.setUint32(4, 36 + n, true); text(8, 'WAVE'); text(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+  text(36, 'data'); v.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+  let bin = '';
+  new Uint8Array(v.buffer).forEach((b) => { bin += String.fromCharCode(b); });
+  return `data:audio/wav;base64,${btoa(bin)}`;
+}
+let unlocked = false;
+document.addEventListener('pointerdown', () => {
+  if (unlocked) return;
+  unlocked = true;
+  if (current) return; // already playing a sentence, so it is unlocked
+  player.src = silentWav();
+  player.play().catch(() => {});
+}, true);
+
+let current = null; // { finish } of the sentence now playing
+export function stopSpeech() {
+  sayNo++;
+  if (current) { const c = current; current = null; c.finish(true); }
+  player.pause();
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+}
+function playFile(file) {
+  return new Promise((resolve, reject) => {
+    let done = false;
+    const me = {
+      finish: (ok) => {
+        if (done) return;
+        done = true;
+        player.onended = player.onerror = null;
+        if (current === me) current = null;
+        ok ? resolve(me) : reject(me.why || 'failed');
+      },
+    };
+    current = me;
+    let started = false;
+    player.onplaying = () => { if (!started) { started = true; me.startedAt = performance.now(); } };
+    player.onended = () => me.finish(true);
+    player.onerror = () => { vlog({ ev: 'audio-error', file, code: player.error?.code }); me.finish(false); };
+    player.src = `voice/${file}`;
+    setTimeout(() => { if (!started && !done) { vlog({ ev: 'no-start', file }); me.finish(false); } }, 4000);
+    setTimeout(() => me.finish(true), 20000);
+    player.play().catch((e) => {
+      if (e?.name === 'AbortError') return; // replaced by the next sentence
+      vlog({ ev: 'play-refused', file, err: e?.name });
+      me.why = e?.name === 'NotAllowedError' ? 'blocked' : 'failed';
+      me.finish(false);
+    });
+  });
+}
+
+// Voice diary sent to the PC (voice_log.txt), so silent moments can be traced.
+const DEVICE = /Mobi|Android|iPad|Tablet/i.test(navigator.userAgent) ? 'tablet/phone' : 'pc';
+let WHO = null; // profile id of the child playing, so the diary can be read per child
+export const setWho = (id) => { WHO = id; };
+function vlog(entry) {
+  if (window.__fast || window.__collect) return; // test runs stay out of her diary
+  const d = new Date();
+  const at = `${d.toLocaleDateString('en-CA')} ${d.toTimeString().slice(0, 8)}.${String(d.getMilliseconds()).padStart(3, '0')}`;
+  try { navigator.sendBeacon('/api/log', JSON.stringify({ at, who: WHO, device: DEVICE, ...entry })); } catch { /* optional */ }
+}
+export { vlog };
+
+// When the browser refuses sound (no tap yet, e.g. after a page refresh), ask for one tap.
+function tapToHear() {
+  return new Promise((resolve) => {
+    const b = document.createElement('button');
+    b.className = 'tap-to-hear';
+    b.textContent = '🔊 Tap to hear';
+    b.onclick = () => { b.remove(); resolve(); };
+    document.body.appendChild(b);
+  });
+}
+
+let sayNo = 0;
+export async function say(text) {
+  if (!text) return;
+  const key = forCloud(text);
+  if (window.__collect) { window.__said.add(key); return; }
+  if (window.__fast) return;
+  stopSpeech();
+  const no = ++sayNo;
+  const t0 = performance.now();
+  let file = voiceMap?.[key];
+  const source = file ? 'saved' : 'live';
+  if (!file && voiceMap && key && key.length <= 300) {
+    const t0 = Date.now();
+    file = await fetchLive(key);
+    vlog({ ev: 'live', ok: !!file, ms: Date.now() - t0, text: key.slice(0, 60) });
+  }
+  if (no !== sayNo) return; // something else started speaking meanwhile
+  if (file) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const info = await playFile(file);
+        const startMs = info.startedAt ? Math.round(info.startedAt - t0) : null;
+        vlog({ ev: 'played', src: source, delayMs: startMs, lengthMs: info.startedAt ? Math.round(performance.now() - info.startedAt) : null, text: key.slice(0, 60) });
+        return;
+      } catch (why) {
+        if (no !== sayNo) return;
+        if (why !== 'blocked' || attempt) break;
+        await tapToHear();
+        if (no !== sayNo) return;
+      }
+    }
+  }
+  vlog({ ev: 'robot', delayMs: Math.round(performance.now() - t0), text: key.slice(0, 60) });
+  await browserSay(text);
+}
+
+function browserSay(text) {
+  if (!('speechSynthesis' in window)) return Promise.resolve();
+  return new Promise((resolve) => {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-IN';
+    u.rate = 0.88;
+    u.pitch = 1.15;
+    const v = findVoice();
+    if (v) u.voice = v;
+    let done = false;
+    const finish = () => { if (!done) { done = true; resolve(); } };
+    u.onend = finish;
+    u.onerror = finish;
+    setTimeout(finish, 1500 + text.length * 80);
+    speechSynthesis.speak(u);
+  });
+}
+
+// Fixed phrases the voice maker records up front (praise is picked at random while playing).
+export const PRAISE = ['Super!', 'Well done!', 'You got it!', 'Yay! Correct!', 'Awesome!', 'Great job!', 'Fantastic!'];
+export const OOPS = ['Oops! Try again.', 'Not this one. Try again!', 'Almost! Try once more.'];
+
+// ---------- sounds (no files needed) ----------
+let ac = null;
+function tone(freq, dur, type = 'sine', when = 0, vol = 0.18) {
+  try {
+    ac ??= new (window.AudioContext || window.webkitAudioContext)();
+    const t = ac.currentTime + when;
+    const o = ac.createOscillator();
+    const g = ac.createGain();
+    o.type = type;
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(ac.destination);
+    o.start(t);
+    o.stop(t + dur);
+  } catch { /* sound is optional */ }
+}
+export const sfx = {
+  good: () => { tone(660, 0.12); tone(990, 0.25, 'sine', 0.1); },
+  bad: () => { tone(260, 0.18, 'triangle'); tone(200, 0.25, 'triangle', 0.12); },
+  pop: () => tone(520, 0.08, 'sine', 0, 0.12),
+  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.3, 'sine', i * 0.13)),
+};
+
+export function confetti(host = document.body) {
+  const bits = ['⭐', '🎉', '✨', '🎈', '🌟', '💖'];
+  for (let i = 0; i < 36; i++) {
+    const s = document.createElement('span');
+    s.className = 'confetti';
+    s.textContent = pick(bits);
+    s.style.left = `${Math.random() * 100}%`;
+    s.style.animationDelay = `${Math.random() * 0.6}s`;
+    s.style.fontSize = `${20 + Math.random() * 26}px`;
+    host.appendChild(s);
+    setTimeout(() => s.remove(), 3200);
+  }
+}
+
+// ---------- shapes drawn with HTML/CSS ----------
+const BLOCK_COLORS = ['#ff6b6b', '#ffc83d', '#4cc3ff', '#5fd38d', '#b38cff', '#ff9f43'];
+const SHAPES = {
+  box: () => '<i class="rim"></i>',
+  table: () => '<i class="t-top"></i><i class="t-leg l"></i><i class="t-leg r"></i>',
+  shelf: () => '<i class="sh-side l"></i><i class="sh-side r"></i>'
+    + '<i class="sh-plank" style="top:31%"></i><i class="sh-plank" style="top:64%"></i><i class="sh-plank" style="top:97%"></i>',
+  book: () => '<i class="spine" style="top:15%"></i><i class="spine" style="top:78%"></i>',
+  pencil: () => '<i class="eraser"></i><i class="body"></i><i class="tip"></i>',
+  ribbon: () => '',
+  tower: (it) => Array.from({ length: it.n }, (_, k) => `<i style="--c:${BLOCK_COLORS[k % BLOCK_COLORS.length]}"></i>`).join(''),
+  scoop: () => '',
+  cone: () => '',
+  bogie: () => '<i class="car"></i><i class="wheel l"></i><i class="wheel r"></i>',
+  scale: () => '<i class="base"></i><i class="post"></i><div class="beam"><i class="bar"></i>'
+    + '<i class="str l"></i><i class="str r"></i><i class="pan l"></i><i class="pan r"></i></div><i class="pivot"></i>',
+  card: (it) => `<b>${it.text ?? ''}</b>${it.sub ? `<small>${it.sub}</small>` : ''}`,
+  stick: () => '',
+  bundle: () => `${'<i></i>'.repeat(10)}<em></em>`,
+  plate: () => '',
+  bowl: () => '',
+  bead: () => '',
+  abacus: (it) => {
+    const beads = (n, x, c) => Array.from({ length: n }, (_, k) => `<i class="ab-bead" style="left:${x}%;bottom:${12 + k * 8.6}%;--c:${c}"></i>`).join('');
+    return '<i class="ab-rod" style="left:30%"></i><i class="ab-rod" style="left:70%"></i><i class="ab-base"></i>'
+      + `${beads(it.t || 0, 30, '#3d8bff')}${beads(it.o || 0, 70, '#ff4d4d')}`
+      + '<span class="ab-l" style="left:30%">T</span><span class="ab-l" style="left:70%">O</span>';
+  },
+};
+const PROP_SHAPES = new Set(['box', 'table', 'shelf', 'scale', 'cone', 'plate']);
+const RERENDER_KEYS = ['text', 'sub', 't', 'o'];
+
+// Number line tiles a..b (plus the line behind them), shared by lessons and the hop step.
+export function numberLine(a, b, y = 72) {
+  const n = b - a + 1;
+  const w = Math.min(10, 92 / n);
+  const h = w * 1.5;
+  const x0 = 50 - (w * n) / 2;
+  return [
+    { id: 'nl', shape: 'ribbon', x: 50, y, w: w * n + 2, h: 1.4, color: '#4a5568', p: 1, z: 1 },
+    ...Array.from({ length: n }, (_, k) => ({
+      id: `n${a + k}`, shape: 'card', text: String(a + k), x: x0 + w * (k + 0.5), y, w: w * 0.86, h, fs: h * (b > 9 ? 0.4 : 0.5), color: '#dff1ff',
+    })),
+  ];
+}
+
+// Letter sounds for the voice (phonics, not letter names).
+export const SOUNDS = {
+  a: 'aa', b: 'buh', c: 'kuh', d: 'duh', e: 'eh', f: 'fuh', g: 'guh', h: 'huh', i: 'ih', j: 'juh', k: 'kuh', l: 'luh', m: 'muh',
+  n: 'nuh', o: 'aw', p: 'puh', q: 'kwuh', r: 'ruh', s: 'suh', t: 'tuh', u: 'uh', v: 'vuh', w: 'wuh', x: 'ks', y: 'yuh', z: 'zuh',
+};
+// While she is learning b and d, b is always blue and d always red.
+export const colorize = (text, on) => (on
+  ? String(text).replace(/[bd]/g, (ch) => `<span class="${ch === 'b' ? 'c-b' : 'c-d'}">${ch}</span>`)
+  : String(text));
+
+const shuffle = (arr) => {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+
+// ---------- the player ----------
+let run = null; // current unit run; set to null when stopped
+
+export function stopUnit() {
+  if (!run) return;
+  run.stopped = true;
+  run.wake?.('stop');
+  run.ro?.disconnect();
+  stopSpeech();
+  run = null;
+}
+
+export async function playUnit(root, unit, ctx) {
+  stopUnit();
+  const me = { stopped: false, mistakes: 0 };
+  run = me;
+  prefetch([
+    ...PRAISE, ...OOPS,
+    ...unit.steps.flatMap((st) => [st.say, st.hint, ...(st.beats || []).map((b) => b.say), ...(st.answer && st.letters ? st.answer.map((l) => SOUNDS[l]) : [])]),
+  ]);
+
+  root.innerHTML = `
+    <header class="topbar play-bar">
+      <button class="btn-round" data-exit aria-label="Close">✖</button>
+      <div class="steps">${unit.steps.map(() => '<i></i>').join('')}</div>
+      <span class="title-emoji">${unit.icon}</span>
+    </header>
+    <div class="stage-wrap"><div class="stage"></div></div>
+    <div class="talk">
+      <div class="buddy">${ctx.avatar}</div>
+      <div class="bubble"><span class="prompt"></span></div>
+      <button class="btn-round replay" aria-label="Say again">🔊</button>
+    </div>
+    <div class="actions"></div>`;
+
+  const $ = (s) => root.querySelector(s);
+  const stage = $('.stage');
+  const wrap = $('.stage-wrap');
+  const actions = $('.actions');
+  root.querySelector('[data-exit]').onclick = ctx.onExit;
+
+  me.ro = new ResizeObserver(() => {
+    const r = wrap.getBoundingClientRect();
+    const w = Math.max(160, Math.min(r.width, r.height * 4 / 3));
+    stage.style.width = `${w}px`;
+    stage.style.height = `${w * 0.75}px`;
+    stage.style.setProperty('--u', `${(w * 0.75) / 100}px`);
+  });
+  me.ro.observe(wrap);
+
+  // Every wait in a step goes through this, so closing the lesson stops it at once.
+  const waitFor = (promise) => new Promise((resolve) => {
+    me.wake = resolve;
+    promise.then(resolve);
+  });
+
+  let prompt = '';
+  // A step can show different words than it speaks (step.show), so the bubble never gives the answer away.
+  let hidden = null;
+  const talk = async (text) => {
+    prompt = text;
+    $('.prompt').textContent = hidden && text === hidden.say ? hidden.show : text;
+    $('.buddy').classList.add('speaking');
+    await say(text);
+    $('.buddy').classList.remove('speaking');
+  };
+  $('.replay').onclick = () => talk(prompt);
+  const praise = () => pick(PRAISE);
+  const oops = () => pick(OOPS);
+
+  // ----- scene -----
+  let items = {};
+  let sceneNo = 0;
+  let labelNo = 0;
+  function place(id) {
+    const { it, el, front } = items[id];
+    for (const node of [el, front].filter(Boolean)) {
+      node.style.left = `${it.x}%`;
+      node.style.top = `${it.y}%`;
+      if (it.e) node.style.fontSize = `calc(var(--u) * ${it.s})`;
+      else { node.style.width = `${it.w}%`; node.style.height = `${it.h}%`; }
+      node.style.setProperty('--tilt', `${it.tilt || 0}deg`);
+      node.style.transform = `translate(-50%, -50%)${it.flip ? ' scaleX(-1)' : ''}`;
+      node.style.opacity = it.hide ? 0 : '';
+      if (it.color) node.style.setProperty('--c', it.color);
+    }
+    if (it.shape === 'card') {
+      const long = String(it.text ?? '').length > 3;
+      el.style.fontSize = `calc(var(--u) * ${it.fs ?? it.h * (long ? 0.34 : 0.55)})`;
+    }
+    el.style.zIndex = it.z ?? (it.e ? 5 : 2);
+    if (front) front.style.zIndex = 8;
+  }
+  function scene(list = [], bg = 'park') {
+    stage.className = `stage bg-${bg}`;
+    stage.innerHTML = '';
+    items = {};
+    sceneNo++;
+    for (const src of list) {
+      const it = { ...src };
+      const el = document.createElement('div');
+      el.className = it.e ? 'item emoji' : `item shape ${it.shape}`;
+      el.dataset.id = it.id;
+      if (it.e) el.textContent = it.e;
+      else el.innerHTML = SHAPES[it.shape]?.(it) ?? '';
+      if (it.color) el.style.setProperty('--c', it.color);
+      stage.appendChild(el);
+      let front = null;
+      if (it.shape === 'box') {
+        front = document.createElement('div');
+        front.className = 'item shape box-front';
+        if (it.color) front.style.setProperty('--c', it.color);
+        front.innerHTML = '<i></i>';
+        stage.appendChild(front);
+      }
+      items[it.id] = { it, el, front };
+      place(it.id);
+    }
+  }
+  const update = (id, change) => {
+    const entry = items[id];
+    if (!entry) return;
+    Object.assign(entry.it, change);
+    if (!entry.it.e && RERENDER_KEYS.some((k) => k in change)) entry.el.innerHTML = SHAPES[entry.it.shape]?.(entry.it) ?? '';
+    place(id);
+  };
+  // Props never take taps, so a tap on a marble in a bowl reaches the bowl.
+  const calmProps = () => Object.values(items).forEach(({ it, el }) => { if (isProp(it)) el.style.pointerEvents = 'none'; });
+  const isProp = (it) => it.p || PROP_SHAPES.has(it.shape);
+
+  function label(l) {
+    for (const one of [].concat(l)) {
+      const d = document.createElement('div');
+      d.className = 'word';
+      d.textContent = one.text;
+      d.style.left = `${one.x}%`;
+      d.style.top = `${one.y}%`;
+      if (one.c) d.style.background = one.c;
+      stage.appendChild(d);
+      const halfW = (d.offsetWidth / stage.clientWidth) * 50 + 1;
+      const halfH = (d.offsetHeight / stage.clientHeight) * 50 + 1;
+      d.style.left = `${Math.min(100 - halfW, Math.max(halfW, one.x))}%`;
+      d.style.top = `${Math.min(100 - halfH, Math.max(halfH, one.y))}%`;
+    }
+    sfx.pop();
+  }
+  const clearLabels = () => { labelNo++; stage.querySelectorAll('.word, .zone').forEach((n) => n.remove()); };
+  function flash(id, cls, ms = 900) {
+    const el = items[id]?.el;
+    if (!el) return;
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
+    setTimeout(() => el.classList.remove(cls), ms);
+  }
+  function badge(id, text, cls = '') {
+    const b = document.createElement('span');
+    b.className = `badge ${cls}`;
+    b.textContent = text;
+    items[id].el.appendChild(b);
+  }
+
+  function buttons(list) {
+    actions.innerHTML = '';
+    return new Promise((resolve) => {
+      for (const [text, value, cls] of list) {
+        const b = document.createElement('button');
+        b.className = `btn ${cls || 'btn-go'}`;
+        b.textContent = text;
+        b.onclick = () => { actions.innerHTML = ''; resolve(value); };
+        actions.appendChild(b);
+      }
+    });
+  }
+
+  // ----- step types -----
+  async function teach(step) {
+    for (;;) {
+      scene(step.scene, step.bg);
+      actions.innerHTML = '';
+      for (const beat of step.beats) {
+        if (me.stopped) return;
+        if (beat.scene) scene(beat.scene, beat.bg ?? step.bg);
+        if (beat.clear) clearLabels();
+        if (beat.set) Object.entries(beat.set).forEach(([id, ch]) => update(id, ch));
+        if (beat.pulse) flash(beat.pulse, 'pulse', 1600);
+        if (beat.label) {
+          const no = `${sceneNo}:${labelNo}`;
+          if (beat.set) setTimeout(() => !me.stopped && no === `${sceneNo}:${labelNo}` && label(beat.label), 900);
+          else label(beat.label);
+        }
+        await waitFor(talk(beat.say));
+        await waitFor(sleep(beat.wait ?? 450));
+      }
+      if (me.stopped) return;
+      const choice = await waitFor(buttons([['🔁 Again', 'again', 'btn-soft'], ['Next ▶', 'next']]));
+      if (choice !== 'again') return;
+    }
+  }
+
+  function tap(step) {
+    return new Promise((resolve) => {
+      scene(step.scene, step.bg);
+      calmProps();
+      actions.innerHTML = '';
+      talk(step.say);
+      const answers = new Set([].concat(step.answer));
+      const need = step.all ? answers.size : 1;
+      const got = new Set();
+      let wrong = 0;
+      for (const { it, el } of Object.values(items)) {
+        if (isProp(it)) continue;
+        el.classList.add('tappable');
+        el.onclick = async () => {
+          if (got.has(it.id) || got.size >= need) return;
+          me.first ??= String(it.text ?? it.e ?? it.id).replace(/<[^>]+>/g, '');
+          if (answers.has(it.id)) {
+            got.add(it.id);
+            sfx.good();
+            badge(it.id, '✔', 'ok');
+            flash(it.id, 'pop');
+            if (got.size >= need) {
+              await talk(praise());
+              resolve();
+            } else {
+              talk('Yes! Find more!');
+            }
+          } else {
+            sfx.bad();
+            flash(it.id, 'shake', 600);
+            me.mistakes++;
+            wrong++;
+            if (wrong >= 2) {
+              const left = [...answers].find((a) => !got.has(a));
+              flash(left, 'pulse', 2400);
+              talk(step.hint || `Look here! ${step.say}`);
+            } else {
+              talk(oops());
+            }
+          }
+        };
+      }
+    });
+  }
+
+  function drag(step) {
+    return new Promise((resolve) => {
+      scene(step.scene, step.bg);
+      actions.innerHTML = '';
+      talk(step.say);
+      const { it, el } = items[step.item];
+      const start = { x: it.x, y: it.y };
+      const z = step.zone;
+      let wrong = 0;
+      let grab = null;
+      el.classList.add('draggable');
+      el.style.zIndex = 9;
+
+      const toPct = (e) => {
+        const r = stage.getBoundingClientRect();
+        return { x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 };
+      };
+      el.onpointerdown = (e) => {
+        e.preventDefault();
+        el.setPointerCapture(e.pointerId);
+        const p = toPct(e);
+        grab = { dx: it.x - p.x, dy: it.y - p.y };
+        el.classList.add('dragging');
+        sfx.pop();
+      };
+      el.onpointermove = (e) => {
+        if (!grab) return;
+        const p = toPct(e);
+        update(it.id, {
+          x: Math.max(0, Math.min(100, p.x + grab.dx)),
+          y: Math.max(0, Math.min(100, p.y + grab.dy)),
+        });
+      };
+      el.onpointerup = el.onpointercancel = async () => {
+        if (!grab) return;
+        grab = null;
+        el.classList.remove('dragging');
+        const inZone = it.x >= z.x1 && it.x <= z.x2 && it.y >= z.y1 && it.y <= z.y2;
+        if (z.out ? !inZone : inZone) {
+          el.onpointerdown = el.onpointermove = el.onpointerup = el.onpointercancel = null;
+          el.classList.remove('draggable');
+          update(it.id, { ...step.snap, z: step.snap?.z ?? 5 });
+          sfx.good();
+          clearLabels();
+          await talk(praise());
+          resolve();
+          return;
+        }
+        sfx.bad();
+        me.mistakes++;
+        wrong++;
+        update(it.id, start);
+        if (wrong >= 2 && !z.out) {
+          const box = document.createElement('div');
+          box.className = 'zone';
+          Object.assign(box.style, { left: `${z.x1}%`, top: `${z.y1}%`, width: `${z.x2 - z.x1}%`, height: `${z.y2 - z.y1}%` });
+          stage.appendChild(box);
+          talk(step.hint || 'Put it here, in the glowing place!');
+        } else {
+          talk(oops());
+        }
+      };
+    });
+  }
+
+  function order(step) {
+    return new Promise((resolve) => {
+      scene(step.scene, step.bg);
+      calmProps();
+      actions.innerHTML = '';
+      talk(step.say);
+      let idx = 0;
+      let wrong = 0;
+      for (const { it, el } of Object.values(items)) {
+        if (isProp(it)) continue;
+        el.classList.add('tappable');
+        el.onclick = async () => {
+          if (idx >= step.order.length || step.order.indexOf(it.id) < idx) return;
+          if (it.id === step.order[idx]) {
+            idx++;
+            sfx.good();
+            badge(it.id, String(idx), 'num');
+            flash(it.id, 'pop');
+            if (idx === step.order.length) {
+              await talk(praise());
+              resolve();
+            }
+          } else {
+            sfx.bad();
+            flash(it.id, 'shake', 600);
+            me.mistakes++;
+            wrong++;
+            if (wrong >= 2) {
+              flash(step.order[idx], 'pulse', 2400);
+              talk(step.hint || 'Try this one next!');
+            } else {
+              talk(oops());
+            }
+          }
+        };
+      }
+    });
+  }
+
+  async function mission(step) {
+    scene(step.scene || [{ id: 'm', e: step.emoji || '🏠', x: 50, y: 50, s: 40, p: 1 }], step.bg || 'mission');
+    label({ text: '🎯 MISSION', x: 50, y: 10, c: '#ff8a3d' });
+    talk(step.say);
+    const r = await waitFor(buttons([['Later ⏭️', 'later', 'btn-soft'], ['I did it! ✅', 'done']]));
+    if (r === 'done') { sfx.win(); confetti(root); await waitFor(talk(`Wow ${ctx.name}! Mission complete!`)); }
+  }
+
+  // Big answer buttons under the picture. Resolves when the right one is tapped.
+  function askChoice(step) {
+    return new Promise((resolve) => {
+      actions.innerHTML = '';
+      actions.classList.toggle('stack', step.options.some((o) => String(o).length > 12));
+      let wrong = 0;
+      let done = false;
+      const btns = step.options.map((opt) => {
+        const b = document.createElement('button');
+        b.className = 'btn btn-choice';
+        b.textContent = opt;
+        b.onclick = async () => {
+          if (done) return;
+          me.first ??= String(opt);
+          if (String(opt) === String(step.answer)) {
+            done = true;
+            sfx.good();
+            b.classList.add('right');
+            await talk(praise());
+            resolve();
+            return;
+          }
+          sfx.bad();
+          b.classList.remove('shake');
+          void b.offsetWidth;
+          b.classList.add('shake');
+          me.mistakes++;
+          wrong++;
+          if (wrong >= 2) {
+            btns.find((x) => x.textContent === String(step.answer))?.classList.add('pulse');
+            talk(step.hint || oops());
+          } else {
+            talk(oops());
+          }
+        };
+        actions.appendChild(b);
+        return b;
+      });
+    });
+  }
+
+  async function choose(step) {
+    scene(step.scene, step.bg);
+    calmProps();
+    talk(step.say);
+    await askChoice(step);
+  }
+
+  // Tap every object to count it (each one gets its number), then pick how many.
+  function count(step) {
+    return new Promise((resolve) => {
+      scene(step.scene, step.bg);
+      calmProps();
+      actions.innerHTML = '';
+      talk(step.say);
+      const all = Object.values(items).filter(({ it }) => !isProp(it));
+      let n = 0;
+      for (const { it, el } of all) {
+        el.classList.add('tappable');
+        el.onclick = async () => {
+          if (el.dataset.counted) return;
+          el.dataset.counted = '1';
+          n++;
+          sfx.pop();
+          badge(it.id, String(n), 'num');
+          flash(it.id, 'pop');
+          say(String(n));
+          if (n === all.length) {
+            await sleep(700);
+            talk(step.ask || 'So, how many are there?');
+            await askChoice(step);
+            resolve();
+          }
+        };
+      }
+    });
+  }
+
+  // Tap one card on the left and its partner on the right.
+  function match(step) {
+    return new Promise((resolve) => {
+      const left = shuffle(step.pairs.map((p, k) => ({ k, text: p[0] })));
+      let right = shuffle(step.pairs.map((p, k) => ({ k, text: p[1] })));
+      if (right.length > 1) while (right.every((r, i) => r.k === left[i].k)) right = shuffle(right);
+      const gap = 80 / step.pairs.length;
+      const cards = [
+        ...left.map((c, i) => ({ id: `L${c.k}`, shape: 'card', text: c.text, x: 20, y: 18 + gap * (i + 0.5), w: 28, h: gap * 0.72, color: '#fff' })),
+        ...right.map((c, i) => ({ id: `R${c.k}`, shape: 'card', text: c.text, x: 80, y: 18 + gap * (i + 0.5), w: 28, h: gap * 0.72, color: '#fff' })),
+      ];
+      scene(cards, step.bg || 'paper');
+      actions.innerHTML = '';
+      talk(step.say || 'Match the pairs! Tap one, then tap its partner.');
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 100 100');
+      svg.setAttribute('preserveAspectRatio', 'none');
+      svg.classList.add('lines');
+      stage.appendChild(svg);
+      let sel = null;
+      let matched = 0;
+      let wrong = 0;
+      for (const c of cards) {
+        const { el } = items[c.id];
+        el.classList.add('tappable');
+        el.onclick = async () => {
+          if (el.classList.contains('matched')) return;
+          if (!sel || sel.id[0] === c.id[0]) {
+            if (sel) items[sel.id].el.classList.remove('sel');
+            sel = c;
+            el.classList.add('sel');
+            sfx.pop();
+            return;
+          }
+          const a = sel;
+          sel = null;
+          items[a.id].el.classList.remove('sel');
+          if (a.id.slice(1) === c.id.slice(1)) {
+            const [l, r] = a.id[0] === 'L' ? [a, c] : [c, a];
+            const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            Object.entries({ x1: l.x + 14, y1: l.y, x2: r.x - 14, y2: r.y }).forEach(([k, v]) => line.setAttribute(k, v));
+            svg.appendChild(line);
+            items[a.id].el.classList.add('matched');
+            el.classList.add('matched');
+            sfx.good();
+            matched++;
+            if (matched === step.pairs.length) {
+              await talk(praise());
+              resolve();
+            } else {
+              talk(pick(['Yes!', 'Correct!', 'Good!']));
+            }
+          } else {
+            sfx.bad();
+            flash(a.id, 'shake', 600);
+            flash(c.id, 'shake', 600);
+            me.mistakes++;
+            wrong++;
+            if (wrong >= 2) {
+              const k = c.id.slice(1);
+              flash(`L${k}`, 'pulse', 2000);
+              flash(`R${k}`, 'pulse', 2000);
+              talk('These two go together!');
+            } else {
+              talk(oops());
+            }
+          }
+        };
+      }
+    });
+  }
+
+  // Froggy hops along a number line; each tap is one hop and she counts out loud.
+  function hop(step) {
+    return new Promise((resolve) => {
+      const [a, b] = step.range || [0, 10];
+      const tiles = numberLine(a, b, 74);
+      const tile = (v) => tiles.find((t) => t.id === `n${v}`);
+      const frogAt = (v) => ({ x: tile(v).x, y: 74 - tile(v).h / 2 - 8 });
+      let cur = step.from;
+      scene([...tiles, { id: 'frog', e: '🐸', s: 15, ...frogAt(cur) }], step.bg || 'park');
+      update(`n${cur}`, { color: '#ffd23f' });
+      actions.innerHTML = '';
+      talk(step.say);
+      const dir = step.dir || 1;
+      let hops = 0;
+      let busy = false;
+      const doHop = async () => {
+        if (busy || hops >= step.steps) return;
+        busy = true;
+        hops++;
+        cur += dir;
+        const frog = items.frog.el;
+        frog.classList.remove('hopping');
+        void frog.offsetWidth;
+        frog.classList.add('hopping');
+        update('frog', frogAt(cur));
+        update(`n${cur}`, { color: '#9fe3a8' });
+        sfx.pop();
+        await say(String(hops));
+        busy = false;
+        if (hops === step.steps) {
+          actions.innerHTML = '';
+          update(`n${cur}`, { color: '#ffd23f' });
+          flash(`n${cur}`, 'pulse', 1600);
+          sfx.good();
+          await talk(`Froggy is on ${cur}!`);
+          await talk(praise());
+          resolve();
+        }
+      };
+      items.frog.el.classList.add('tappable');
+      items.frog.el.onclick = doHop;
+      const hopBtn = document.createElement('button');
+      hopBtn.className = 'btn btn-go';
+      hopBtn.textContent = dir > 0 ? 'Hop ▶' : '◀ Hop';
+      hopBtn.onclick = doHop;
+      actions.appendChild(hopBtn);
+    });
+  }
+
+  // Build a number with bundles and sticks, or with beads on an abacus.
+  function build(step) {
+    return new Promise((resolve) => {
+      const target = step.target;
+      let t = 0;
+      let o = 0;
+      const history = [];
+      const abacus = step.mode === 'abacus';
+      const base = abacus
+        ? [{ id: 'ab', shape: 'abacus', x: 50, y: 42, w: 52, h: 66, t: 0, o: 0 }]
+        : [
+          { id: 'srcT', shape: 'bundle', x: 11, y: 30, w: 11, h: 36 },
+          { id: 'srcO', shape: 'stick', x: 11, y: 74, w: 2.8, h: 30 },
+          { id: 'lt', shape: 'card', text: '+ ten', x: 25, y: 30, w: 14, h: 12, fs: 6, color: '#ffd23f', p: 1 },
+          { id: 'lo', shape: 'card', text: '+ one', x: 25, y: 74, w: 14, h: 12, fs: 6, color: '#ffd23f', p: 1 },
+        ];
+      scene([...base, { id: 'count', shape: 'card', text: '', x: abacus ? 50 : 66, y: 92, w: 40, h: 11, fs: 5.5, color: '#fff', p: 1 }], step.bg || 'paper');
+      calmProps();
+      actions.innerHTML = '';
+      talk(step.say || `Make ${target}!`);
+
+      const draw = () => {
+        update('count', { text: `${t} ten${t === 1 ? '' : 's'}  ${o} one${o === 1 ? '' : 's'}` });
+        if (abacus) { update('ab', { t, o }); return; }
+        stage.querySelectorAll('.tray').forEach((n) => n.remove());
+        const add = (it) => {
+          const el = document.createElement('div');
+          el.className = `item shape ${it.shape} tray`;
+          el.innerHTML = SHAPES[it.shape](it);
+          Object.assign(el.style, { left: `${it.x}%`, top: `${it.y}%`, width: `${it.w}%`, height: `${it.h}%`, transform: 'translate(-50%,-50%)', transition: 'none' });
+          stage.appendChild(el);
+        };
+        for (let k = 0; k < t; k++) add({ shape: 'bundle', x: 42 + k * 12, y: 48, w: 10, h: 40 });
+        for (let k = 0; k < o; k++) add({ shape: 'stick', x: 64 + k * 3.9, y: 48, w: 2.6, h: 36 });
+      };
+      const change = (dt, dOne) => {
+        if (dOne > 0 && o === 9) {
+          if (abacus) { sfx.bad(); talk('Only 9 beads fit on the ones rod. 10 ones make 1 ten!'); return; }
+          if (t >= 2) { sfx.bad(); return; }
+          t++; o = 0; history.push([1, -9]);
+          sfx.win();
+          draw();
+          talk('10 ones! Let us tie them into 1 ten!');
+          return;
+        }
+        if (dt > 0 && t >= 2) { sfx.bad(); talk('That is enough tens for now!'); return; }
+        t += dt; o += dOne; history.push([dt, dOne]);
+        sfx.pop();
+        draw();
+        say(String(t * 10 + o));
+      };
+      if (abacus) {
+        items.ab.el.classList.add('tappable');
+        items.ab.el.style.pointerEvents = 'auto';
+        items.ab.el.onclick = (e) => {
+          const r = items.ab.el.getBoundingClientRect();
+          if (e.clientX < r.left + r.width / 2) change(1, 0); else change(0, 1);
+        };
+      } else {
+        for (const [id, dt, dOne] of [['srcT', 1, 0], ['srcO', 0, 1]]) {
+          items[id].el.classList.add('tappable');
+          items[id].el.onclick = () => change(dt, dOne);
+        }
+      }
+      draw();
+      let wrong = 0;
+      const btn = (text, cls, fn) => {
+        const b = document.createElement('button');
+        b.className = `btn ${cls}`;
+        b.textContent = text;
+        b.onclick = fn;
+        actions.appendChild(b);
+      };
+      btn('↩ Undo', 'btn-soft', () => {
+        const last = history.pop();
+        if (!last) return;
+        t -= last[0]; o -= last[1];
+        sfx.pop();
+        draw();
+      });
+      btn('✔ Check', 'btn-go', async () => {
+        const n = t * 10 + o;
+        if (n === target) {
+          actions.innerHTML = '';
+          sfx.good();
+          await talk(`${n}! ${t} ten${t === 1 ? '' : 's'} and ${o} one${o === 1 ? '' : 's'}.`);
+          await talk(praise());
+          resolve();
+          return;
+        }
+        sfx.bad();
+        me.mistakes++;
+        wrong++;
+        let msg = `You made ${n}. We need ${target}. ${n < target ? 'Add more!' : 'Take some away!'}`;
+        if (wrong >= 2) msg = `${target} is ${Math.floor(target / 10)} ten and ${target % 10} ones. Try again!`;
+        talk(msg);
+      });
+    });
+  }
+
+  // Build a sentence (word tiles) or spell a word (letter tiles, step.letters) by tapping
+  // tiles into a line. Words are read aloud when tapped; letters say their sound.
+  function sentence(step) {
+    return new Promise((resolve) => {
+      scene(step.scene || [], step.bg || 'paper');
+      calmProps();
+      actions.innerHTML = '';
+      talk(step.say);
+      const letters = !!step.letters;
+      const join = letters ? '' : ' ';
+      const unitName = letters ? 'letter' : 'word';
+      const answers = (step.answers || [step.answer]).map((a) => a.join(join));
+      const words = shuffle([...step.answer, ...(step.extra || [])]);
+      const box = document.createElement('div');
+      box.className = `sentence-box${letters ? ' letters' : ''}`;
+      box.innerHTML = '<div class="s-line"></div><div class="s-pool"></div><div class="s-btns"></div>';
+      actions.appendChild(box);
+      const line = box.querySelector('.s-line');
+      const pool = box.querySelector('.s-pool');
+      const btns = box.querySelector('.s-btns');
+      line.dataset.hint = `Tap the ${unitName}s below 👇`;
+      const placed = [];
+      let wrong = 0;
+      let done = false;
+      const drawLine = () => {
+        line.classList.toggle('empty', !placed.length);
+        line.querySelectorAll('.tile').forEach((t) => t.classList.remove('bad'));
+      };
+      const sound = (w) => (letters ? SOUNDS[w] || w : w);
+      const tiles = words.map((w) => {
+        const t = document.createElement('button');
+        t.className = 'tile';
+        t.dataset.w = w;
+        t.innerHTML = colorize(w, step.color);
+        t.onclick = () => {
+          if (done) return;
+          if (t.parentElement === pool) {
+            line.appendChild(t);
+            placed.push(t);
+            if (/\w/.test(w)) say(sound(w));
+          } else {
+            placed.splice(placed.indexOf(t), 1);
+            pool.appendChild(t);
+          }
+          sfx.pop();
+          drawLine();
+        };
+        pool.appendChild(t);
+        return t;
+      });
+      drawLine();
+      const read = () => placed.map((t) => t.dataset.w).join(join);
+      const speakable = (txt) => txt.replace(/ ([.,!?])/g, '$1');
+      const mk = (text, cls, fn) => {
+        const b = document.createElement('button');
+        b.className = `btn ${cls}`;
+        b.textContent = text;
+        b.onclick = fn;
+        btns.appendChild(b);
+      };
+      mk('🔊 Read', 'btn-soft', () => placed.length && talk(speakable(read())));
+      mk('✔ Check', 'btn-go', async () => {
+        if (done || !placed.length) return;
+        const got = read();
+        me.first ??= got;
+        if (answers.includes(got)) {
+          done = true;
+          line.classList.add('right');
+          sfx.good();
+          const spoken = speakable(got);
+          await talk(/[.!?]$/.test(spoken) ? spoken : `${spoken}!`);
+          await talk(praise());
+          resolve();
+          return;
+        }
+        sfx.bad();
+        me.mistakes++;
+        wrong++;
+        const want = step.answer;
+        const firstBad = placed.findIndex((t, k) => t.dataset.w !== want[k]);
+        if (firstBad >= 0) placed[firstBad].classList.add('bad');
+        if (wrong >= 2) {
+          const k = firstBad >= 0 ? firstBad : placed.length;
+          const next = tiles.find((t) => t.dataset.w === want[k] && (t.parentElement === pool || placed.indexOf(t) >= k));
+          next?.classList.add('pulse');
+          const what = want[k] === '.' ? 'full stop' : letters ? `${want[k]}. It says ${sound(want[k])}` : want[k];
+          talk(step.hint || `${unitName === 'letter' ? 'Letter' : 'Word'} number ${k + 1} is ${what}.`);
+        } else if (placed.length < want.length) {
+          talk(`Some ${unitName}s are missing. Try again!`);
+        } else if (firstBad < 0) {
+          talk(`Too many ${unitName}s! Take one out.`);
+        } else {
+          const noDot = (txt) => txt.replace(/ \./g, '');
+          talk(noDot(got) === noDot(want.join(join)) ? 'Almost! Where does the full stop go?' : `Almost! Look at the red ${unitName}.`);
+        }
+      });
+    });
+  }
+
+  // Sound out a word: tap each letter (left to right) to hear its sound, then pick the
+  // matching picture. The whole word is only spoken after the right picture is chosen.
+  function blend(step) {
+    return new Promise((resolve) => {
+      const letters = step.word.split('');
+      const gap = 19;
+      const x0 = 50 - (gap * (letters.length - 1)) / 2;
+      const letterItems = letters.map((ch, k) => ({ id: `L${k}`, shape: 'card', text: colorize(ch, step.color), x: x0 + gap * k, y: 28, w: 16, h: 30, fs: 22 }));
+      const pics = shuffle(step.pics);
+      const pg = 30;
+      const px0 = 50 - (pg * (pics.length - 1)) / 2;
+      const picItems = pics.map((pc, k) => ({ id: `P_${pc.w}`, shape: 'card', text: pc.e, x: px0 + pg * k, y: 74, w: 22, h: 32, fs: 20, hide: true }));
+      scene([...letterItems, ...picItems], 'paper');
+      actions.innerHTML = '';
+      talk(step.say || 'Tap each letter and listen. Then find the picture!');
+      let next = 0;
+      let ready = false;
+      let done = false;
+      let wrong = 0;
+      flash('L0', 'pulse', 1800);
+      letterItems.forEach((it, k) => {
+        const { el } = items[it.id];
+        el.classList.add('tappable');
+        el.onclick = () => {
+          say(SOUNDS[letters[k]] || letters[k]);
+          flash(it.id, 'pop');
+          if (k !== next) return;
+          update(it.id, { color: '#c8f7d4' });
+          next++;
+          if (next < letters.length) { flash(`L${next}`, 'pulse', 1800); return; }
+          if (ready) return;
+          ready = true;
+          setTimeout(() => {
+            if (me.stopped) return;
+            picItems.forEach((pc) => update(pc.id, { hide: false }));
+            talk('Which picture is it? Tap it!');
+          }, 800);
+        };
+      });
+      picItems.forEach((pc) => {
+        const { el } = items[pc.id];
+        el.classList.add('tappable');
+        el.onclick = async () => {
+          if (!ready || done) return;
+          const picked = pc.id.slice(2);
+          me.first ??= picked;
+          if (picked === step.answer) {
+            done = true;
+            sfx.good();
+            badge(pc.id, '✔', 'ok');
+            await talk(`${step.answer}!`);
+            await talk(praise());
+            resolve();
+            return;
+          }
+          sfx.bad();
+          flash(pc.id, 'shake', 600);
+          me.mistakes++;
+          wrong++;
+          if (wrong >= 2) {
+            flash(`P_${step.answer}`, 'pulse', 2400);
+            talk(`Listen again: ${letters.map((l) => SOUNDS[l] || l).join(', ')}.`);
+          } else {
+            talk('Not this one. Tap the letters again and listen!');
+          }
+        };
+      });
+    });
+  }
+
+  const RUN = { teach, tap, drag, order, mission, choose, count, match, hop, build, sentence, blend };
+
+  // ----- play all steps -----
+  // Each question step is logged (first try right or not) for the parent report.
+  // An adaptive unit (a level check) skips a level once it is missed maxFails times,
+  // and ends after stopAfter levels were too hard.
+  const dots = root.querySelectorAll('.steps i');
+  const log = [];
+  const fails = {};
+  const tooHard = [];
+  for (let i = 0; i < unit.steps.length; i++) {
+    dots.forEach((d, j) => { d.className = j < i ? 'on' : j === i ? 'now' : ''; });
+    const step = unit.steps[i];
+    if (tooHard.includes(step.level)) continue;
+    window.__step = step;
+    root.dataset.step = `${i}:${step.type}`;
+    actions.classList.remove('stack');
+    const before = me.mistakes;
+    me.first = undefined;
+    hidden = step.show ? { say: step.say, show: step.show } : null;
+    const stepStart = performance.now();
+    const r = await waitFor(RUN[step.type](step));
+    vlog({ ev: 'step', unit: unit.id, n: i + 1, of: unit.steps.length, type: step.type, label: step.label || (step.say || '').slice(0, 40),
+      seconds: Math.round((performance.now() - stepStart) / 100) / 10, tries: me.mistakes - before, quit: r === 'stop' || me.stopped });
+    if (r === 'stop' || me.stopped) return null;
+    if (step.type !== 'teach' && step.type !== 'mission') {
+      const tries = me.mistakes - before;
+      log.push({ level: step.level, skill: step.skill, rid: step.rid, label: step.label, review: !!step.review,
+        prompt: step.say, ok: tries === 0, tries, first: me.first ?? null,
+        want: step.want ?? (step.answer == null ? null : [].concat(step.answer).join(step.letters ? '' : ' ')) });
+      if (unit.adaptive && tries > 0) {
+        fails[step.level] = (fails[step.level] || 0) + 1;
+        if (fails[step.level] >= unit.adaptive.maxFails) {
+          tooHard.push(step.level);
+          if (tooHard.length >= unit.adaptive.stopAfter) break;
+        }
+      }
+    }
+    await waitFor(sleep(300));
+    if (me.stopped) return null;
+  }
+  dots.forEach((d) => { d.className = 'on'; });
+
+  // ----- celebration -----
+  const stars = unit.adaptive ? 3 : me.mistakes === 0 ? 3 : me.mistakes <= 3 ? 2 : 1;
+  const over = document.createElement('div');
+  over.className = 'overlay';
+  over.innerHTML = `<div class="done-card">
+      <div class="big-emoji">${unit.icon}</div>
+      <h2>${unit.adaptive ? 'Super detective!' : 'Adventure complete!'}</h2>
+      <div class="stars">${[1, 2, 3].map((n) => `<span class="${n <= stars ? 'lit' : ''}" style="animation-delay:${n * 0.35}s">⭐</span>`).join('')}</div>
+      <div class="done-actions"></div>
+    </div>`;
+  root.appendChild(over);
+  sfx.win();
+  confetti(root);
+  talk(`Hooray ${ctx.name}! You got ${stars} star${stars > 1 ? 's' : ''}!`);
+  const choice = await waitFor(new Promise((resolve) => {
+    const box = over.querySelector('.done-actions');
+    const opts = [['🗺️ Map', 'map', 'btn-soft']];
+    if (ctx.hasNext) opts.push(['Next ▶', 'next']);
+    for (const [t, v, c] of opts) {
+      const b = document.createElement('button');
+      b.className = `btn ${c || 'btn-go'}`;
+      b.textContent = t;
+      b.onclick = () => resolve(v);
+      box.appendChild(b);
+    }
+  }));
+  if (choice === 'stop' || me.stopped) return null;
+  if (run === me) run = null;
+  me.ro.disconnect();
+  return { stars, choice, log, tooHard };
+}

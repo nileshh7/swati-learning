@@ -33,6 +33,7 @@ SHEETS = {
     14: "hand foot nose eyes shoe top-hat crown drum ladder",
     15: "scales doll pin sticks detective hot yummy goal trophy",
     16: "fish knife slide map crayon talking notebook button target",
+    17: "bat-up ball-red drum-front drumstick letter-b letter-d bed-side bed-word thumbs-bed",
 }
 SIZE = 360  # pictures are traced at this size (longest side)
 CONFIG = vtracer.Config(filter_speckle=6, color_precision=6, layer_difference=24, corner_threshold=60,

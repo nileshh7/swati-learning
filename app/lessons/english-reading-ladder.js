@@ -143,23 +143,21 @@ export default {
       id: 'bd-1', icon: '🏏', title: 'Day 1 · Meet b and d',
       steps: [
         {
+          // One thing at a time, centred. b = bat, then ball. d = drum, then stick. bed looks like a bed.
           type: 'teach', bg: 'paper',
-          scene: [S('b', 'card', 30, 45, 26, 40, { text: colorize('b', true), fs: 30 }), E('ball', '🏀', 72, 45, 30)],
+          scene: [S('b', 'card', 32, 46, 26, 40, { text: colorize('b', true), fs: 30 }), E('ball', '🏀', 70, 46, 30)],
           beats: [
             { say: 'This is b. b says buh. Ball starts with b!', pulse: 'b' },
-            {
-              scene: [S('st', 'stick', 40, 45, 4, 50), S('ci', 'bead', 50, 58, 16, 21.3, { color: BLUE }), E('bat', '🏏', 80, 30, 16), E('ball', '🏀', 80, 66, 14)],
-              say: 'Look! b is a bat, then a ball. Stick first, then the ball!', label: L('b', 64, 16, BLUE),
-            },
-            { scene: [S('d', 'card', 30, 45, 26, 40, { text: colorize('d', true), fs: 30 }), E('dog', '🐕', 72, 45, 30)], say: 'This is d. d says duh. Dog starts with d!', pulse: 'd' },
-            {
-              scene: [S('ci', 'bead', 48, 58, 16, 21.3, { color: RED }), S('st', 'stick', 58, 45, 4, 50), E('drum', '🥁', 82, 30, 16), E('stk', '🥢', 82, 66, 14)],
-              say: 'd is a drum, then a stick. Ball first, then the stick!', label: L('d', 34, 16, RED),
-            },
-            {
-              scene: [S('bed', 'card', 50, 38, 52, 36, { text: colorize('bed', true), fs: 28 }), E('pic', '🛏️', 50, 80, 20)],
-              say: 'Remember the word bed. b at the start, d at the end. It even looks like a bed!',
-            },
+            { scene: [E('bat', '#bat-up', 44, 46, 46), E('ball', '#ball-red', 90, 62.6, 18, { hide: true })], say: 'Look! b starts with a bat, standing up.', pulse: 'bat' },
+            { set: { ball: { x: 55.5, hide: false } }, say: 'Then the ball rolls next to it. Bat, then ball!', wait: 900 },
+            { scene: [E('lb', '#letter-b', 32, 46, 46), S('b', 'card', 70, 46, 26, 40, { text: colorize('b', true), fs: 30 })], say: 'Bat, then ball. That is b!', pulse: 'b' },
+            { scene: [S('d', 'card', 32, 46, 26, 40, { text: colorize('d', true), fs: 30 }), E('dog', '🐕', 70, 46, 30)], say: 'This is d. d says duh. Dog starts with d!', pulse: 'd' },
+            { scene: [E('drum', '#drum-front', 45.5, 59.6, 24), E('stk', '#drumstick', 57.5, 20, 46, { hide: true })], say: 'd starts with a round drum.', pulse: 'drum' },
+            { set: { stk: { y: 46, hide: false } }, say: 'Then the stick comes down next to it. Drum, then stick!', wait: 900 },
+            { scene: [E('ld', '#letter-d', 32, 46, 46), S('d', 'card', 70, 46, 26, 40, { text: colorize('d', true), fs: 30 })], say: 'Drum, then stick. That is d!', pulse: 'd' },
+            { scene: [E('bw', '#bed-word', 50, 46, 56)], say: 'Remember the word bed. b at the start, d at the end.' },
+            { scene: [E('bw', '#bed-word', 29, 48, 38), E('bs', '#bed-side', 72, 48, 38)], say: 'It looks like a bed! b is the head of the bed, d is the foot.' },
+            { scene: [E('th', '#thumbs-bed', 50, 46, 50)], say: 'Make two fists with thumbs up, like this. The left hand makes b, the right hand makes d. Bed!' },
           ],
         },
         startLetter('ball', '🏀', true), startLetter('dog', '🐕', true), startLetter('bus', '🚌', true), startLetter('duck', '🦆', true),

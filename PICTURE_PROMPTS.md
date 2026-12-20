@@ -74,6 +74,9 @@ Order: left to right, top to bottom.
 **Sheet 16: a few more (added later)**
 1 fish · 2 kitchen knife · 3 playground slide · 4 treasure map · 5 red crayon · 6 child talking (open mouth, little sound lines) · 7 notebook with a pencil · 8 shirt button · 9 target with an arrow in the middle
 
+**Sheet 17: b and d helpers** (add this line to the style text: *"On this sheet only, drawings 5, 6 and 8 may show the letters b, e and d."*)
+1 cricket bat standing straight up, handle at the top, no ball · 2 red cricket ball on its own · 3 drum seen straight from the front so it looks like a circle, no sticks · 4 one drumstick standing straight up, as tall as the bat · 5 the letter b made of a cricket bat standing straight up with a red ball touching its lower right side · 6 the letter d made of a round drum with one drumstick standing straight up touching its right side · 7 a bed seen from the side: tall headboard on the left, mattress with pillow and blanket, tall footboard on the right · 8 the word "bed" in big lowercase letters turned into a bed seen from the side: b is the headboard, d is the footboard, a mattress with pillow and blanket lies across the top of the e · 9 two fists side by side with thumbs pointing up, seen from the front (left fist makes a b shape, right fist makes a d shape)
+
 ## Not needed from ChatGPT
 
 Small screen icons (star, speaker, tick, cross, arrows, settings, lock, calendar and so on) come from a free icon set, so they all match.

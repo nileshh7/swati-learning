@@ -15,11 +15,11 @@
   <!-- Me: who is logged in on this device -->
   <section id="me" class="screen">
     <div class="welcome-card">
-      <div id="meAvatar" class="big-emoji">🦁</div>
+      <div id="meAvatar" class="big-emoji"></div>
       <h1 id="meName"></h1>
       <p class="lead">is playing on this device.</p>
-      <button id="meAdmin" class="btn btn-soft btn-small hidden">⚙️ Admin</button>
-      <button id="logoutBtn" class="btn btn-soft btn-small">🚪 Log out</button>
+      <button id="meAdmin" class="btn btn-soft btn-small hidden" data-ic="gear">Admin</button>
+      <button id="logoutBtn" class="btn btn-soft btn-small" data-ic="power">Log out</button>
       <p><button class="btn btn-go btn-small" data-back>⬅ Back to the game</button></p>
     </div>
   </section>
@@ -28,7 +28,7 @@
   <section id="admin" class="screen">
     <header class="topbar">
       <button class="btn-round" data-back aria-label="Back">⬅</button>
-      <h1>⚙️ Admin</h1>
+      <h1 data-ic="gear">Admin</h1>
       <span class="title-emoji"></span>
     </header>
     <div id="adminBody" class="report"></div>
@@ -38,22 +38,22 @@
   <section id="map" class="screen">
     <header class="topbar">
       <button id="profileBtn" class="avatar-chip" aria-label="Change buddy">
-        <span id="chipAvatar">🦁</span>
+        <span id="chipAvatar"></span>
       </button>
       <h1 id="hello">Hi!</h1>
-      <div class="star-chip">⭐ <span id="starCount">0</span></div>
+      <div class="star-chip" data-ic="star"><span id="starCount">0</span></div>
     </header>
-    <button id="todayBtn" class="today-btn"><span class="t-icon">🪜</span><span><b>Today's practice</b><small>Reading Ladder · 10 minutes</small></span><span class="t-go">▶</span></button>
+    <button id="todayBtn" class="today-btn"><span class="t-icon" data-pic="🪜"></span><span><b>Today's practice</b><small>Reading Ladder · 10 minutes</small></span><span class="t-go">▶</span></button>
     <p class="map-hint">Choose an island to explore!</p>
     <div id="islands" class="islands"></div>
-    <div class="parent-row"><button id="adminBtn" class="btn btn-soft btn-small hidden">⚙️ Admin</button></div>
+    <div class="parent-row"><button id="adminBtn" class="btn btn-soft btn-small hidden" data-ic="gear">Admin</button></div>
   </section>
 
   <!-- Parent report -->
   <section id="report" class="screen">
     <header class="topbar">
       <button class="btn-round" data-back aria-label="Back">⬅</button>
-      <h1>📊 Parent report</h1>
+      <h1 data-ic="chart">Parent report</h1>
       <span class="title-emoji"></span>
     </header>
     <div id="reportBody" class="report"></div>

@@ -1,5 +1,7 @@
 import { say, playUnit, stopUnit, loadVoices, setPrivateWords, setWho, sessionLost } from './engine.js';
 import { LESSONS, EXTRAS } from './lessons/index.js';
+import { pic, face } from './pictures.js';
+import { ic, starRow } from './icons.js';
 
 const ISLANDS = [
   { subject: 'Math', name: 'Number Mountain', emoji: '🏔️', color: '#ff8a3d' },
@@ -93,7 +95,7 @@ function show(id) {
 
 // ---------- me: who is logged in on this device ----------
 function renderMe() {
-  $('#meAvatar').textContent = profile.avatar;
+  $('#meAvatar').innerHTML = face(profile.avatar);
   $('#meName').textContent = profile.name;
   $('#meAdmin').classList.toggle('hidden', profile.role !== 'admin');
   show('me');
@@ -106,30 +108,30 @@ async function renderAdmin() {
   const [users, settings] = await Promise.all([api('users'), api('settings')]);
   const body = $('#adminBody');
   const rows = users.map((u) => `<tr class="${u.disabled ? 'off' : ''}">
-      <td class="a-av">${u.avatar}</td>
+      <td class="a-av">${face(u.avatar)}</td>
       <td><b>${esc(u.name)}</b><br><span class="r-q">@${esc(u.id)} · ${roleName(u.role)}${u.disabled ? ' · switched off' : ''}${u.role !== 'guest' && !u.hasPin ? ' · no PIN yet' : ''}</span></td>
       <td class="a-btns">
-        <a class="a-btn" href="#/report/${u.id}">📊 Report</a>
-        ${u.role !== 'guest' ? `<button class="a-btn" data-act="pin" data-id="${u.id}">🔑 PIN</button>` : `<button class="a-btn" data-act="clear" data-id="guest">🧹 Clear</button>`}
-        ${u.id !== profile.id ? `<button class="a-btn" data-act="${u.disabled ? 'on' : 'off'}" data-id="${u.id}">${u.disabled ? '✅ Switch on' : '⛔ Switch off'}</button>` : ''}
-        ${u.id !== profile.id && u.role !== 'guest' ? `<button class="a-btn" data-act="del" data-id="${u.id}">🗑️</button>` : ''}
+        <a class="a-btn" href="#/report/${u.id}">${ic('chart')} Report</a>
+        ${u.role !== 'guest' ? `<button class="a-btn" data-act="pin" data-id="${u.id}">${ic('key')} PIN</button>` : `<button class="a-btn" data-act="clear" data-id="guest">🧹 Clear</button>`}
+        ${u.id !== profile.id ? `<button class="a-btn" data-act="${u.disabled ? 'on' : 'off'}" data-id="${u.id}">${ic('power')} ${u.disabled ? 'Switch on' : 'Switch off'}</button>` : ''}
+        ${u.id !== profile.id && u.role !== 'guest' ? `<button class="a-btn" data-act="del" data-id="${u.id}" aria-label="Delete">${ic('x')}</button>` : ''}
       </td></tr>`).join('');
   body.innerHTML = `
-    <div class="r-card"><h2>👨‍👩‍👧 Players</h2><table class="r-table a-table">${rows}</table></div>
-    <div class="r-card"><h2>➕ Add a player</h2>
+    <div class="r-card"><h2>Players</h2><table class="r-table a-table">${rows}</table></div>
+    <div class="r-card"><h2>${ic('plus')} Add a player</h2>
       <div class="a-form">
         <label>Name <input id="aName" maxlength="20" placeholder="e.g. Riya"></label>
         <label>Username (for logging in) <input id="aId" maxlength="20" placeholder="e.g. riya" autocapitalize="none"></label>
         <label>PIN (4+ characters; parents 8+) <input id="aPin" type="password" autocomplete="new-password"></label>
         <label>Type <select id="aRole"><option value="child">Child</option><option value="admin">Parent (admin)</option></select></label>
-        <div class="a-avatars">${AVATARS.map((a, k) => `<button data-av="${a}" class="${k ? '' : 'picked'}">${a}</button>`).join('')}</div>
+        <div class="a-avatars">${AVATARS.map((a, k) => `<button data-av="${a}" class="${k ? '' : 'picked'}">${face(a)}</button>`).join('')}</div>
         <button id="aAdd" class="btn btn-go btn-small">Add player</button>
         <p id="aMsg" class="r-bad"></p>
       </div></div>
-    <div class="r-card"><h2>🙂 Guest</h2>
+    <div class="r-card"><h2>${ic('smile')} Guest</h2>
       <label class="a-toggle"><input type="checkbox" id="aGuest" ${settings.guest ? 'checked' : ''}> Show "Play as Guest" on the login page</label>
       <p class="r-q">Guests share one Guest profile, cannot see anyone else, and only hear voice that is already recorded.</p></div>
-    <div class="r-card"><button id="aLogout" class="btn btn-soft btn-small">🚪 Log out</button></div>`;
+    <div class="r-card"><button id="aLogout" class="btn btn-soft btn-small">${ic('power')} Log out</button></div>`;
 
   let avatar = AVATARS[0];
   body.querySelectorAll('[data-av]').forEach((b) => {
@@ -171,7 +173,7 @@ async function renderAdmin() {
 
 // ---------- map ----------
 function renderMap() {
-  $('#chipAvatar').textContent = profile.avatar;
+  $('#chipAvatar').innerHTML = face(profile.avatar);
   $('#hello').textContent = `Hi ${profile.name}!`;
   $('#starCount').textContent = totalStars();
   const wrap = $('#islands');
@@ -184,7 +186,7 @@ function renderMap() {
     el.className = 'island';
     el.style.background = isl.color;
     el.innerHTML = `
-      <span class="emoji">${isl.emoji}</span>
+      <span class="emoji">${pic(isl.emoji)}</span>
       <span class="name">${isl.name}</span>
       <span class="sub">${isl.subject === 'Symphonics Ride To Read' ? 'Phonics' : isl.subject}</span>
       <div class="progress"><i style="width:${(done / all.length) * 100}%"></i></div>`;
@@ -204,14 +206,14 @@ function renderIsland(i, b = 0) {
   const screen = $('#island');
   screen.style.setProperty('--island', isl.color);
   $('#islandTitle').textContent = isl.name;
-  $('#islandEmoji').textContent = isl.emoji;
+  $('#islandEmoji').innerHTML = pic(isl.emoji);
 
   const extras = $('#extras');
   extras.innerHTML = '';
   (EXTRAS[isl.subject] || []).forEach((x) => {
     const el = document.createElement('button');
     el.className = 'extra-card';
-    el.innerHTML = `<span class="x-icon">${x.icon}</span><span class="x-text"><b>${x.title}</b><small>${x.sub}</small></span><span class="x-go">▶</span>`;
+    el.innerHTML = `<span class="x-icon">${pic(x.icon)}</span><span class="x-text"><b>${x.title}</b><small>${x.sub}</small></span><span class="x-go">${ic('play')}</span>`;
     el.onclick = () => { location.hash = `#/x/${i}/${x.id}`; };
     extras.appendChild(el);
   });
@@ -221,7 +223,7 @@ function renderIsland(i, b = 0) {
   if (list.length > 1) {
     list.forEach((bk, j) => {
       const t = document.createElement('button');
-      t.textContent = `📘 ${bookTitle(bk.topic)}`;
+      t.innerHTML = `${pic('📘')} ${bookTitle(bk.topic)}`;
       t.classList.toggle('on', j === b);
       t.onclick = () => { location.replace(`#/island/${i}/${j}`); };
       tabs.appendChild(t);
@@ -236,8 +238,8 @@ function renderIsland(i, b = 0) {
     const el = document.createElement('button');
     el.className = 'level' + (done ? ' done' : '') + (game ? ' game' : '');
     el.innerHTML = `<span class="num">${chapterNum(f) || c + 1}</span>
-      <span class="label">${chapterTitle(f)}<small>${game ? '🎮 Adventure' : '🔜 Coming soon'}</small></span>
-      <span class="tick">${done ? '⭐' : ''}</span>`;
+      <span class="label">${chapterTitle(f)}<small>${game ? `${ic('game')} Adventure` : `${ic('soon')} Coming soon`}</small></span>
+      <span class="tick">${done ? ic('star', 'lit') : ''}</span>`;
     if (!game) el.classList.add('soon');
     el.onclick = () => {
       if (game) location.hash = `#/chapter/${i}/${b}/${c}`;
@@ -270,7 +272,7 @@ async function renderChapter(ref) {
   if (!lesson) { location.hash = '#/'; return; }
   $('#chapter').style.setProperty('--island', ref.isl.color);
   $('#chapterTitle').textContent = lesson.title;
-  $('#chapterEmoji').textContent = ref.isl.emoji;
+  $('#chapterEmoji').innerHTML = pic(ref.isl.emoji);
 
   const list = $('#units');
   list.innerHTML = '';
@@ -282,9 +284,9 @@ async function renderChapter(ref) {
     if (open && !stars && next === null) next = u;
     const el = document.createElement('button');
     el.className = 'level unit' + (stars ? ' done' : '') + (open ? '' : ' locked') + (next === u ? ' next' : '');
-    el.innerHTML = `<span class="num">${open ? unit.icon : '🔒'}</span>
-      <span class="label">${unit.title}<small>${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)}</small></span>
-      <span class="tick">${next === u ? '▶' : ''}</span>`;
+    el.innerHTML = `<span class="num">${open ? pic(unit.icon) : ic('lock')}</span>
+      <span class="label">${unit.title}<small>${starRow(stars)}</small></span>
+      <span class="tick">${next === u ? ic('play') : ''}</span>`;
     el.onclick = () => {
       if (!open) { speak('Finish the adventure before this one to open it!'); return; }
       location.hash = ref.play(u);
@@ -315,7 +317,7 @@ function withReview(key, lesson, unit) {
   return {
     ...unit,
     steps: [
-      { type: 'teach', bg: 'mission', scene: [{ id: 'r', e: '🔁', x: 50, y: 48, s: 34, p: 1 }], beats: [{ say: due.length ? "Warm up! Let's try a few tricky ones from before." : "Warm up! Quick, b or d?" }] },
+      { type: 'teach', bg: 'mission', scene: [{ id: 'r', e: '🏃', x: 50, y: 48, s: 34, p: 1 }], beats: [{ say: due.length ? "Warm up! Let's try a few tricky ones from before." : "Warm up! Quick, b or d?" }] },
       ...due.map((r) => ({ ...(current.get(r.rid) || r.step), review: true })),
       ...drill.map((st) => ({ ...st, review: true })),
       ...unit.steps,
@@ -343,7 +345,7 @@ async function renderPlay(ref, u) {
   const played = withReview(ref.key, lesson, unit);
   const result = await playUnit($('#play'), played, {
     name: profile.name,
-    avatar: profile.avatar,
+    avatar: face(profile.avatar),
     hasNext: u + 1 < lesson.units.length,
     onExit: () => history.back(),
   });
@@ -368,12 +370,12 @@ function trackCard(key, lesson, d) {
   const runs = reports[key] || [];
   const all = runs.flatMap((r) => r.log);
   const got = lessonStars[key] || {};
-  const days = lesson.units.map((un) => `<li class="${got[un.id] ? 'done' : ''}">${got[un.id] ? '✅' : '⬜'} ${esc(un.title)} ${got[un.id] ? '⭐'.repeat(got[un.id]) : ''}</li>`).join('');
+  const days = lesson.units.map((un) => `<li class="${got[un.id] ? 'done' : ''}">${got[un.id] ? ic('check', 'good') : ic('ring', 'dim')} ${esc(un.title)} ${got[un.id] ? starRow(got[un.id]) : ''}</li>`).join('');
   const skillRows = Object.entries(lesson.skills).map(([sk, name]) => {
     const items = all.filter((x) => x.skill === sk);
     const ok = items.filter((x) => x.ok).length;
     const p = pct(ok, items.length);
-    const [cls, status] = !items.length ? ['skip', '⏭️ Not started'] : p >= 90 ? ['good', '✅ Strong'] : p >= 60 ? ['mid', '🟡 Getting there'] : ['bad', '❌ Needs practice'];
+    const [cls, status] = !items.length ? ['skip', `${ic('ring')} Not started`] : p >= 90 ? ['good', `${ic('dot')} Strong`] : p >= 60 ? ['mid', `${ic('dot')} Getting there`] : ['bad', `${ic('dot')} Needs practice`];
     return `<tr class="${cls}"><td>${esc(name)}</td><td>${items.length ? `${ok} / ${items.length} (${p}%)` : '–'}</td><td>${status}</td></tr>`;
   }).join('');
   const bd = (ch) => {
@@ -385,14 +387,14 @@ function trackCard(key, lesson, d) {
   const misses = last ? last.log.filter((x) => !x.ok).map((x) => `<li><span class="r-q">${esc(x.label || x.prompt)}</span><br>
     She chose: <b class="r-bad">${esc(x.first ?? '?')}</b> · Correct: <b class="r-good">${esc(x.want ?? '')}</b></li>`).join('') : '';
   return `<div class="r-card">
-    <h2>🪜 ${esc(lesson.title)}</h2>
+    <h2>${pic('🪜')} ${esc(lesson.title)}</h2>
     <p class="r-date">${runs.length ? `Last session: ${esc(last.unit)}, ${new Date(last.date).toLocaleString()} · ${runs.length} session${runs.length > 1 ? 's' : ''} so far` : 'Not started yet'}</p>
     <h3>Skills (first try right)</h3>
     <table class="r-table"><tr><th>Skill</th><th>Right first time</th><th>Result</th></tr>${skillRows}</table>
     <p class="r-bd">b and d: ${esc(bd('b'))} · ${esc(bd('d'))}</p>
     <h3>Days</h3><ul class="r-days">${days}</ul>
-    <h3>On her practice list (comes back as warm-up)</h3>${practice ? `<ul class="r-miss">${practice}</ul>` : '<p>Nothing! 🎉</p>'}
-    ${last ? `<h3>Mistakes in the last session</h3>${misses ? `<ul class="r-miss">${misses}</ul>` : '<p>No mistakes! 🎉</p>'}` : ''}
+    <h3>On her practice list (comes back as warm-up)</h3>${practice ? `<ul class="r-miss">${practice}</ul>` : `<p>Nothing! ${ic('star', 'lit')}</p>`}
+    ${last ? `<h3>Mistakes in the last session</h3>${misses ? `<ul class="r-miss">${misses}</ul>` : `<p>No mistakes! ${ic('star', 'lit')}</p>`}` : ''}
   </div>`;
 }
 
@@ -411,20 +413,20 @@ async function activityCard(who, day) {
   const d = new Date(`${day}T12:00:00`);
   const step = (n) => { const x = new Date(d); x.setDate(x.getDate() + n); return isoDay(x); };
   const today = isoDay(new Date());
-  const nav = `<div class="r-daynav"><a href="#/report/${who.id}/${step(-1)}">◀</a>
+  const nav = `<div class="r-daynav"><a href="#/report/${who.id}/${step(-1)}">${ic('back')}</a>
     <b>${d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })}</b>
-    ${day < today ? `<a href="#/report/${who.id}/${step(1)}">▶</a>` : '<span></span>'}</div>`;
-  if (!a.questions && !a.sessions.length) return `<div class="r-card"><h2>📅 Activity</h2>${nav}<p>No games played on this day.</p></div>`;
+    ${day < today ? `<a href="#/report/${who.id}/${step(1)}">${ic('play')}</a>` : '<span></span>'}</div>`;
+  if (!a.questions && !a.sessions.length) return `<div class="r-card"><h2>${ic('calendar')} Activity</h2>${nav}<p>No games played on this day.</p></div>`;
   const sessions = a.sessions.map((s) => `<li><b>${s.start}</b> · ${esc(unitTitle(s.unit))} · ${s.questions} question${s.questions === 1 ? '' : 's'}${s.wrong ? `, ${s.wrong} needed another try` : ''}
-    ${s.stars ? ` · ${'⭐'.repeat(s.stars)}` : s.quit ? ' · left early' : ''} · ${s.minutes} min</li>`).join('');
+    ${s.stars ? ` · ${starRow(s.stars)}` : s.quit ? ' · left early' : ''} · ${s.minutes} min</li>`).join('');
   const mistakes = a.mistakes.map((m) => `<li>${m.time} · ${esc(m.label)} <span class="r-q">(${m.tries} wrong, ${m.seconds} s)</span></li>`).join('');
   const slow = a.slowest.map((m) => `<li>${m.seconds} s · ${esc(m.label)}</li>`).join('');
   return `<div class="r-card">
-    <h2>📅 Activity</h2>${nav}
-    <p class="r-stats"><span>🎮 ${a.questions} question${a.questions === 1 ? '' : 's'}</span><span>✅ ${pct(a.firstTry, a.questions)}% right first time</span>
-      <span>⏱️ ${a.medianSeconds ?? '–'} s per question (typical)</span></p>
+    <h2>${ic('calendar')} Activity</h2>${nav}
+    <p class="r-stats"><span>${ic('game')} ${a.questions} question${a.questions === 1 ? '' : 's'}</span><span>${ic('check')} ${pct(a.firstTry, a.questions)}% right first time</span>
+      <span>${ic('clock')} ${a.medianSeconds ?? '–'} s per question (typical)</span></p>
     <h3>Sessions</h3>${sessions ? `<ul class="r-miss">${sessions}</ul>` : '<p>Only quick peeks, no questions answered.</p>'}
-    <h3>Needed another try</h3>${mistakes ? `<ul class="r-miss">${mistakes}</ul>` : '<p>None! 🎉</p>'}
+    <h3>Needed another try</h3>${mistakes ? `<ul class="r-miss">${mistakes}</ul>` : `<p>None! ${ic('star', 'lit')}</p>`}
     <h3>Slowest questions</h3><ul class="r-miss">${slow}</ul>
     <p class="r-q">Voice: ${a.voice.gemini} Gemini lines, ${a.voice.robot} robot voice${a.voice.problems ? `, ${a.voice.problems} sound problems` : ''} · ${a.devices.join(', ')}</p>
   </div>`;
@@ -435,13 +437,13 @@ async function renderReport(pid, day) {
   const body = $('#reportBody');
   const users = (await api('users')).filter((u) => u.role !== 'admin');
   const who = users.find((p) => p.id === pid) || users[0];
-  const tabs = `<div class="r-tabs">${users.map((p) => `<a class="${p.id === who?.id ? 'on' : ''}" href="#/report/${p.id}${day ? `/${day}` : ''}">${p.avatar} ${esc(p.name)}</a>`).join('')}</div>`;
+  const tabs = `<div class="r-tabs">${users.map((p) => `<a class="${p.id === who?.id ? 'on' : ''}" href="#/report/${p.id}${day ? `/${day}` : ''}">${face(p.avatar)} ${esc(p.name)}</a>`).join('')}</div>`;
   let d = {};
   try { d = who ? await api(`progress/${who.id}`) : {}; } catch { d = who ? store.get(`progress:${who.id}`, {}) : {}; }
   const { reports = {}, lessonStars = {} } = d;
   const starsTotal = Object.values(lessonStars).reduce((sum, units) => sum + Object.values(units).reduce((a, b) => a + b, 0), 0);
   const activity = who ? await activityCard(who, day || isoDay(new Date())) : '';
-  const head = `${tabs}<div class="r-card r-who"><h2>${who ? `${who.avatar} ${esc(who.name)}` : 'No players yet'}</h2><p>⭐ ${starsTotal} stars · progress saved on the server, the same on every device</p></div>`;
+  const head = `${tabs}<div class="r-card r-who"><h2>${who ? `${face(who.avatar)} ${esc(who.name)}` : 'No players yet'}</h2><p>${ic('star', 'lit')} ${starsTotal} stars · progress saved on the server, the same on every device</p></div>`;
   const keys = Object.keys(reports);
   if (!keys.length) {
     body.innerHTML = `${head}${activity}<div class="r-card"><p>Nothing played yet.</p></div>`;
@@ -458,11 +460,11 @@ async function renderReport(pid, day) {
     const rows = Object.entries(lesson.levels).map(([lv, name]) => {
       const items = last.log.filter((x) => String(x.level) === lv);
       const ok = items.filter((x) => x.ok).length;
-      let status = '⏭️ Not reached';
+      let status = `${ic('ring')} Not reached`;
       let cls = 'skip';
-      if (last.tooHard.map(String).includes(lv)) { status = '❌ Too hard for now'; cls = 'bad'; }
-      else if (items.length && ok === items.length) { status = '✅ Can do'; cls = 'good'; }
-      else if (items.length) { status = '🟡 Learning'; cls = 'mid'; }
+      if (last.tooHard.map(String).includes(lv)) { status = `${ic('dot')} Too hard for now`; cls = 'bad'; }
+      else if (items.length && ok === items.length) { status = `${ic('dot')} Can do`; cls = 'good'; }
+      else if (items.length) { status = `${ic('dot')} Learning`; cls = 'mid'; }
       return `<tr class="${cls}"><td>${lv}</td><td>${esc(name)}</td><td>${items.length ? `${ok} / ${items.length}` : '–'}</td><td>${status}</td></tr>`;
     }).join('');
     const misses = last.log.filter((x) => !x.ok).map((x) => `<li><span class="r-q">L${x.level}: ${esc(x.prompt)}</span><br>
@@ -471,7 +473,7 @@ async function renderReport(pid, day) {
       <h2>${esc(lesson.title)}</h2>
       <p class="r-date">Played ${new Date(last.date).toLocaleString()} · ${runs.length} time${runs.length > 1 ? 's' : ''} in total</p>
       <table class="r-table"><tr><th>Level</th><th>Skill</th><th>First try right</th><th>Result</th></tr>${rows}</table>
-      ${misses ? `<h3>Her mistakes</h3><ul class="r-miss">${misses}</ul>` : '<p>No mistakes! 🎉</p>'}
+      ${misses ? `<h3>Her mistakes</h3><ul class="r-miss">${misses}</ul>` : `<p>No mistakes! ${ic('star', 'lit')}</p>`}
     </div>`);
   }
   body.innerHTML = head + activity + cards.join('');
@@ -482,6 +484,8 @@ $('#profileBtn').onclick = () => { location.hash = '#/me'; };
 $('#adminBtn').onclick = () => { location.hash = '#/admin'; };
 $('#meAdmin').onclick = () => { location.hash = '#/admin'; };
 $('#logoutBtn').onclick = logout;
+document.querySelectorAll('[data-ic]').forEach((el) => el.insertAdjacentHTML('afterbegin', `${ic(el.dataset.ic)} `));
+document.querySelectorAll('[data-pic]').forEach((el) => { el.innerHTML = pic(el.dataset.pic); });
 $('#todayBtn').onclick = () => { location.hash = '#/x/1/reading-ladder'; };
 document.querySelectorAll('[data-back]').forEach((b) => { b.onclick = () => history.back(); });
 
@@ -504,7 +508,7 @@ async function init() {
   try {
     catalog = await (await fetch('catalog.json')).json();
   } catch (e) {
-    document.body.innerHTML = '<h1 style="padding:24px">😕 Could not load the books. Is serve.py running?</h1>';
+    document.body.innerHTML = '<h1 style="padding:24px">Could not load the books. Is serve.py running?</h1>';
     return;
   }
   await Promise.all(Object.keys(LESSONS).map(loadLesson));

@@ -150,11 +150,11 @@ button{font:inherit;font-size:22px;font-weight:bold;border:0;border-radius:999px
 .guest{color:#2b2d42;background:#fff7d6;box-shadow:0 5px 0 #e8d690;font-size:19px}
 p{color:#d94141;min-height:1.2em;margin:8px 0 0} hr{border:0;border-top:2px dashed #e3e8f5;margin:20px 0 6px}
 </style></head><body>
-<div class="card"><form id="f"><div class="e">🔐</div><h1>Who is playing?</h1>
+<div class="card"><form id="f"><div class="e"><svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="#7c5cff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div><h1>Who is playing?</h1>
 <input id="u" placeholder="Username" autocomplete="username" autocapitalize="none" required>
 <input id="p" type="password" placeholder="PIN or password" autocomplete="current-password" required>
-<button class="go">Open ▶</button><p id="msg"></p></form>
-<hr><button id="g" class="guest">🙂 Play as Guest</button></div>
+<button class="go">Open</button><p id="msg"></p></form>
+<hr><button id="g" class="guest">Play as Guest</button></div>
 <script>
 const msg = (t) => { document.getElementById('msg').textContent = t; };
 async function go(body) {

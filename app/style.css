@@ -461,3 +461,21 @@ h1, h2 { margin: 0; line-height: 1.1; }
 .stage svg.trace { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; }
 .trace-dot.pulse { animation: dotPulse .5s ease-in-out 3; transform-box: fill-box; transform-origin: center; }
 @keyframes dotPulse { 50% { transform: scale(1.6); } }
+
+/* drawn pictures in place of emojis: sized like the emoji they replace */
+img.pic { width: 1.15em; height: 1.15em; object-fit: contain; vertical-align: -0.22em; display: inline-block; pointer-events: none; -webkit-user-drag: none; }
+.item.emoji img.pic { display: block; width: 1.2em; height: 1.2em; }
+
+/* line icons (icons.js) */
+svg.ic { width: 1em; height: 1em; vertical-align: -0.14em; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+svg.ic .fill { fill: currentColor; }
+svg.ic-star { stroke-width: 1.6; }
+svg.ic-star.lit, .star-chip svg.ic-star { color: #ffc83d; stroke: #e0a400; }
+svg.ic-star.dim { color: #d8dde8; stroke: #c4cad8; }
+.stars svg.ic-star { color: #ffc83d; stroke: #e0a400; }
+.confetti svg.ic { stroke: rgba(0,0,0,.15); stroke-width: 1; }
+svg.ic.good { color: #2fb86b; } svg.ic.dim { color: #b9c0d0; }
+.r-table .good svg.ic-dot, .good > svg.ic-dot, .r-skill.good svg.ic-dot { color: #2fb86b; }
+.mid svg.ic-dot { color: #f2b01e; } .bad svg.ic-dot { color: #e5484d; }
+.badge svg.ic { stroke-width: 3.4; }
+.prompt svg.ic.hint { color: #9aa6c4; }

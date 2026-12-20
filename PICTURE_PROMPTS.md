@@ -71,6 +71,9 @@ Order: left to right, top to bottom.
 **Sheet 15: more things**
 1 weighing balance (two pans) · 2 doll · 3 drawing pin · 4 bundle of sticks · 5 child detective with a magnifying glass · 6 child feeling hot in the sun · 7 child eating yummy food · 8 football goal with net · 9 trophy
 
+**Sheet 16: a few more (added later)**
+1 fish · 2 kitchen knife · 3 playground slide · 4 treasure map · 5 red crayon · 6 child talking (open mouth, little sound lines) · 7 notebook with a pencil · 8 shirt button · 9 target with an arrow in the middle
+
 ## Not needed from ChatGPT
 
 Small screen icons (star, speaker, tick, cross, arrows, settings, lock, calendar and so on) come from a free icon set, so they all match.

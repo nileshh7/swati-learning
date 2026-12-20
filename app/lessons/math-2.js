@@ -85,7 +85,7 @@ export default {
 
     // 2 ─────────────────────────────────────────────
     {
-      id: 'number-names', icon: '🔤', title: 'Number Names',
+      id: 'number-names', icon: '📖', title: 'Number Names',
       steps: [
         {
           type: 'teach', bg: 'paper',
@@ -291,7 +291,7 @@ export default {
 
     // 9 ─────────────────────────────────────────────
     {
-      id: 'hop-backward', icon: '🔙', title: 'Hop Backward',
+      id: 'hop-backward', icon: '🐸', title: 'Hop Backward',
       steps: [
         {
           type: 'teach', bg: 'park',
@@ -343,7 +343,7 @@ export default {
 
     // 11 ────────────────────────────────────────────
     {
-      id: 'before-after-between', icon: '↔️', title: 'Before, After, Between',
+      id: 'before-after-between', icon: '📏', title: 'Before, After, Between',
       steps: [
         {
           type: 'teach', bg: 'paper',
@@ -366,7 +366,7 @@ export default {
 
     // 12 ────────────────────────────────────────────
     {
-      id: 'ordering', icon: '📶', title: 'Putting in Order',
+      id: 'ordering', icon: '🪜', title: 'Putting in Order',
       steps: [
         {
           type: 'teach', bg: 'room',
@@ -380,7 +380,7 @@ export default {
             {
               bg: 'paper',
               scene: [card('a', '9', 22, 70, 18, 24), card('b', '12', 50, 50, 18, 24), card('c', '16', 78, 30, 18, 24)],
-              say: 'Ascending order means smallest to greatest. Like climbing UP the stairs!', label: L('ASCENDING ⬆', 50, 90, GREEN),
+              say: 'Ascending order means smallest to greatest. Like climbing UP the stairs!', label: L('ASCENDING ↑', 50, 90, GREEN),
             },
             {
               bg: 'paper',

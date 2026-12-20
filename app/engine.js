@@ -1,3 +1,5 @@
+import { pic } from './pictures.js';
+import { ic, starRow } from './icons.js';
 // Lesson engine: plays one "adventure" (unit) made of steps: teach, tap, drag, order, mission.
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -162,7 +164,7 @@ function tapToHear() {
   return new Promise((resolve) => {
     const b = document.createElement('button');
     b.className = 'tap-to-hear';
-    b.textContent = '🔊 Tap to hear';
+    b.innerHTML = `${ic('speaker')} Tap to hear`;
     b.onclick = () => { b.remove(); resolve(); };
     document.body.appendChild(b);
   });
@@ -252,11 +254,13 @@ export const sfx = {
 };
 
 export function confetti(host = document.body) {
-  const bits = ['⭐', '🎉', '✨', '🎈', '🌟', '💖'];
+  const bits = ['star', 'heart', 'dot'];
+  const colors = ['#ffc83d', '#ff6b6b', '#4cc3ff', '#5fd38d', '#b38cff', '#ff9f43'];
   for (let i = 0; i < 36; i++) {
     const s = document.createElement('span');
     s.className = 'confetti';
-    s.textContent = pick(bits);
+    s.innerHTML = ic(pick(bits));
+    s.style.color = pick(colors);
     s.style.left = `${Math.random() * 100}%`;
     s.style.animationDelay = `${Math.random() * 0.6}s`;
     s.style.fontSize = `${20 + Math.random() * 26}px`;
@@ -374,17 +378,17 @@ export async function playUnit(root, unit, ctx) {
 
   root.innerHTML = `
     <header class="topbar play-bar">
-      <button class="btn-round" data-exit aria-label="Close">✖</button>
-      <button class="btn-round nav-btn" data-back aria-label="Previous question">◀</button>
+      <button class="btn-round" data-exit aria-label="Close">${ic('x')}</button>
+      <button class="btn-round nav-btn" data-back aria-label="Previous question">${ic('back')}</button>
       <div class="steps">${unit.steps.map(() => '<i></i>').join('')}</div>
-      <button class="btn-round nav-btn" data-skip aria-label="Skip">⏭</button>
-      <span class="title-emoji">${unit.icon}</span>
+      <button class="btn-round nav-btn" data-skip aria-label="Skip">${ic('skip')}</button>
+      <span class="title-emoji">${pic(unit.icon)}</span>
     </header>
     <div class="stage-wrap"><div class="stage"></div></div>
     <div class="talk">
       <div class="buddy">${ctx.avatar}</div>
       <div class="bubble"><span class="prompt"></span></div>
-      <button class="btn-round replay" aria-label="Say again">🔊</button>
+      <button class="btn-round replay" aria-label="Say again">${ic('speaker')}</button>
     </div>
     <div class="actions"></div>`;
 
@@ -414,7 +418,8 @@ export async function playUnit(root, unit, ctx) {
   let hidden = null;
   const talk = async (text) => {
     prompt = text;
-    $('.prompt').textContent = hidden && text === hidden.say ? hidden.show : text;
+    const shown = hidden && text === hidden.say ? hidden.show : text;
+    $('.prompt').innerHTML = shown.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]).replace(/\s*🔊\s*$/, ` ${ic('speaker', 'hint')}`);
     $('.buddy').classList.add('speaking');
     await say(text);
     $('.buddy').classList.remove('speaking');
@@ -456,7 +461,7 @@ export async function playUnit(root, unit, ctx) {
       const el = document.createElement('div');
       el.className = it.e ? 'item emoji' : `item shape ${it.shape}`;
       el.dataset.id = it.id;
-      if (it.e) el.textContent = it.e;
+      if (it.e) el.innerHTML = pic(it.e);
       else el.innerHTML = SHAPES[it.shape]?.(it) ?? '';
       if (it.color) el.style.setProperty('--c', it.color);
       stage.appendChild(el);
@@ -511,7 +516,7 @@ export async function playUnit(root, unit, ctx) {
   function badge(id, text, cls = '') {
     const b = document.createElement('span');
     b.className = `badge ${cls}`;
-    b.textContent = text;
+    b.innerHTML = text;
     items[id].el.appendChild(b);
   }
 
@@ -521,7 +526,7 @@ export async function playUnit(root, unit, ctx) {
       for (const [text, value, cls] of list) {
         const b = document.createElement('button');
         b.className = `btn ${cls || 'btn-go'}`;
-        b.textContent = text;
+        b.innerHTML = text;
         b.onclick = () => { actions.innerHTML = ''; resolve(value); };
         actions.appendChild(b);
       }
@@ -550,7 +555,7 @@ export async function playUnit(root, unit, ctx) {
         await waitFor(sleep(beat.wait ?? 450));
       }
       if (gone()) return;
-      const choice = await waitFor(buttons([['🔁 Again', 'again', 'btn-soft'], ['Next ▶', 'next']]));
+      const choice = await waitFor(buttons([[`${ic('again')} Again`, 'again', 'btn-soft'], [`Next ${ic('play')}`, 'next']]));
       if (choice !== 'again') return;
     }
   }
@@ -574,7 +579,7 @@ export async function playUnit(root, unit, ctx) {
           if (answers.has(it.id)) {
             got.add(it.id);
             sfx.good();
-            badge(it.id, '✔', 'ok');
+            badge(it.id, ic('check'), 'ok');
             flash(it.id, 'pop');
             if (got.size >= need) {
               await talk(praise());
@@ -706,9 +711,9 @@ export async function playUnit(root, unit, ctx) {
 
   async function mission(step) {
     scene(step.scene || [{ id: 'm', e: step.emoji || '🏠', x: 50, y: 50, s: 40, p: 1 }], step.bg || 'mission');
-    label({ text: '🎯 MISSION', x: 50, y: 10, c: '#ff8a3d' });
+    label({ text: 'MISSION', x: 50, y: 10, c: '#ff8a3d' });
     talk(step.say);
-    const r = await waitFor(buttons([['Later ⏭️', 'later', 'btn-soft'], ['I did it! ✅', 'done']]));
+    const r = await waitFor(buttons([[`Later ${ic('skip')}`, 'later', 'btn-soft'], [`I did it! ${ic('check')}`, 'done']]));
     if (r === 'done') { sfx.win(); confetti(root); await waitFor(talk(`Wow ${ctx.name}! Mission complete!`)); }
   }
 
@@ -907,7 +912,7 @@ export async function playUnit(root, unit, ctx) {
       items.frog.el.onclick = doHop;
       const hopBtn = document.createElement('button');
       hopBtn.className = 'btn btn-go';
-      hopBtn.textContent = dir > 0 ? 'Hop ▶' : '◀ Hop';
+      hopBtn.innerHTML = dir > 0 ? `Hop ${ic('play')}` : `${ic('back')} Hop`;
       hopBtn.onclick = doHop;
       actions.appendChild(hopBtn);
     });
@@ -982,18 +987,18 @@ export async function playUnit(root, unit, ctx) {
       const btn = (text, cls, fn) => {
         const b = document.createElement('button');
         b.className = `btn ${cls}`;
-        b.textContent = text;
+        b.innerHTML = text;
         b.onclick = fn;
         actions.appendChild(b);
       };
-      btn('↩ Undo', 'btn-soft', () => {
+      btn(`${ic('undo')} Undo`, 'btn-soft', () => {
         const last = history.pop();
         if (!last) return;
         t -= last[0]; o -= last[1];
         sfx.pop();
         draw();
       });
-      btn('✔ Check', 'btn-go', async () => {
+      btn(`${ic('check')} Check`, 'btn-go', async () => {
         const n = t * 10 + o;
         if (n === target) {
           actions.innerHTML = '';
@@ -1033,7 +1038,7 @@ export async function playUnit(root, unit, ctx) {
       const line = box.querySelector('.s-line');
       const pool = box.querySelector('.s-pool');
       const btns = box.querySelector('.s-btns');
-      line.dataset.hint = `Tap the ${unitName}s below 👇`;
+      line.dataset.hint = `Tap the ${unitName}s below`;
       const placed = [];
       let wrong = 0;
       let done = false;
@@ -1069,12 +1074,12 @@ export async function playUnit(root, unit, ctx) {
       const mk = (text, cls, fn) => {
         const b = document.createElement('button');
         b.className = `btn ${cls}`;
-        b.textContent = text;
+        b.innerHTML = text;
         b.onclick = fn;
         btns.appendChild(b);
       };
-      mk('🔊 Read', 'btn-soft', () => placed.length && talk(speakable(read())));
-      mk('✔ Check', 'btn-go', async () => {
+      mk(`${ic('speaker')} Read`, 'btn-soft', () => placed.length && talk(speakable(read())));
+      mk(`${ic('check')} Check`, 'btn-go', async () => {
         if (done || !placed.length) return;
         const got = read();
         me.first ??= got;
@@ -1162,7 +1167,7 @@ export async function playUnit(root, unit, ctx) {
           if (picked === step.answer) {
             done = true;
             sfx.good();
-            badge(pc.id, '✔', 'ok');
+            badge(pc.id, ic('check'), 'ok');
             await talk(`${step.answer}!`);
             await talk(praise());
             resolve();
@@ -1398,9 +1403,9 @@ export async function playUnit(root, unit, ctx) {
   const over = document.createElement('div');
   over.className = 'overlay';
   over.innerHTML = `<div class="done-card">
-      <div class="big-emoji">${unit.icon}</div>
+      <div class="big-emoji">${pic(unit.icon)}</div>
       <h2>${unit.adaptive ? 'Super detective!' : 'Adventure complete!'}</h2>
-      <div class="stars">${[1, 2, 3].map((n) => `<span class="${n <= stars ? 'lit' : ''}" style="animation-delay:${n * 0.35}s">⭐</span>`).join('')}</div>
+      <div class="stars">${[1, 2, 3].map((n) => `<span class="${n <= stars ? 'lit' : ''}" style="animation-delay:${n * 0.35}s">${ic('star')}</span>`).join('')}</div>
       <div class="done-actions"></div>
     </div>`;
   root.appendChild(over);
@@ -1409,12 +1414,12 @@ export async function playUnit(root, unit, ctx) {
   talk(`Hooray ${ctx.name}! You got ${stars} star${stars > 1 ? 's' : ''}!`);
   const choice = await waitFor(new Promise((resolve) => {
     const box = over.querySelector('.done-actions');
-    const opts = [['🗺️ Map', 'map', 'btn-soft']];
-    if (ctx.hasNext) opts.push(['Next ▶', 'next']);
+    const opts = [[`${ic('map')} Map`, 'map', 'btn-soft']];
+    if (ctx.hasNext) opts.push([`Next ${ic('play')}`, 'next']);
     for (const [t, v, c] of opts) {
       const b = document.createElement('button');
       b.className = `btn ${c || 'btn-go'}`;
-      b.textContent = t;
+      b.innerHTML = t;
       b.onclick = () => resolve(v);
       box.appendChild(b);
     }

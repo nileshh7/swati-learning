@@ -413,17 +413,6 @@ h1, h2 { margin: 0; line-height: 1.1; }
   box-shadow: 0 7px 0 #e04848; animation: nudge 1.2s ease-in-out infinite;
 }
 
-/* ===== Who is playing ===== */
-#who.active { display: flex; align-items: center; justify-content: center; }
-.who-list { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin: 18px 0 22px; }
-.who-btn {
-  display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 130px; padding: 14px 18px;
-  background: #f1f8ff; border-radius: 24px; box-shadow: 0 6px 0 rgba(0,0,0,.1); border: 4px solid transparent;
-}
-.who-btn span { font-size: 60px; line-height: 1; }
-.who-btn b { font-size: 24px; }
-.who-btn:active { border-color: var(--star); }
-#who .btn-small { margin: 6px; }
 .r-tabs { display: flex; gap: 10px; flex-wrap: wrap; }
 .r-tabs a {
   text-decoration: none; color: var(--ink); background: #fff; padding: 8px 16px; border-radius: 999px;
@@ -438,3 +427,24 @@ h1, h2 { margin: 0; line-height: 1.1; }
 .r-daynav a { text-decoration: none; font-size: 22px; background: #f1f4ff; border-radius: 12px; padding: 2px 14px; color: var(--ink); }
 .r-daynav span { width: 46px; }
 .r-stats { display: flex; flex-wrap: wrap; gap: 8px 18px; font-weight: 700; }
+
+/* ===== Admin panel ===== */
+#me.active { display: flex; align-items: center; justify-content: center; }
+#me .btn-small { margin: 6px; }
+.a-table td { vertical-align: middle; }
+.a-table tr.off td { opacity: .5; }
+.a-av { font-size: 34px; width: 48px; }
+.a-btns { text-align: right; }
+.a-btn {
+  display: inline-block; margin: 3px 2px; padding: 6px 12px; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 700;
+  background: #f1f4ff; color: var(--ink); text-decoration: none; box-shadow: 0 3px 0 rgba(0,0,0,.1);
+}
+.a-form { display: grid; gap: 10px; max-width: 420px; }
+.a-form label { display: grid; gap: 4px; font-weight: 700; font-size: 15px; }
+.a-form input, .a-form select { font: inherit; font-size: 18px; padding: 8px 12px; border: 3px solid #dfe8ff; border-radius: 12px; }
+.a-avatars { display: flex; flex-wrap: wrap; gap: 6px; }
+.a-avatars button { font-size: 28px; padding: 4px 8px; border-radius: 12px; background: #f1f8ff; border: 3px solid transparent; }
+.a-avatars button.picked { border-color: var(--star); background: #fff7d6; }
+.a-toggle { display: flex; gap: 10px; align-items: center; font-weight: 700; }
+.a-toggle input { width: 22px; height: 22px; }
+@media (max-width: 560px) { .a-btns { text-align: left; } .a-table tr { display: grid; grid-template-columns: 48px 1fr; } .a-btns { grid-column: 1 / -1; } }

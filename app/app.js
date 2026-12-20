@@ -19,9 +19,8 @@ const store = {
 };
 
 let catalog = {};
-// Family profiles and progress live on the PC (serve.py → data/), so every device shows the same.
-// This device remembers who plays on it; a local copy is kept in case the PC is not reachable.
-let profiles = [];
+// The logged-in player (from the server) and their progress, saved on the server so every
+// device shows the same. A local copy is kept in case the server is briefly unreachable.
 let profile = null;
 let finished = new Set();
 let lessonStars = {};
@@ -40,8 +39,9 @@ async function api(path, method = 'GET', body) {
     headers: body ? { 'Content-Type': 'application/json' } : {},
     body: body ? JSON.stringify(body) : undefined,
   });
-  if (!r.ok) throw new Error(`${path}: ${r.status}`);
-  return r.json();
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(data.error || `${path}: ${r.status}`), { status: r.status });
+  return data;
 }
 let saveTimer = null;
 function saveProgress() {
@@ -50,50 +50,10 @@ function saveProgress() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => api(`progress/${profile.id}`, 'PUT', progressData()).catch(() => {}), 400);
 }
-// Joins two copies of progress (used once, to move this device's old progress into the profile).
-function mergeProgress(a = {}, b = {}) {
-  const out = { finished: [...new Set([...(a.finished || []), ...(b.finished || [])])], lessonStars: {}, reports: {}, review: {} };
-  for (const src of [a.lessonStars || {}, b.lessonStars || {}]) {
-    for (const [k, units] of Object.entries(src)) {
-      out.lessonStars[k] ??= {};
-      for (const [u, st] of Object.entries(units)) out.lessonStars[k][u] = Math.max(st, out.lessonStars[k][u] || 0);
-    }
-  }
-  for (const src of [a.reports || {}, b.reports || {}]) {
-    for (const [k, runs] of Object.entries(src)) {
-      const byDate = new Map((out.reports[k] || []).map((r) => [r.date, r]));
-      runs.forEach((r) => byDate.set(r.date, r));
-      out.reports[k] = [...byDate.values()].sort((x, y) => (x.date < y.date ? -1 : 1)).slice(-40);
-    }
-  }
-  for (const src of [a.review || {}, b.review || {}]) {
-    for (const [k, list] of Object.entries(src)) {
-      const byRid = new Map((out.review[k] || []).map((r) => [r.rid, r]));
-      list.forEach((r) => { if (!byRid.has(r.rid)) byRid.set(r.rid, r); });
-      out.review[k] = [...byRid.values()].slice(-30);
-    }
-  }
-  return out;
-}
-const LEGACY = ['profile', 'finished', 'lessonStars', 'reports', 'review'];
-const legacyProgress = () => ({ finished: store.get('finished', []), lessonStars: store.get('lessonStars', {}), reports: store.get('reports', {}), review: store.get('review', {}) });
-
-async function useProfile(id) {
-  profile = profiles.find((p) => p.id === id) || null;
-  if (!profile) return false;
-  store.set('account', id);
-  let data;
-  try { data = await api(`progress/${id}`); } catch { data = store.get(`progress:${id}`, {}); }
-  // Progress saved on this device before profiles existed is moved into the profile once.
-  if (store.get('profile', null)) {
-    data = mergeProgress(data, legacyProgress());
-    LEGACY.forEach((k) => { localStorage.setItem(`old-${k}`, localStorage.getItem(k) ?? ''); localStorage.removeItem(k); });
-  }
-  setProgress(data);
-  setWho(id);
-  setPrivateWords(profiles.map((p) => p.name));
-  saveProgress();
-  return true;
+async function logout() {
+  if (!confirm('Log out on this device? The username and PIN are needed to log in again.')) return;
+  await api('logout', 'POST').catch(() => {});
+  location.href = '/login';
 }
 
 // ---------- helpers ----------
@@ -130,47 +90,82 @@ function show(id) {
   window.scrollTo(0, 0);
 }
 
-// ---------- welcome ----------
-function renderWelcome() {
-  let picked = AVATARS[0];
-  $('#nameInput').value = '';
-  const grid = $('#avatarGrid');
-  grid.innerHTML = '';
-  AVATARS.forEach((a) => {
-    const b = document.createElement('button');
-    b.textContent = a;
-    b.classList.toggle('picked', a === picked);
-    b.onclick = () => {
-      picked = a;
-      grid.querySelectorAll('button').forEach((x) => x.classList.toggle('picked', x === b));
-    };
-    grid.appendChild(b);
-  });
-  $('#startBtn').onclick = async () => {
-    const name = $('#nameInput').value.trim();
-    if (!name) { $('#nameInput').focus(); return; }
-    const made = await api('profiles', 'POST', { name, avatar: picked });
-    profiles.push(made);
-    await useProfile(made.id);
-    speak(`Hi ${profile.name}! Let's learn and play!`);
-    location.hash = '#/';
-  };
-  show('welcome');
+// ---------- me: who is logged in on this device ----------
+function renderMe() {
+  $('#meAvatar').textContent = profile.avatar;
+  $('#meName').textContent = profile.name;
+  $('#meAdmin').classList.toggle('hidden', profile.role !== 'admin');
+  show('me');
 }
 
-// ---------- who is playing ----------
-async function renderWho() {
-  try { profiles = await api('profiles'); } catch { /* keep the list we have */ }
-  const list = $('#whoList');
-  list.innerHTML = '';
-  profiles.forEach((p) => {
-    const b = document.createElement('button');
-    b.className = 'who-btn';
-    b.innerHTML = `<span>${p.avatar}</span><b>${esc(p.name)}</b>`;
-    b.onclick = async () => { await useProfile(p.id); speak(`Hi ${p.name}!`); location.hash = '#/'; };
-    list.appendChild(b);
+// ---------- admin panel (parents only) ----------
+const roleName = (r) => ({ admin: 'Parent (admin)', child: 'Child', guest: 'Guest' }[r] || r);
+async function renderAdmin() {
+  if (profile.role !== 'admin') { location.hash = '#/'; return; }
+  const [users, settings] = await Promise.all([api('users'), api('settings')]);
+  const body = $('#adminBody');
+  const rows = users.map((u) => `<tr class="${u.disabled ? 'off' : ''}">
+      <td class="a-av">${u.avatar}</td>
+      <td><b>${esc(u.name)}</b><br><span class="r-q">@${esc(u.id)} · ${roleName(u.role)}${u.disabled ? ' · switched off' : ''}${u.role !== 'guest' && !u.hasPin ? ' · no PIN yet' : ''}</span></td>
+      <td class="a-btns">
+        <a class="a-btn" href="#/report/${u.id}">📊 Report</a>
+        ${u.role !== 'guest' ? `<button class="a-btn" data-act="pin" data-id="${u.id}">🔑 PIN</button>` : `<button class="a-btn" data-act="clear" data-id="guest">🧹 Clear</button>`}
+        ${u.id !== profile.id ? `<button class="a-btn" data-act="${u.disabled ? 'on' : 'off'}" data-id="${u.id}">${u.disabled ? '✅ Switch on' : '⛔ Switch off'}</button>` : ''}
+        ${u.id !== profile.id && u.role !== 'guest' ? `<button class="a-btn" data-act="del" data-id="${u.id}">🗑️</button>` : ''}
+      </td></tr>`).join('');
+  body.innerHTML = `
+    <div class="r-card"><h2>👨‍👩‍👧 Players</h2><table class="r-table a-table">${rows}</table></div>
+    <div class="r-card"><h2>➕ Add a player</h2>
+      <div class="a-form">
+        <label>Name <input id="aName" maxlength="20" placeholder="e.g. Riya"></label>
+        <label>Username (for logging in) <input id="aId" maxlength="20" placeholder="e.g. riya" autocapitalize="none"></label>
+        <label>PIN (4+ characters; parents 8+) <input id="aPin" type="password" autocomplete="new-password"></label>
+        <label>Type <select id="aRole"><option value="child">Child</option><option value="admin">Parent (admin)</option></select></label>
+        <div class="a-avatars">${AVATARS.map((a, k) => `<button data-av="${a}" class="${k ? '' : 'picked'}">${a}</button>`).join('')}</div>
+        <button id="aAdd" class="btn btn-go btn-small">Add player</button>
+        <p id="aMsg" class="r-bad"></p>
+      </div></div>
+    <div class="r-card"><h2>🙂 Guest</h2>
+      <label class="a-toggle"><input type="checkbox" id="aGuest" ${settings.guest ? 'checked' : ''}> Show "Play as Guest" on the login page</label>
+      <p class="r-q">Guests share one Guest profile, cannot see anyone else, and only hear voice that is already recorded.</p></div>
+    <div class="r-card"><button id="aLogout" class="btn btn-soft btn-small">🚪 Log out</button></div>`;
+
+  let avatar = AVATARS[0];
+  body.querySelectorAll('[data-av]').forEach((b) => {
+    b.onclick = () => { avatar = b.dataset.av; body.querySelectorAll('[data-av]').forEach((x) => x.classList.toggle('picked', x === b)); };
   });
-  show('who');
+  $('#aAdd').onclick = async () => {
+    try {
+      await api('users', 'POST', { name: $('#aName').value.trim(), id: $('#aId').value.trim().toLowerCase(), secret: $('#aPin').value, role: $('#aRole').value, avatar });
+      renderAdmin();
+    } catch (e) { $('#aMsg').textContent = e.message; }
+  };
+  body.querySelectorAll('[data-act]').forEach((b) => {
+    b.onclick = async () => {
+      const { id, act } = b.dataset;
+      const user = users.find((u) => u.id === id);
+      try {
+        if (act === 'pin') {
+          const secret = prompt(`New ${user.role === 'admin' ? 'password' : 'PIN'} for ${user.name}:`);
+          if (!secret) return;
+          await api(`users/${id}`, 'PUT', { secret });
+          alert(`Done. ${user.name} must log in again with the new ${user.role === 'admin' ? 'password' : 'PIN'}.`);
+        } else if (act === 'off' || act === 'on') {
+          await api(`users/${id}`, 'PUT', { disabled: act === 'off' });
+        } else if (act === 'del') {
+          if (!confirm(`Delete ${user.name} and ALL their progress? This cannot be undone.`)) return;
+          await api(`users/${id}`, 'DELETE');
+        } else if (act === 'clear') {
+          if (!confirm('Clear all Guest progress?')) return;
+          await api('progress/guest', 'PUT', {});
+        }
+        renderAdmin();
+      } catch (e) { alert(e.message); }
+    };
+  });
+  $('#aGuest').onchange = (e) => api('settings', 'PUT', { guest: e.target.checked }).catch((err) => alert(err.message));
+  $('#aLogout').onclick = logout;
+  show('admin');
 }
 
 // ---------- map ----------
@@ -435,10 +430,11 @@ async function activityCard(who, day) {
 }
 
 async function renderReport(pid, day) {
+  if (profile.role !== 'admin') { location.hash = '#/'; return; }
   const body = $('#reportBody');
-  try { profiles = await api('profiles'); } catch { /* keep the list we have */ }
-  const who = profiles.find((p) => p.id === pid) || profile || profiles[0];
-  const tabs = `<div class="r-tabs">${profiles.map((p) => `<a class="${p.id === who?.id ? 'on' : ''}" href="#/report/${p.id}${day ? `/${day}` : ''}">${p.avatar} ${esc(p.name)}</a>`).join('')}</div>`;
+  const users = (await api('users')).filter((u) => u.role !== 'admin');
+  const who = users.find((p) => p.id === pid) || users[0];
+  const tabs = `<div class="r-tabs">${users.map((p) => `<a class="${p.id === who?.id ? 'on' : ''}" href="#/report/${p.id}${day ? `/${day}` : ''}">${p.avatar} ${esc(p.name)}</a>`).join('')}</div>`;
   let d = {};
   try { d = who ? await api(`progress/${who.id}`) : {}; } catch { d = who ? store.get(`progress:${who.id}`, {}) : {}; }
   const { reports = {}, lessonStars = {} } = d;
@@ -481,10 +477,10 @@ async function renderReport(pid, day) {
   show('report');
 }
 
-$('#profileBtn').onclick = () => { location.hash = '#/who'; };
-$('#newPlayerBtn').onclick = () => { location.hash = '#/welcome'; };
-$('#whoReportBtn').onclick = () => { location.hash = '#/report'; };
-$('#reportBtn').onclick = () => { location.hash = '#/report'; };
+$('#profileBtn').onclick = () => { location.hash = '#/me'; };
+$('#adminBtn').onclick = () => { location.hash = '#/admin'; };
+$('#meAdmin').onclick = () => { location.hash = '#/admin'; };
+$('#logoutBtn').onclick = logout;
 $('#todayBtn').onclick = () => { location.hash = '#/x/1/reading-ladder'; };
 document.querySelectorAll('[data-back]').forEach((b) => { b.onclick = () => history.back(); });
 
@@ -492,9 +488,9 @@ document.querySelectorAll('[data-back]').forEach((b) => { b.onclick = () => hist
 function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   stopUnit();
-  if (parts[0] === 'welcome') return renderWelcome();
+  if (parts[0] === 'me') return renderMe();
+  if (parts[0] === 'admin') return renderAdmin();
   if (parts[0] === 'report') return renderReport(parts[1], parts[2]);
-  if (!profile || parts[0] === 'who') return renderWho();
   if (parts[0] === 'island') return renderIsland(+parts[1], +(parts[2] || 0));
   if (parts[0] === 'chapter') return renderChapter(chapterRef(+parts[1], +parts[2], +parts[3]));
   if (parts[0] === 'play') return renderPlay(chapterRef(+parts[1], +parts[2], +parts[3]), +parts[4]);
@@ -511,17 +507,13 @@ async function init() {
     return;
   }
   await Promise.all(Object.keys(LESSONS).map(loadLesson));
-  try { profiles = await api('profiles'); } catch { profiles = []; }
-  const old = store.get('profile', null);
-  let id = store.get('account', null);
-  if (!profiles.some((p) => p.id === id) && old) {
-    // First time on this device since profiles: continue as the same child (matched by name).
-    const same = profiles.find((p) => p.name.toLowerCase() === String(old.name || '').toLowerCase());
-    const made = same || await api('profiles', 'POST', { name: old.name || 'Swati', avatar: old.avatar }).catch(() => null);
-    if (made && !same) profiles.push(made);
-    id = made?.id;
-  }
-  if (id) await useProfile(id);
+  try { profile = await api('me'); } catch { location.href = '/login'; return; }
+  let data;
+  try { data = await api(`progress/${profile.id}`); } catch { data = store.get(`progress:${profile.id}`, {}); }
+  setProgress(data);
+  setWho(profile.id);
+  setPrivateWords([profile.name]);
+  $('#adminBtn').classList.toggle('hidden', profile.role !== 'admin');
   await loadVoices();
   setInterval(loadVoices, 120000);
   window.addEventListener('hashchange', route);

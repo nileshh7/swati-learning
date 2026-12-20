@@ -1,7 +1,8 @@
 """Run Swati's Learning Adventure: python serve.py, then open the printed link.
 
-Home PC: open to the home Wi-Fi, no login (unless a family password is set with auth.py).
-VPS: run behind Nginx with LEARN_HOST=127.0.0.1 LEARN_NO_BROWSER=1 and a family password set.
+Everyone logs in (username + PIN, or Guest). Create the parent's admin account first:
+    python auth.py create-admin
+VPS: runs behind Nginx with LEARN_HOST=127.0.0.1 LEARN_NO_BROWSER=1 (see deploy/).
 """
 import datetime
 import http.cookies
@@ -33,14 +34,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     }
 
     def __init__(self, *args, **kwargs):
+        self.user = None
         super().__init__(*args, directory=ROOT, **kwargs)
 
     # ---------- helpers ----------
     def _json(self, code, data, cookie=None):
-        body = json.dumps(data).encode()
+        body = json.dumps(data, ensure_ascii=False).encode()
         self.send_response(code)
-        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
         if cookie:
             self.send_header("Set-Cookie", cookie)
         self.end_headers()
@@ -51,6 +54,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if length > limit:
             raise ValueError("too big")
         return json.loads(self.rfile.read(length) or b"{}")
+
+    def _path(self):
+        return urllib.parse.urlparse(self.path).path
+
+    def _query(self, name):
+        return urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get(name, [""])[0]
 
     def _client_ip(self):
         # Behind Nginx on the VPS the real address comes in X-Real-IP; locally use the socket.
@@ -66,20 +75,25 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         secure = "; Secure" if self.headers.get("X-Forwarded-Proto") == "https" else ""
         return f"{auth.COOKIE}={token}; Path=/; Max-Age={max_age}; HttpOnly; SameSite=Lax{secure}"
 
-    def _allowed(self):
-        """With a family password set, everything except the login page needs a logged-in device."""
-        if not auth.enabled() or auth.valid(self._token()):
+    def _signed_in(self):
+        """Everything except the login page needs a logged-in player."""
+        self.user = auth.session_user(self._token())
+        if self.user:
             return True
-        path = self.path.split("?")[0]
-        if path in ("/login", "/api/login"):
-            return True
-        if path.startswith("/api/"):
+        if self._path().startswith("/api/"):
             self._json(401, {"error": "login needed"})
         else:
             self.send_response(302)
             self.send_header("Location", "/login")
             self.end_headers()
         return False
+
+    def _is_admin(self):
+        return self.user and self.user["role"] == "admin"
+
+    def _may_see(self, uid):
+        """Players see only their own progress; the admin sees everyone's."""
+        return self._is_admin() or (self.user and self.user["id"] == uid)
 
     def _page(self, html):
         body = html.encode()
@@ -89,62 +103,86 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _accounts(self, method):
-        """/api/profiles and /api/progress/<id>: family profiles and their saved progress."""
-        parts = self.path.split("?")[0].strip("/").split("/")
+    # ---------- players, progress and the admin panel ----------
+    def _api(self, method):
+        parts = self._path().strip("/").split("/")[1:]   # after "api"
         try:
-            if parts[1] == "profiles" and len(parts) == 2:
+            if parts == ["me"] and method == "GET":
+                return self._json(200, accounts.public(self.user))
+            if parts[0] == "progress" and len(parts) == 2 and accounts.valid_id(parts[1]):
+                if not self._may_see(parts[1]):
+                    return self._json(403, {"error": "not yours"})
                 if method == "GET":
-                    return self._json(200, accounts.profiles())
-                if method == "POST":
-                    data = self._body(10_000)
-                    return self._json(200, accounts.create(data.get("name"), data.get("avatar")))
-            if parts[1] == "profiles" and len(parts) == 3 and method == "PUT" and accounts.valid_id(parts[2]):
-                data = self._body(10_000)
-                item = accounts.update(parts[2], data.get("name"), data.get("avatar"))
-                return self._json(200 if item else 404, item or {})
-            if parts[1] == "progress" and len(parts) == 3 and accounts.valid_id(parts[2]):
-                if method == "GET":
-                    return self._json(200, accounts.get_progress(parts[2]))
+                    return self._json(200, accounts.get_progress(parts[1]))
                 if method == "PUT":
-                    accounts.put_progress(parts[2], self._body())
+                    accounts.put_progress(parts[1], self._body())
                     return self._json(200, {"ok": True})
-        except ValueError:
-            return self._json(400, {"error": "bad request"})
+            if parts == ["activity"] and method == "GET":
+                who = self._query("who")
+                if not self._is_admin():
+                    return self._json(403, {"error": "parents only"})
+                if not accounts.valid_id(who):
+                    return self._json(400, {"error": "bad player"})
+                day = datetime.date.fromisoformat(self._query("day"))
+                return self._json(200, voice_report.summary(who, day))
+            if parts[0] in ("users", "settings") and not self._is_admin():
+                return self._json(403, {"error": "parents only"})
+            if parts == ["users"]:
+                if method == "GET":
+                    return self._json(200, [accounts.public(u) for u in accounts.users()])
+                if method == "POST":
+                    d = self._body(10_000)
+                    role = d.get("role", "child")
+                    problem = accounts.secret_problem(role, str(d.get("secret", "")))
+                    if role not in ("child", "admin") or problem:
+                        return self._json(400, {"error": problem or "Unknown role"})
+                    return self._json(200, accounts.create(d.get("id"), d.get("name"), d.get("avatar"), role, str(d["secret"])))
+            if parts[0] == "users" and len(parts) == 2 and accounts.valid_id(parts[1]):
+                target = accounts.get(parts[1])
+                if not target:
+                    return self._json(404, {"error": "no such player"})
+                if method == "PUT":
+                    d = self._body(10_000)
+                    secret = str(d.get("secret") or "")
+                    if secret:
+                        problem = accounts.secret_problem(target["role"], secret)
+                        if problem or target["role"] == "guest":
+                            return self._json(400, {"error": problem or "Guest has no PIN"})
+                    if d.get("disabled") and target["id"] == self.user["id"]:
+                        return self._json(400, {"error": "You cannot switch off your own account"})
+                    item = accounts.update(target["id"], d.get("name"), d.get("avatar"), d.get("disabled"), secret or None)
+                    if secret or d.get("disabled"):
+                        auth.end_sessions(target["id"])
+                    return self._json(200, item)
+                if method == "DELETE":
+                    if target["id"] in (self.user["id"], "guest"):
+                        return self._json(400, {"error": "This one cannot be deleted"})
+                    auth.end_sessions(target["id"])
+                    accounts.delete(target["id"])
+                    return self._json(200, {"ok": True})
+            if parts == ["settings"]:
+                if method == "GET":
+                    return self._json(200, {"guest": auth.guest_allowed()})
+                if method == "PUT":
+                    auth.set_guest(bool(self._body(1_000).get("guest")))
+                    return self._json(200, {"guest": auth.guest_allowed()})
+        except ValueError as e:
+            return self._json(400, {"error": str(e) or "bad request"})
         return self._json(404, {"error": "not found"})
 
     # ---------- requests ----------
-    def do_PUT(self):
-        if not self._allowed():
-            return
-        if self.path.startswith(("/api/profiles", "/api/progress")):
-            return self._accounts("PUT")
-        self.send_error(404)
-
     def do_GET(self):
-        if self.path.split("?")[0] == "/login":
+        if self._path() == "/login":
             return self._page(auth.LOGIN_PAGE)
-        if not self._allowed():
+        if not self._signed_in():
             return
-        if self.path.startswith(("/api/profiles", "/api/progress")):
-            return self._accounts("GET")
-        if self.path.startswith("/api/activity?"):
-            # One child's day for the parent page: /api/activity?who=swati&day=2026-12-20
-            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
-            who = q.get("who", [""])[0]
-            try:
-                day = datetime.date.fromisoformat(q.get("day", [""])[0])
-            except ValueError:
-                return self._json(400, {"error": "bad day"})
-            if not accounts.valid_id(who):
-                return self._json(400, {"error": "bad player"})
-            return self._json(200, voice_report.summary(who, day))
-        if self.path.startswith("/api/tts?"):
-            # One sentence the app needs now: recorded file name, made live if needed.
-            text = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("text", [""])[0]
-            name = voice_maker.speak_now(text)
-            self._json(200 if name else 504, {"file": name})
-            return
+        if self._path().startswith("/api/tts"):
+            # One sentence the app needs now. Guests only get sentences that are already recorded.
+            text = self._query("text")
+            name = voice_maker.recorded(text) if self.user["role"] == "guest" else voice_maker.speak_now(text)
+            return self._json(200 if name else 504, {"file": name})
+        if self._path().startswith("/api/"):
+            return self._api("GET")
         if self.path in ("/", "/index.html"):
             self.send_response(302)
             self.send_header("Location", "/app/")
@@ -156,51 +194,67 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return
         super().do_GET()
 
+    def do_PUT(self):
+        if self._signed_in():
+            self._api("PUT")
+
+    def do_DELETE(self):
+        if self._signed_in():
+            self._api("DELETE")
+
     def do_POST(self):
-        if self.path == "/api/login":
+        if self._path() == "/api/login":
             try:
-                password = str(self._body(2_000).get("password", ""))
+                d = self._body(2_000)
             except ValueError:
                 return self._json(400, {"error": "bad request"})
-            token = auth.login(password, self._client_ip())
-            if token == "wait":
-                return self._json(429, {"error": "too many tries"})
-            if not token:
-                return self._json(401, {"error": "wrong password"})
+            if d.get("guest"):
+                token = auth.login_guest()
+                if not token:
+                    return self._json(403, {"error": "guest is off"})
+            else:
+                token = auth.login(d.get("username"), str(d.get("password", "")), self._client_ip())
+                if token == "wait":
+                    return self._json(429, {"error": "too many tries"})
+                if not token:
+                    return self._json(401, {"error": "wrong login"})
             return self._json(200, {"ok": True}, cookie=self._cookie(token, auth.YEAR))
-        if not self._allowed():
+        if not self._signed_in():
             return
-        if self.path == "/api/logout":
+        if self._path() == "/api/logout":
             auth.logout(self._token())
             return self._json(200, {"ok": True}, cookie=self._cookie("", 0))
-        if self.path.startswith("/api/profiles"):
-            return self._accounts("POST")
-        if self.path == "/api/log":
-            # Voice diary from the app (what played, what failed), for fixing voice problems.
+        if self._path() == "/api/log":
+            # Voice diary from the app; the player is always the logged-in one.
             length = min(int(self.headers.get("Content-Length", 0)), 5_000)
-            line = self.rfile.read(length).decode("utf-8", "replace").replace("\n", " ")
+            try:
+                entry = json.loads(self.rfile.read(length))
+            except ValueError:
+                return self._json(400, {"error": "bad request"})
+            entry["who"] = self.user["id"]
             log = os.path.join(ROOT, "voice_log.txt")
             if not os.path.exists(log) or os.path.getsize(log) < 2_000_000:
                 with open(log, "a", encoding="utf-8") as f:
-                    f.write(line + "\n")
-            self._json(200, {})
-            return
-        # The app reports sentences that have no Gemini recording yet.
-        if self.path != "/api/voice-miss":
-            self.send_error(404)
-            return
-        try:
-            length = min(int(self.headers.get("Content-Length", 0)), 50_000)
-            data = json.loads(self.rfile.read(length))
-            texts = [t for t in data.get("texts", [])[:200] if isinstance(t, str)]
-            new = voice_maker.add_to_queue(texts, priority=bool(data.get("priority")))
-        except (ValueError, AttributeError):
-            self.send_error(400)
-            return
-        self._json(200, {"queued": new})
+                    f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+            return self._json(200, {})
+        if self._path() == "/api/voice-miss":
+            # Sentences without a recording yet; guests cannot add any.
+            if self.user["role"] == "guest":
+                return self._json(200, {"queued": 0})
+            try:
+                length = min(int(self.headers.get("Content-Length", 0)), 50_000)
+                data = json.loads(self.rfile.read(length))
+                texts = [t for t in data.get("texts", [])[:200] if isinstance(t, str)]
+                new = voice_maker.add_to_queue(texts, priority=bool(data.get("priority")))
+            except (ValueError, AttributeError):
+                return self._json(400, {"error": "bad request"})
+            return self._json(200, {"queued": new})
+        if self._path().startswith("/api/"):
+            return self._api("POST")
+        self.send_error(404)
 
     def do_HEAD(self):
-        if not self._allowed():
+        if not self._signed_in():
             return
         if not self.path.startswith(ALLOWED):
             self.send_error(404)
@@ -229,7 +283,8 @@ if __name__ == "__main__":
     print(f" On this PC:        http://localhost:{PORT}/")
     if HOST != "127.0.0.1":
         print(f" On tablet / phone: http://{lan_ip()}:{PORT}/  (same Wi-Fi)")
-    print(f" Family password: {'on' if auth.enabled() else 'off'}")
+    if not auth.has_admin():
+        print(" No admin yet: run  python auth.py create-admin")
     print(f" Gemini voice: {ready} sentences ready, {waiting} waiting (keep this window open to make more)")
     print(" Press Ctrl+C to stop.")
     print("=" * 50, flush=True)

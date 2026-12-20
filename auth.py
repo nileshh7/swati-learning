@@ -1,37 +1,45 @@
-"""One family password for the whole app (needed when it runs on the internet).
+"""Logins: every player has a username and PIN (children) or password (admin); Guest needs none.
 
-Set it once:   python auth.py set-password
-When no password is set (the home PC), the app stays open as before.
+Create the parent's admin account on the server console (the password never leaves it):
+    python auth.py create-admin
+Reset anyone's PIN or password:
+    python auth.py set-pin <username>
 A device that logs in gets a cookie and stays logged in for a year.
 """
 import getpass
-import hashlib
-import hmac
 import json
 import os
+import re
 import secrets
 import sys
 import threading
 import time
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
-AUTH_FILE = os.path.join(ROOT, "data", "auth.json")
+import accounts
+
+AUTH_FILE = os.path.join(accounts.DATA, "auth.json")
 COOKIE = "learn_session"
 YEAR = 365 * 24 * 3600
 _lock = threading.Lock()
-_fails = {}  # client ip -> [times of wrong passwords]
+_fails = {}  # "ip" or "user:<id>" -> times of wrong logins
 
 
 def _read():
     try:
         with open(AUTH_FILE, encoding="utf-8") as f:
-            return json.load(f)
+            data = json.load(f)
     except (OSError, ValueError):
-        return {}
+        data = {}
+    # Sessions from the old single family password are dropped.
+    data["sessions"] = {t: s for t, s in data.get("sessions", {}).items() if isinstance(s, dict)}
+    data.setdefault("guest", True)
+    return data
 
 
 def _write(data):
     os.makedirs(os.path.dirname(AUTH_FILE), exist_ok=True)
+    data.pop("salt", None)
+    data.pop("hash", None)
     tmp = AUTH_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f)
@@ -42,55 +50,90 @@ def _write(data):
         pass
 
 
-def _hash(password, salt):
-    return hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), 300_000).hex()
-
-
-def enabled():
-    return bool(_read().get("hash"))
-
-
-def set_password(password):
-    salt = secrets.token_hex(16)
+def guest_allowed():
     with _lock:
-        # A new password logs every device out.
-        _write({"salt": salt, "hash": _hash(password, salt), "sessions": {}})
+        return bool(_read()["guest"])
 
 
-def login(password, ip):
-    """Returns a new session token, None for a wrong password, or 'wait' when too many tries."""
+def set_guest(allowed):
+    with _lock:
+        data = _read()
+        data["guest"] = bool(allowed)
+        if not allowed:
+            data["sessions"] = {t: s for t, s in data["sessions"].items() if s["user"] != "guest"}
+        _write(data)
+
+
+def _too_many(key, now):
+    recent = [t for t in _fails.get(key, []) if now - t < 600]
+    _fails[key] = recent
+    return len(recent) >= 10
+
+
+def _new_session(data, uid, now):
+    token = secrets.token_urlsafe(32)
+    data["sessions"] = {t: s for t, s in data["sessions"].items() if s["exp"] > now}
+    data["sessions"][token] = {"user": uid, "exp": now + YEAR}
+    _write(data)
+    return token
+
+
+def login(username, secret, ip):
+    """Returns a session token, None for a wrong login, or 'wait' after too many tries."""
+    now = time.time()
+    uid = str(username or "").strip().lower()
+    with _lock:
+        if _too_many(ip, now) or _too_many(f"user:{uid}", now):
+            return "wait"
+        user = accounts.get(uid)
+        if not user or user.get("disabled") or user["role"] == "guest" or not accounts.check_secret(user, secret):
+            _fails.setdefault(ip, []).append(now)
+            _fails.setdefault(f"user:{uid}", []).append(now)
+            return None
+        return _new_session(_read(), uid, now)
+
+
+def login_guest():
     now = time.time()
     with _lock:
-        recent = [t for t in _fails.get(ip, []) if now - t < 600]
-        _fails[ip] = recent
-        if len(recent) >= 10:
-            return "wait"
         data = _read()
-        if not data.get("hash") or not hmac.compare_digest(_hash(password, data["salt"]), data["hash"]):
-            recent.append(now)
+        guest = accounts.get("guest")
+        if not data["guest"] or not guest or guest.get("disabled"):
             return None
-        token = secrets.token_urlsafe(32)
-        sessions = {t: exp for t, exp in data.get("sessions", {}).items() if exp > now}
-        sessions[token] = now + YEAR
-        data["sessions"] = sessions
-        _write(data)
-        return token
+        return _new_session(data, "guest", now)
 
 
-def valid(token):
+def session_user(token):
+    """The logged-in user for a cookie, or None."""
     if not token:
-        return False
+        return None
     with _lock:
-        exp = _read().get("sessions", {}).get(token)
-    return bool(exp and exp > time.time())
+        s = _read()["sessions"].get(token)
+    if not s or s["exp"] < time.time():
+        return None
+    user = accounts.get(s["user"])
+    if not user or user.get("disabled") or (user["role"] == "guest" and not guest_allowed()):
+        return None
+    return user
 
 
 def logout(token):
     with _lock:
         data = _read()
-        if token in data.get("sessions", {}):
-            del data["sessions"][token]
+        if data["sessions"].pop(token, None):
             _write(data)
+
+
+def end_sessions(uid):
+    """Log a player out everywhere (after a new PIN, disabling or deleting)."""
+    with _lock:
+        data = _read()
+        data["sessions"] = {t: s for t, s in data["sessions"].items() if s["user"] != uid}
+        _write(data)
+
+
+def has_admin():
+    return any(u["role"] == "admin" and u.get("hash") and not u.get("disabled") for u in accounts.users())
 
 
 LOGIN_PAGE = """<!DOCTYPE html>
@@ -99,35 +142,60 @@ LOGIN_PAGE = """<!DOCTYPE html>
 <style>
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:'Comic Sans MS','Trebuchet MS',sans-serif;
 background:linear-gradient(#bde9ff,#e8f7ff 70%,#d8f5d0)}
-form{background:#fff;border-radius:28px;padding:28px 24px;width:min(380px,90vw);text-align:center;box-shadow:0 10px 0 rgba(0,0,0,.08)}
-h1{margin:6px 0 14px;font-size:30px;color:#2b2d42} .e{font-size:64px}
-input{font:inherit;font-size:22px;width:100%;box-sizing:border-box;padding:10px 14px;border:4px solid #cfe9ff;border-radius:16px;text-align:center}
-button{margin-top:16px;font:inherit;font-size:24px;font-weight:bold;color:#fff;background:#ff6b6b;border:0;border-radius:999px;padding:12px 34px;box-shadow:0 6px 0 #e04848}
-p{color:#d94141;min-height:1.2em}
+.card{background:#fff;border-radius:28px;padding:26px 24px;width:min(380px,90vw);text-align:center;box-shadow:0 10px 0 rgba(0,0,0,.08)}
+h1{margin:4px 0 14px;font-size:28px;color:#2b2d42} .e{font-size:58px}
+input{font:inherit;font-size:22px;width:100%;box-sizing:border-box;padding:10px 14px;margin:6px 0;border:4px solid #cfe9ff;border-radius:16px;text-align:center}
+button{font:inherit;font-size:22px;font-weight:bold;border:0;border-radius:999px;padding:12px 30px;margin-top:12px;cursor:pointer}
+.go{color:#fff;background:#ff6b6b;box-shadow:0 6px 0 #e04848}
+.guest{color:#2b2d42;background:#fff7d6;box-shadow:0 5px 0 #e8d690;font-size:19px}
+p{color:#d94141;min-height:1.2em;margin:8px 0 0} hr{border:0;border-top:2px dashed #e3e8f5;margin:20px 0 6px}
 </style></head><body>
-<form id="f"><div class="e">🔐</div><h1>Family password</h1>
-<input id="pw" type="password" autocomplete="current-password" autofocus required>
-<p id="msg"></p><button>Open ▶</button></form>
+<div class="card"><form id="f"><div class="e">🔐</div><h1>Who is playing?</h1>
+<input id="u" placeholder="Username" autocomplete="username" autocapitalize="none" required>
+<input id="p" type="password" placeholder="PIN or password" autocomplete="current-password" required>
+<button class="go">Open ▶</button><p id="msg"></p></form>
+<hr><button id="g" class="guest">🙂 Play as Guest</button></div>
 <script>
-document.getElementById('f').onsubmit = async (e) => {
-  e.preventDefault();
-  const r = await fetch('/api/login', {method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({password: document.getElementById('pw').value})});
+const msg = (t) => { document.getElementById('msg').textContent = t; };
+async function go(body) {
+  const r = await fetch('/api/login', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
   if (r.ok) { location.href = '/app/'; return; }
-  document.getElementById('msg').textContent = r.status === 429 ? 'Too many tries. Wait 10 minutes.' : 'Wrong password, try again.';
-};
+  msg(r.status === 429 ? 'Too many tries. Wait 10 minutes.' : r.status === 403 ? 'Guest play is switched off.' : 'Wrong username or PIN, try again.');
+}
+document.getElementById('f').onsubmit = (e) => { e.preventDefault();
+  go({username: document.getElementById('u').value, password: document.getElementById('p').value}); };
+document.getElementById('g').onclick = () => go({guest: true});
 </script></body></html>"""
 
 
+def _ask(prompt, role):
+    first = getpass.getpass(prompt)
+    problem = accounts.secret_problem(role, first)
+    if problem or first != getpass.getpass("Type it again: "):
+        sys.exit(problem or "They do not match. Nothing changed.")
+    return first
+
+
 if __name__ == "__main__":
-    if sys.argv[1:] == ["set-password"]:
-        first = getpass.getpass("New family password (8+ characters): ")
-        if len(first) < 8 or first != getpass.getpass("Type it again: "):
-            sys.exit("Passwords do not match or are too short. Nothing changed.")
-        set_password(first)
-        print("Family password set. Every device must log in again.")
-    elif sys.argv[1:] == ["off"]:
-        _write({})
-        print("Password removed: the app is open without login.")
+    cmd = sys.argv[1:]
+    if cmd == ["create-admin"]:
+        uid = input("Admin username (small letters, e.g. papa): ").strip().lower()
+        name = input("Your name: ").strip() or uid
+        secret = _ask("Admin password (8+ characters): ", "admin")
+        try:
+            existing = accounts.get(uid)
+            if existing:
+                sys.exit("That username is taken. Choose another.")
+            accounts.create(uid, name, "🧑‍💼", "admin", secret)
+        except ValueError as e:
+            sys.exit(str(e))
+        print(f"Admin '{uid}' created. Log in on the website with it.")
+    elif len(cmd) == 2 and cmd[0] == "set-pin":
+        user = accounts.get(cmd[1])
+        if not user:
+            sys.exit("No such username.")
+        accounts.update(user["id"], secret=_ask(f"New {'password' if user['role'] == 'admin' else 'PIN'} for {user['id']}: ", user["role"]))
+        end_sessions(user["id"])
+        print("Changed. That player must log in again.")
     else:
         print(__doc__)

@@ -9,6 +9,7 @@ import http.cookies
 import http.server
 import json
 import os
+import posixpath
 import socket
 import urllib.parse
 import webbrowser
@@ -57,6 +58,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def _path(self):
         return urllib.parse.urlparse(self.path).path
+
+    def _shared(self):
+        """Only files inside /app/ are served. The path is decoded and tidied first, the same way
+        the file server does it, so tricks like /app/%2e%2e/data/... cannot reach other folders."""
+        path = posixpath.normpath(urllib.parse.unquote(self._path()))
+        return (path + "/").startswith(ALLOWED) and ".." not in path.split("/")
 
     def _query(self, name):
         return urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get(name, [""])[0]
@@ -189,7 +196,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.end_headers()
             return
         # Only the app is shared, not notes, scripts, keys or data.
-        if not self.path.startswith(ALLOWED):
+        if not self._shared():
             self.send_error(404)
             return
         super().do_GET()
@@ -256,7 +263,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_HEAD(self):
         if not self._signed_in():
             return
-        if not self.path.startswith(ALLOWED):
+        if not self._shared():
             self.send_error(404)
             return
         super().do_HEAD()

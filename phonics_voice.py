@@ -18,6 +18,7 @@ import re
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 
 import websockets
@@ -56,7 +57,7 @@ LETTERS = {
 SYSTEM = ("You are the voice of a phonics teacher for a 6-year-old child in India. Say ONLY one letter sound, once, "
           "loud and clear: {how}. It is the first sound of the word '{word}', but do NOT say the word '{word}' and do "
           "NOT say the letter's name. No other words, no greeting, nothing before or after the sound.")
-LISTEN_MODEL = "gemini-flash-latest"
+LISTEN_MODELS = ["gemini-flash-latest", "gemini-3.5-flash", "gemini-2.5-flash"]
 LISTEN = ("This short audio clip should be a phonics teacher saying ONE English letter sound to a child. "
           "Reply with JSON only: {\"letter\": the letter whose SOUND it is (for example \"m\" for mmm, \"c\" or \"k\" for "
           "the k sound, \"x\" for ks, \"q\" for kw), \"name\": true if the speaker said the letter's NAME (like em, bee, "
@@ -119,14 +120,23 @@ def clean(pcm):
 
 
 def listen(mp3, key):
+    """Ask a Gemini model which sound it hears. Waits and tries another model when one is busy or at its limit."""
     body = {"contents": [{"parts": [{"inlineData": {"mimeType": "audio/mp3", "data": base64.b64encode(mp3).decode()}},
                                     {"text": LISTEN}]}],
             "generationConfig": {"responseMimeType": "application/json", "temperature": 0}}
-    req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{LISTEN_MODEL}:generateContent",
-                                 data=json.dumps(body).encode(), headers={"Content-Type": "application/json", "x-goog-api-key": key})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        text = json.load(r)["candidates"][0]["content"]["parts"][0]["text"]
-    return json.loads(text)
+    problems = []
+    for attempt in range(6):
+        model = LISTEN_MODELS[attempt % len(LISTEN_MODELS)]
+        req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                                     data=json.dumps(body).encode(), headers={"Content-Type": "application/json", "x-goog-api-key": key})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                text = json.load(r)["candidates"][0]["content"]["parts"][0]["text"]
+            return json.loads(text)
+        except urllib.error.HTTPError as e:
+            problems.append(f"{model} {e.code}")
+            time.sleep(15 if e.code in (429, 503) else 3)
+    raise RuntimeError("listening check failed: " + ", ".join(problems))
 
 
 def main(letters):
@@ -135,7 +145,7 @@ def main(letters):
     done = {}
     for letter in letters:
         word = LETTERS[letter][0]
-        for take in range(1, 6):
+        for take in range(1, 9):
             try:
                 pcm, said = asyncio.run(record(letter, key))
                 mp3, seconds = clean(pcm)
@@ -153,7 +163,7 @@ def main(letters):
                     done[keys[letter]] = name
                     break
             except Exception as e:  # one bad take should not stop the others
-                print(f"{letter} take {take}: error {type(e).__name__}")
+                print(f"{letter} take {take}: error {type(e).__name__} {str(e)[:120]}")
                 time.sleep(2)
         else:
             print(f"{letter}: no good take, the old recording stays")

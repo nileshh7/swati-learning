@@ -354,7 +354,9 @@ export async function playUnit(root, unit, ctx) {
   root.innerHTML = `
     <header class="topbar play-bar">
       <button class="btn-round" data-exit aria-label="Close">✖</button>
+      <button class="btn-round nav-btn" data-back aria-label="Previous question">◀</button>
       <div class="steps">${unit.steps.map(() => '<i></i>').join('')}</div>
+      <button class="btn-round nav-btn" data-skip aria-label="Skip">⏭</button>
       <span class="title-emoji">${unit.icon}</span>
     </header>
     <div class="stage-wrap"><div class="stage"></div></div>
@@ -507,11 +509,13 @@ export async function playUnit(root, unit, ctx) {
 
   // ----- step types -----
   async function teach(step) {
+    const g = me.gen;
+    const gone = () => me.stopped || g !== me.gen;
     for (;;) {
       scene(step.scene, step.bg);
       actions.innerHTML = '';
       for (const beat of step.beats) {
-        if (me.stopped) return;
+        if (gone()) return;
         if (beat.scene) scene(beat.scene, beat.bg ?? step.bg);
         if (beat.clear) clearLabels();
         if (beat.set) Object.entries(beat.set).forEach(([id, ch]) => update(id, ch));
@@ -524,7 +528,7 @@ export async function playUnit(root, unit, ctx) {
         await waitFor(talk(beat.say));
         await waitFor(sleep(beat.wait ?? 450));
       }
-      if (me.stopped) return;
+      if (gone()) return;
       const choice = await waitFor(buttons([['🔁 Again', 'again', 'btn-soft'], ['Next ▶', 'next']]));
       if (choice !== 'again') return;
     }
@@ -755,7 +759,9 @@ export async function playUnit(root, unit, ctx) {
           flash(it.id, 'pop');
           say(String(n));
           if (n === all.length) {
+            const g = me.gen;
             await sleep(700);
+            if (me.stopped || g !== me.gen) return;
             talk(step.ask || 'So, how many are there?');
             await askChoice(step);
             resolve();
@@ -1117,8 +1123,9 @@ export async function playUnit(root, unit, ctx) {
           if (next < letters.length) { flash(`L${next}`, 'pulse', 1800); return; }
           if (ready) return;
           ready = true;
+          const g = me.gen;
           setTimeout(() => {
-            if (me.stopped) return;
+            if (me.stopped || g !== me.gen) return;
             picItems.forEach((pc) => update(pc.id, { hide: false }));
             talk('Which picture is it? Tap it!');
           }, 800);
@@ -1162,13 +1169,27 @@ export async function playUnit(root, unit, ctx) {
   // An adaptive unit (a level check) skips a level once it is missed maxFails times,
   // and ends after stopAfter levels were too hard.
   const dots = root.querySelectorAll('.steps i');
-  const log = [];
+  const backBtn = $('[data-back]');
+  const skipBtn = $('[data-skip]');
+  backBtn.onclick = () => me.nav?.('back');
+  skipBtn.onclick = () => me.nav?.('skip');
+  // ◀ goes back one step, ⏭ skips an explanation she already knows. Questions can't be skipped.
+  // A question answered again after going back keeps its first result, so the report stays honest.
+  const results = [];
   const fails = {};
   const tooHard = [];
-  for (let i = 0; i < unit.steps.length; i++) {
+  const usable = (j) => !tooHard.includes(unit.steps[j].level);
+  me.gen = 0;
+  for (let i = 0; i < unit.steps.length;) {
     dots.forEach((d, j) => { d.className = j < i ? 'on' : j === i ? 'now' : ''; });
     const step = unit.steps[i];
-    if (tooHard.includes(step.level)) continue;
+    if (!usable(i)) { i++; continue; }
+    const isTeach = step.type === 'teach' || step.type === 'mission';
+    let prev = i - 1;
+    while (prev >= 0 && !usable(prev)) prev--;
+    backBtn.disabled = prev < 0;
+    skipBtn.hidden = !isTeach;
+    me.gen++;
     window.__step = step;
     root.dataset.step = `${i}:${step.type}`;
     actions.classList.remove('stack');
@@ -1176,15 +1197,27 @@ export async function playUnit(root, unit, ctx) {
     me.first = undefined;
     hidden = step.show ? { say: step.say, show: step.show } : null;
     const stepStart = performance.now();
-    const r = await waitFor(RUN[step.type](step));
+    const nav = new Promise((res) => { me.nav = res; });
+    const r = await waitFor(Promise.race([RUN[step.type](step), nav]));
+    me.nav = null;
+    const again = results[i] !== undefined;
+    const moved = r === 'back' || r === 'skip' ? r : undefined;
     vlog({ ev: 'step', unit: unit.id, n: i + 1, of: unit.steps.length, type: step.type, label: step.label || (step.say || '').slice(0, 40),
-      seconds: Math.round((performance.now() - stepStart) / 100) / 10, tries: me.mistakes - before, quit: r === 'stop' || me.stopped });
+      seconds: Math.round((performance.now() - stepStart) / 100) / 10, tries: me.mistakes - before, quit: r === 'stop' || me.stopped,
+      ...(moved && { nav: moved }), ...(again && { again: true }) });
     if (r === 'stop' || me.stopped) return null;
-    if (step.type !== 'teach' && step.type !== 'mission') {
+    if (moved) {
+      me.gen++;
+      stopSpeech();
+      actions.innerHTML = '';
+      i = moved === 'back' ? Math.max(prev, 0) : i + 1;
+      continue;
+    }
+    if (!isTeach && !again) {
       const tries = me.mistakes - before;
-      log.push({ level: step.level, skill: step.skill, rid: step.rid, label: step.label, review: !!step.review,
+      results[i] = { level: step.level, skill: step.skill, rid: step.rid, label: step.label, review: !!step.review,
         prompt: step.say, ok: tries === 0, tries, first: me.first ?? null,
-        want: step.want ?? (step.answer == null ? null : [].concat(step.answer).join(step.letters ? '' : ' ')) });
+        want: step.want ?? (step.answer == null ? null : [].concat(step.answer).join(step.letters ? '' : ' ')) };
       if (unit.adaptive && tries > 0) {
         fails[step.level] = (fails[step.level] || 0) + 1;
         if (fails[step.level] >= unit.adaptive.maxFails) {
@@ -1193,14 +1226,20 @@ export async function playUnit(root, unit, ctx) {
         }
       }
     }
+    if (isTeach) results[i] = results[i] || null;
+    i++;
     await waitFor(sleep(300));
     if (me.stopped) return null;
   }
+  backBtn.disabled = true;
+  skipBtn.hidden = true;
+  const log = results.filter(Boolean);
+  const mistakes = log.reduce((n, e) => n + e.tries, 0);
   dots.forEach((d) => { d.className = 'on'; });
 
   // ----- celebration -----
-  const stars = unit.adaptive ? 3 : me.mistakes === 0 ? 3 : me.mistakes <= 3 ? 2 : 1;
-  vlog({ ev: 'unit-done', unit: unit.id, stars, mistakes: me.mistakes });
+  const stars = unit.adaptive ? 3 : mistakes === 0 ? 3 : mistakes <= 3 ? 2 : 1;
+  vlog({ ev: 'unit-done', unit: unit.id, stars, mistakes });
   const over = document.createElement('div');
   over.className = 'overlay';
   over.innerHTML = `<div class="done-card">

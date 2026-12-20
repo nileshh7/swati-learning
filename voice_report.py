@@ -38,7 +38,7 @@ def summary(who=None, day=None):
     """One day of activity for the parent page: sessions, questions, mistakes and voice."""
     rows = load(day, who)
     steps = [r for r in rows if r["ev"] == "step"]
-    asked = [r for r in steps if r["type"] not in ("teach", "mission")]
+    asked = [r for r in steps if r["type"] not in ("teach", "mission") and not r.get("nav") and not r.get("again")]
     sessions = []
     for r in steps:
         last = sessions[-1] if sessions else None
@@ -47,7 +47,7 @@ def summary(who=None, day=None):
         else:
             last = {"unit": r["unit"], "_start": r["t"], "_end": r["t"], "questions": 0, "wrong": 0, "stars": None, "quit": False}
             sessions.append(last)
-        if r["type"] not in ("teach", "mission"):
+        if r["type"] not in ("teach", "mission") and not r.get("nav") and not r.get("again"):
             last["questions"] += 1
             last["wrong"] += 1 if r["tries"] else 0
         last["quit"] = bool(r.get("quit"))
@@ -106,13 +106,17 @@ def main():
             print(f"Problems '{ev}': {n}")
 
     print("\n== Questions ==")
-    asked = [r for r in steps if r["type"] not in ("teach", "mission")]
+    asked = [r for r in steps if r["type"] not in ("teach", "mission") and not r.get("nav") and not r.get("again")]
     if asked:
         secs = sorted(r["seconds"] for r in asked)
         print(f"{len(asked)} questions · median {secs[len(secs) // 2]} s · first try right {sum(r['tries'] == 0 for r in asked)}")
         print("Slowest:")
         for r in sorted(asked, key=lambda r: -r["seconds"])[:8]:
             print(f"  {r['seconds']:>5} s  tries {r['tries']}  {r['unit']} #{r['n']}  {r['label']}")
+    skips = sum(r.get("nav") == "skip" for r in steps)
+    backs = sum(r.get("nav") == "back" for r in steps)
+    if skips or backs:
+        print(f"Skipped explanations: {skips} · went back: {backs}")
     quits = [r for r in steps if r.get("quit")]
     for r in quits:
         print(f"Left the game at {r['t']:%H:%M} in {r['unit']} question {r['n']} of {r['of']}")

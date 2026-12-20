@@ -448,3 +448,8 @@ h1, h2 { margin: 0; line-height: 1.1; }
 .a-toggle { display: flex; gap: 10px; align-items: center; font-weight: 700; }
 .a-toggle input { width: 22px; height: 22px; }
 @media (max-width: 560px) { .a-btns { text-align: left; } .a-table tr { display: grid; grid-template-columns: 48px 1fr; } .a-btns { grid-column: 1 / -1; } }
+
+/* ◀ previous step and ⏭ skip an explanation */
+.nav-btn { width: 46px; height: 46px; font-size: 20px; flex: none; }
+.nav-btn:disabled { opacity: .3; pointer-events: none; }
+.nav-btn[hidden] { display: none; }

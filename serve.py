@@ -23,6 +23,8 @@ HOST = os.environ.get("LEARN_HOST", "0.0.0.0")
 PORT = int(os.environ.get("LEARN_PORT", "8000"))
 ROOT = os.path.dirname(os.path.abspath(__file__))
 ALLOWED = ("/app/",)
+# The login page may show the font and the drawings before anyone signs in.
+PUBLIC = ("/app/fonts/", "/app/pictures/")
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -59,11 +61,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def _path(self):
         return urllib.parse.urlparse(self.path).path
 
-    def _shared(self):
+    def _shared(self, prefixes=ALLOWED):
         """Only files inside /app/ are served. The path is decoded and tidied first, the same way
         the file server does it, so tricks like /app/%2e%2e/data/... cannot reach other folders."""
         path = posixpath.normpath(urllib.parse.unquote(self._path()))
-        return (path + "/").startswith(ALLOWED) and ".." not in path.split("/")
+        return (path + "/").startswith(prefixes) and ".." not in path.split("/")
 
     def _query(self, name):
         return urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get(name, [""])[0]
@@ -181,6 +183,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         if self._path() == "/login":
             return self._page(auth.LOGIN_PAGE)
+        if self._shared(PUBLIC):
+            return super().do_GET()
         if not self._signed_in():
             return
         if self._path().startswith("/api/tts"):

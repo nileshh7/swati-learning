@@ -20,14 +20,14 @@
       <p class="lead">is playing on this device.</p>
       <button id="meAdmin" class="btn btn-soft btn-small hidden" data-ic="gear">Admin</button>
       <button id="logoutBtn" class="btn btn-soft btn-small" data-ic="power">Log out</button>
-      <p><button class="btn btn-go btn-small" data-back>⬅ Back to the game</button></p>
+      <p><button class="btn btn-go btn-small" data-back data-ic="left">Back to the game</button></p>
     </div>
   </section>
 
   <!-- Admin panel (parents only) -->
   <section id="admin" class="screen">
     <header class="topbar">
-      <button class="btn-round" data-back aria-label="Back">⬅</button>
+      <button class="btn-round" data-back aria-label="Back" data-ic="left"></button>
       <h1 data-ic="gear">Admin</h1>
       <span class="title-emoji"></span>
     </header>
@@ -43,7 +43,7 @@
       <h1 id="hello">Hi!</h1>
       <div class="star-chip" data-ic="star"><span id="starCount">0</span></div>
     </header>
-    <button id="todayBtn" class="today-btn"><span class="t-icon" data-pic="🪜"></span><span><b>Today's practice</b><small>Reading Ladder · 10 minutes</small></span><span class="t-go">▶</span></button>
+    <button id="todayBtn" class="today-btn"><span class="t-icon" data-pic="🪜"></span><span><b>Today's practice</b><small>Reading Ladder · 10 minutes</small></span><span class="t-go" data-ic="play"></span></button>
     <p class="map-hint">Choose an island to explore!</p>
     <div id="islands" class="islands"></div>
     <div class="parent-row"><button id="adminBtn" class="btn btn-soft btn-small hidden" data-ic="gear">Admin</button></div>
@@ -52,7 +52,7 @@
   <!-- Parent report -->
   <section id="report" class="screen">
     <header class="topbar">
-      <button class="btn-round" data-back aria-label="Back">⬅</button>
+      <button class="btn-round" data-back aria-label="Back" data-ic="left"></button>
       <h1 data-ic="chart">Parent report</h1>
       <span class="title-emoji"></span>
     </header>
@@ -62,23 +62,23 @@
   <!-- Island: books + levels -->
   <section id="island" class="screen">
     <header class="topbar">
-      <button class="btn-round" data-back aria-label="Back">⬅</button>
+      <button class="btn-round" data-back aria-label="Back" data-ic="left"></button>
       <h1 id="islandTitle"></h1>
       <span id="islandEmoji" class="title-emoji"></span>
     </header>
     <div id="extras" class="extras"></div>
     <div id="bookTabs" class="book-tabs"></div>
-    <div id="levels" class="levels"></div>
+    <div id="levels" class="path"></div>
   </section>
 
   <!-- Chapter: adventure path -->
   <section id="chapter" class="screen">
     <header class="topbar">
-      <button class="btn-round" data-back aria-label="Back">⬅</button>
+      <button class="btn-round" data-back aria-label="Back" data-ic="left"></button>
       <h1 id="chapterTitle"></h1>
       <span id="chapterEmoji" class="title-emoji"></span>
     </header>
-    <div id="units" class="levels"></div>
+    <div id="units" class="path"></div>
   </section>
 
   <!-- Play: one adventure -->

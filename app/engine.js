@@ -253,6 +253,26 @@ export const sfx = {
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.3, 'sine', i * 0.13)),
 };
 
+// Sparkles around any element on the page (used for the stars at the end).
+export function burstAt(el, n = 10) {
+  const r = el.getBoundingClientRect();
+  const colors = ['#ffc83d', '#ff6b6b', '#4cc3ff', '#5fd38d', '#b38cff'];
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * Math.PI * 2;
+    const d = r.width * (0.7 + Math.random() * 0.4);
+    const sp = document.createElement('span');
+    sp.className = 'spark fixed';
+    if (k % 2 === 0) sp.innerHTML = ic('star');
+    sp.style.left = `${r.left + r.width / 2}px`;
+    sp.style.top = `${r.top + r.height / 2}px`;
+    sp.style.color = colors[k % colors.length];
+    sp.style.setProperty('--dx', `${Math.cos(a) * d}px`);
+    sp.style.setProperty('--dy', `${Math.sin(a) * d}px`);
+    document.body.appendChild(sp);
+    setTimeout(() => sp.remove(), 800);
+  }
+}
+
 export function confetti(host = document.body) {
   const bits = ['star', 'heart', 'dot'];
   const colors = ['#ffc83d', '#ff6b6b', '#4cc3ff', '#5fd38d', '#b38cff', '#ff9f43'];
@@ -373,39 +393,56 @@ export async function playUnit(root, unit, ctx) {
   run = me;
   prefetch([
     ...PRAISE, ...OOPS,
-    ...unit.steps.flatMap((st) => [st.say, st.hint, ...(st.beats || []).map((b) => b.say), ...(st.answer && st.letters ? st.answer.map((l) => SOUNDS[l]) : []), ...(st.type === 'trace' ? traceLines(st) : [])]),
+    ...unit.steps.flatMap((st) => [st.say, st.hint, ...(st.beats || []).map((b) => b.say), ...(st.answer && st.letters ? st.answer.map((l) => SOUNDS[l]) : []), ...(st.type === 'trace' ? traceLines(st) : []), st.fill && `${st.fill.word}!`, st.after?.say]).filter(Boolean),
   ]);
 
   root.innerHTML = `
     <header class="topbar play-bar">
       <button class="btn-round" data-exit aria-label="Close">${ic('x')}</button>
       <button class="btn-round nav-btn" data-back aria-label="Previous question">${ic('back')}</button>
-      <div class="steps">${unit.steps.map(() => '<i></i>').join('')}</div>
+      <div class="progress"><i class="fill"></i><span class="tip">${ic('star', 'lit')}</span></div>
       <button class="btn-round nav-btn" data-skip aria-label="Skip">${ic('skip')}</button>
-      <span class="title-emoji">${pic(unit.icon)}</span>
     </header>
-    <div class="stage-wrap"><div class="stage"></div></div>
-    <div class="talk">
-      <div class="buddy">${ctx.avatar}</div>
-      <div class="bubble"><span class="prompt"></span></div>
-      <button class="btn-round replay" aria-label="Say again">${ic('speaker')}</button>
-    </div>
-    <div class="actions"></div>`;
+    <div class="play-main">
+      <div class="stage"></div>
+      <div class="panel">
+        <div class="talk">
+          <div class="buddy">${ctx.avatar}</div>
+          <div class="bubble"><span class="prompt"></span></div>
+          <button class="btn-round replay" aria-label="Say again">${ic('speaker')}</button>
+        </div>
+        <div class="actions"></div>
+      </div>
+    </div>`;
 
   const $ = (s) => root.querySelector(s);
   const stage = $('.stage');
-  const wrap = $('.stage-wrap');
+  const main = $('.play-main');
+  const panel = $('.panel');
   const actions = $('.actions');
   root.querySelector('[data-exit]').onclick = ctx.onExit;
 
-  me.ro = new ResizeObserver(() => {
-    const r = wrap.getBoundingClientRect();
-    const w = Math.max(160, Math.min(r.width, r.height * 4 / 3));
+  // The picture (stage, always 4:3) gets as big as it can. On a wide screen the buddy and the
+  // buttons sit beside it, otherwise under it. me.reserve keeps room for the answer buttons.
+  me.reserve = 90;
+  const fit = () => {
+    const W = main.clientWidth;
+    const H = main.clientHeight;
+    if (!W || !H) return;
+    const stackW = Math.min(W, (H - 100 - me.reserve - 28) * 4 / 3, 1100);
+    const sideW = Math.round(Math.min(400, Math.max(270, W * 0.3)));
+    const sideStage = Math.min(W - sideW - 24, (H - 8) * 4 / 3, 1100);
+    const side = W >= 720 && sideStage > stackW * 1.12;
+    main.classList.toggle('side', side);
+    const w = Math.floor(Math.max(180, side ? sideStage : stackW));
     stage.style.width = `${w}px`;
     stage.style.height = `${w * 0.75}px`;
     stage.style.setProperty('--u', `${(w * 0.75) / 100}px`);
-  });
-  me.ro.observe(wrap);
+    panel.style.width = `${side ? sideW : w}px`;
+  };
+  me.fit = fit;
+  me.ro = new ResizeObserver(fit);
+  me.ro.observe(main);
 
   // Every wait in a step goes through this, so closing the lesson stops it at once.
   const waitFor = (promise) => new Promise((resolve) => {
@@ -425,6 +462,14 @@ export async function playUnit(root, unit, ctx) {
     $('.buddy').classList.remove('speaking');
   };
   $('.replay').onclick = () => talk(prompt);
+  // The buddy jumps for a right answer and tilts its head for a wrong one.
+  const buddyDo = (cls) => {
+    const b = $('.buddy');
+    b.classList.remove('cheer', 'hmm');
+    void b.offsetWidth;
+    b.classList.add(cls);
+    setTimeout(() => b.classList.remove(cls), 900);
+  };
   const praise = () => pick(PRAISE);
   const oops = () => pick(OOPS);
 
@@ -456,10 +501,23 @@ export async function playUnit(root, unit, ctx) {
     stage.innerHTML = '';
     items = {};
     sceneNo++;
-    for (const src of list) {
+    list.forEach((src, k) => addItem(src, k));
+  }
+  // Each new thing pops in (a little after the one before); main pictures float gently.
+  function addItem(src, k = 0) {
+    {
       const it = { ...src };
       const el = document.createElement('div');
       el.className = it.e ? 'item emoji' : `item shape ${it.shape}`;
+      if (it.p && it.e) el.classList.add('main');
+      if (it.anim) el.classList.add(`anim-${it.anim}`);
+      el.classList.add('enter');
+      el.style.animationDelay = `${Math.min(k, 8) * 60}ms`;
+      el.addEventListener('animationend', (ev) => {
+        if (ev.target !== el || !el.classList.contains('enter')) return;
+        el.classList.remove('enter');
+        el.style.animationDelay = '';
+      });
       el.dataset.id = it.id;
       if (it.e) el.innerHTML = pic(it.e);
       else el.innerHTML = SHAPES[it.shape]?.(it) ?? '';
@@ -475,6 +533,7 @@ export async function playUnit(root, unit, ctx) {
       }
       items[it.id] = { it, el, front };
       place(it.id);
+      return items[it.id];
     }
   }
   const update = (id, change) => {
@@ -508,6 +567,8 @@ export async function playUnit(root, unit, ctx) {
   function flash(id, cls, ms = 900) {
     const el = items[id]?.el;
     if (!el) return;
+    el.classList.remove('enter');
+    el.style.animationDelay = '';
     el.classList.remove(cls);
     void el.offsetWidth;
     el.classList.add(cls);
@@ -518,6 +579,92 @@ export async function playUnit(root, unit, ctx) {
     b.className = `badge ${cls}`;
     b.innerHTML = text;
     items[id].el.appendChild(b);
+  }
+
+  // A little burst of stars and dots from a thing she got right.
+  function burst(el, n = 12) {
+    if (!el?.isConnected) return;
+    const r = el.getBoundingClientRect();
+    const s = stage.getBoundingClientRect();
+    const cx = r.left - s.left + r.width / 2;
+    const cy = r.top - s.top + r.height / 2;
+    const reach = Math.max(r.width, r.height) * 0.75 + 20;
+    const colors = ['#ffc83d', '#ff6b6b', '#4cc3ff', '#5fd38d', '#b38cff', '#ff9f43'];
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 + Math.random() * 0.4;
+      const d = reach * (0.6 + Math.random() * 0.5);
+      const sp = document.createElement('span');
+      sp.className = 'spark';
+      if (k % 3 === 0) sp.innerHTML = ic('star');
+      sp.style.left = `${cx}px`;
+      sp.style.top = `${cy}px`;
+      sp.style.color = colors[k % colors.length];
+      sp.style.setProperty('--dx', `${Math.cos(a) * d}px`);
+      sp.style.setProperty('--dy', `${Math.sin(a) * d}px`);
+      stage.appendChild(sp);
+      setTimeout(() => sp.remove(), 800);
+    }
+  }
+  // Move a letter from a tapped card into the gap in a word (or any spot), in an arc.
+  async function flyLetter(fromEl, toEl, html) {
+    const s = stage.getBoundingClientRect();
+    const src = (fromEl.querySelector('b') || fromEl).getBoundingClientRect();
+    const dst = toEl.getBoundingClientRect();
+    const fromSize = parseFloat(getComputedStyle(fromEl).fontSize);
+    const toSize = parseFloat(getComputedStyle(toEl).fontSize);
+    const ghost = document.createElement('div');
+    ghost.className = 'ghost';
+    ghost.innerHTML = html;
+    ghost.style.left = `${src.left - s.left + src.width / 2}px`;
+    ghost.style.top = `${src.top - s.top + src.height / 2}px`;
+    ghost.style.fontSize = `${fromSize}px`;
+    stage.appendChild(ghost);
+    fromEl.classList.add('given');
+    const dx = dst.left + dst.width / 2 - (src.left + src.width / 2);
+    const dy = dst.top + dst.height / 2 - (src.top + src.height / 2);
+    const k = toSize / fromSize;
+    const lift = Math.min(-40, dy / 2 - 60);
+    await ghost.animate([
+      { transform: 'translate(-50%, -50%) scale(1)' },
+      { transform: `translate(calc(-50% + ${dx * 0.5}px), calc(-50% + ${lift}px)) scale(${(1 + k) / 2 + 0.15})`, offset: 0.55 },
+      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(${k})` },
+    ], { duration: 650, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards' }).finished.catch(() => {});
+    ghost.remove();
+  }
+  // After a right letter: it flies into the word, the word is complete, and she hears it.
+  // step.fill = { word, at, color, card? } — with no card id, a word card appears next to the picture.
+  async function fillWord(step, fromEl) {
+    const f = step.fill;
+    const g = me.gen;
+    let card = f.card && items[f.card];
+    if (!card) {
+      if (f.move) Object.entries(f.move).forEach(([id, ch]) => update(id, ch));
+      const text = f.word.split('').map((ch, k) => (k === f.at ? '<span class="slot">_</span>' : colorize(ch, f.color))).join('');
+      card = addItem({ id: '_word', shape: 'card', x: f.x ?? 70, y: f.y ?? 32, w: f.w ?? 40, h: f.h ?? 26, text, fs: f.fs ?? 15, p: 1 });
+      await sleep(500);
+    }
+    const slot = card.el.querySelector('.slot');
+    if (!slot || me.stopped || g !== me.gen) return;
+    const letter = f.word[f.at];
+    await flyLetter(fromEl, slot, colorize(letter, f.color));
+    if (me.stopped || g !== me.gen) return;
+    slot.outerHTML = `<span class="slot filled">${colorize(letter, f.color)}</span>`;
+    card.el.classList.add('glow');
+    sfx.good();
+    burst(card.el, 10);
+    await talk(`${f.word}!`);
+  }
+  // Smoothly slide elements to where a DOM change puts them (tiles moving between rows).
+  function flip(nodes, change) {
+    const before = new Map(nodes.map((n) => [n, n.getBoundingClientRect()]));
+    change();
+    for (const n of nodes) {
+      const a = before.get(n);
+      const b = n.getBoundingClientRect();
+      const dx = a.left - b.left;
+      const dy = a.top - b.top;
+      if (dx || dy) n.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.3,1.3,.5,1)' });
+    }
   }
 
   function buttons(list) {
@@ -554,7 +701,7 @@ export async function playUnit(root, unit, ctx) {
         await waitFor(talk(beat.say));
         await waitFor(sleep(beat.wait ?? 450));
       }
-      if (gone()) return;
+      if (gone() || step.auto) return;
       const choice = await waitFor(buttons([[`${ic('again')} Again`, 'again', 'btn-soft'], [`Next ${ic('play')}`, 'next']]));
       if (choice !== 'again') return;
     }
@@ -579,9 +726,18 @@ export async function playUnit(root, unit, ctx) {
           if (answers.has(it.id)) {
             got.add(it.id);
             sfx.good();
+            el.classList.add('right');
             badge(it.id, ic('check'), 'ok');
             flash(it.id, 'pop');
+            burst(el, need > 1 ? 6 : 12);
             if (got.size >= need) {
+              buddyDo('cheer');
+              Object.values(items).forEach((x) => { if (!got.has(x.it.id) && !isProp(x.it)) x.el.classList.add('faded'); });
+              if (step.fill) await fillWord(step, el);
+              if (step.after) {
+                Object.entries(step.after.set || {}).forEach(([id, ch]) => update(id, ch));
+                if (step.after.say) await talk(step.after.say);
+              }
               await talk(praise());
               resolve();
             } else {
@@ -589,6 +745,8 @@ export async function playUnit(root, unit, ctx) {
             }
           } else {
             sfx.bad();
+            buddyDo('hmm');
+            flash(it.id, 'nope', 700);
             flash(it.id, 'shake', 600);
             me.mistakes++;
             wrong++;
@@ -735,6 +893,8 @@ export async function playUnit(root, unit, ctx) {
             done = true;
             sfx.good();
             b.classList.add('right');
+            buddyDo('cheer');
+            burstAt(b, 10);
             await talk(praise());
             resolve();
             return;
@@ -1054,16 +1214,19 @@ export async function playUnit(root, unit, ctx) {
         t.innerHTML = colorize(w, step.color);
         t.onclick = () => {
           if (done) return;
-          if (t.parentElement === pool) {
-            line.appendChild(t);
-            placed.push(t);
-            if (/\w/.test(w)) say(sound(w));
-          } else {
-            placed.splice(placed.indexOf(t), 1);
-            pool.appendChild(t);
-          }
+          const toLine = t.parentElement === pool;
+          flip(tiles, () => {
+            if (toLine) {
+              line.appendChild(t);
+              placed.push(t);
+            } else {
+              placed.splice(placed.indexOf(t), 1);
+              pool.appendChild(t);
+            }
+            drawLine();
+          });
+          if (toLine && /\w/.test(w)) say(sound(w));
           sfx.pop();
-          drawLine();
         };
         pool.appendChild(t);
         return t;
@@ -1083,10 +1246,13 @@ export async function playUnit(root, unit, ctx) {
         if (done || !placed.length) return;
         const got = read();
         me.first ??= got;
+        if (!answers.includes(got)) buddyDo('hmm');
         if (answers.includes(got)) {
           done = true;
           line.classList.add('right');
           sfx.good();
+          buddyDo('cheer');
+          burstAt(line, 14);
           const spoken = speakable(got);
           await talk(/[.!?]$/.test(spoken) ? spoken : `${spoken}!`);
           await talk(praise());
@@ -1168,11 +1334,15 @@ export async function playUnit(root, unit, ctx) {
             done = true;
             sfx.good();
             badge(pc.id, ic('check'), 'ok');
+            items[pc.id].el.classList.add('right');
+            burst(items[pc.id].el);
+            buddyDo('cheer');
             await talk(`${step.answer}!`);
             await talk(praise());
             resolve();
             return;
           }
+          buddyDo('hmm');
           sfx.bad();
           flash(pc.id, 'shake', 600);
           me.mistakes++;
@@ -1328,7 +1498,16 @@ export async function playUnit(root, unit, ctx) {
   // Each question step is logged (first try right or not) for the parent report.
   // An adaptive unit (a level check) skips a level once it is missed maxFails times,
   // and ends after stopAfter levels were too hard.
-  const dots = root.querySelectorAll('.steps i');
+  const fill = $('.progress .fill');
+  const tip = $('.progress .tip');
+  const progress = (f) => {
+    const pct = `${Math.round(f * 1000) / 10}%`;
+    fill.style.width = pct;
+    tip.style.left = pct;
+    tip.classList.remove('pop');
+    void tip.offsetWidth;
+    tip.classList.add('pop');
+  };
   const backBtn = $('[data-back]');
   const skipBtn = $('[data-skip]');
   backBtn.onclick = () => me.nav?.('back');
@@ -1341,7 +1520,7 @@ export async function playUnit(root, unit, ctx) {
   const usable = (j) => !tooHard.includes(unit.steps[j].level);
   me.gen = 0;
   for (let i = 0; i < unit.steps.length;) {
-    dots.forEach((d, j) => { d.className = j < i ? 'on' : j === i ? 'now' : ''; });
+    progress(i / unit.steps.length);
     const step = unit.steps[i];
     if (!usable(i)) { i++; continue; }
     const isTeach = step.type === 'teach' || step.type === 'mission';
@@ -1349,6 +1528,8 @@ export async function playUnit(root, unit, ctx) {
     while (prev >= 0 && !usable(prev)) prev--;
     backBtn.disabled = prev < 0;
     skipBtn.hidden = !isTeach;
+    const reserve = step.type === 'sentence' ? (step.letters ? 230 : 260) : 90;
+    if (reserve !== me.reserve) { me.reserve = reserve; me.fit(); }
     me.gen++;
     window.__step = step;
     root.dataset.step = `${i}:${step.type}`;
@@ -1395,15 +1576,15 @@ export async function playUnit(root, unit, ctx) {
   skipBtn.hidden = true;
   const log = results.filter(Boolean);
   const mistakes = log.reduce((n, e) => n + e.tries, 0);
-  dots.forEach((d) => { d.className = 'on'; });
+  progress(1);
 
   // ----- celebration -----
   const stars = unit.adaptive ? 3 : mistakes === 0 ? 3 : mistakes <= 3 ? 2 : 1;
   vlog({ ev: 'unit-done', unit: unit.id, stars, mistakes });
   const over = document.createElement('div');
-  over.className = 'overlay';
+  over.className = 'overlay done';
   over.innerHTML = `<div class="done-card">
-      <div class="big-emoji">${pic(unit.icon)}</div>
+      <div class="done-buddy">${ctx.cheer || ctx.avatar}</div>
       <h2>${unit.adaptive ? 'Super detective!' : 'Adventure complete!'}</h2>
       <div class="stars">${[1, 2, 3].map((n) => `<span class="${n <= stars ? 'lit' : ''}" style="animation-delay:${n * 0.35}s">${ic('star')}</span>`).join('')}</div>
       <div class="done-actions"></div>
@@ -1411,6 +1592,7 @@ export async function playUnit(root, unit, ctx) {
   root.appendChild(over);
   sfx.win();
   confetti(root);
+  over.querySelectorAll('.stars span.lit').forEach((st, k) => setTimeout(() => st.isConnected && burstAt(st), 450 + k * 350));
   talk(`Hooray ${ctx.name}! You got ${stars} star${stars > 1 ? 's' : ''}!`);
   const choice = await waitFor(new Promise((resolve) => {
     const box = over.querySelector('.done-actions');

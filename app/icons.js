@@ -6,6 +6,7 @@ const P = {
   check: '<path d="M20 6 9 17l-5-5"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
   play: '<path class="fill" d="M7 4l13 8-13 8z"/>',
+  left: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
   back: '<path class="fill" d="M17 4 4 12l13 8z"/>',
   skip: '<path class="fill" d="M5 4l10 8-10 8z"/><path d="M19 5v14"/>',
   again: '<path d="M3 12a9 9 0 1 0 9-9 9.8 9.8 0 0 0-6.7 2.7L3 8"/><path d="M3 3v5h5"/>',

@@ -19,14 +19,16 @@ const startLetter = (word, e, color = false) => ({
   say: `${word}! Does ${word} start with b, or d?`, show: 'Does it start with b or d? 🔊', bg: 'paper',
   scene: [E('pic', e, 50, 32, 30, { p: 1 }), ...letterCards(color)], answer: `L${word[0]}`,
   hint: word[0] === 'b' ? 'b is a bat, then a ball!' : 'd is a drum, then a stick!',
+  // Right answer: the picture moves aside, the word appears, and the letter flies into its place.
+  fill: { word, at: 0, color, move: { pic: { x: 28 } }, x: 68, y: 32, w: 40, h: 26, fs: 15 },
 });
 const endLetter = (word, e, color = false) => {
   const last = word[word.length - 1];
   return {
     type: 'tap', skill: 'bd', rid: `bd-end-${word}`, label: `${word} ends with ${last}`, want: last,
     say: `${word}! Which letter is missing at the end?`, show: 'Which letter is missing at the end? 🔊', bg: 'paper',
-    scene: [E('pic', e, 24, 34, 28, { p: 1 }), S('w', 'card', 68, 34, 36, 26, { text: colorize(`${word.slice(0, -1)}_`, color), fs: 15, p: 1 }), ...letterCards(color)],
-    answer: `L${last}`,
+    scene: [E('pic', e, 24, 34, 28, { p: 1 }), S('w', 'card', 68, 34, 36, 26, { text: `${colorize(word.slice(0, -1), color)}<span class="slot">_</span>`, fs: 15, p: 1 }), ...letterCards(color)],
+    answer: `L${last}`, fill: { card: 'w', word, at: word.length - 1, color },
   };
 };
 const findAll = (letter, seq, color = false) => {
@@ -60,6 +62,7 @@ const wordPick = (word, e) => {
     type: 'tap', skill: 'bd', rid: `bd-word-${word}`, label: `read ${word} (not ${swapBD(word)})`, want: word,
     say: `Which word says ${word}?`, show: 'Which word is it? 🔊', bg: 'paper',
     scene: [E('pic', e, 50, 30, 28, { p: 1 }), S('Wok', 'card', x1, 74, 30, 24, { text: word, fs: 14 }), S('Wno', 'card', x2, 74, 30, 24, { text: swapBD(word), fs: 14 })],
+    after: { set: { Wok: { x: 50 }, Wno: { hide: true } }, say: `${word}!` },
     answer: 'Wok', hint: word.includes('b') && word.indexOf('b') < (word.indexOf('d') + 1 || 99) ? 'b is a bat, then a ball!' : 'd is a drum, then a stick!',
   };
 };

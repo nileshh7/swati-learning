@@ -236,11 +236,10 @@ function renderIsland(i, b = 0) {
     const done = chapterDone(isl.subject, book.topic, f);
     const game = !!LESSONS[lessonKey(isl.subject, f)];
     const el = document.createElement('button');
-    el.className = 'level' + (done ? ' done' : '') + (game ? ' game' : '');
-    el.innerHTML = `<span class="num">${chapterNum(f) || c + 1}</span>
-      <span class="label">${chapterTitle(f)}<small>${game ? `${ic('game')} Adventure` : `${ic('soon')} Coming soon`}</small></span>
-      <span class="tick">${done ? ic('star', 'lit') : ''}</span>`;
-    if (!game) el.classList.add('soon');
+    el.className = 'node' + (done ? ' done' : '') + (game ? ' game' : ' soon');
+    el.style.setProperty('--k', c);
+    el.innerHTML = `<span class="dot">${chapterNum(f) || c + 1}</span>
+      <span class="card">${chapterTitle(f)}<small class="note">${game ? `${ic('game')} Adventure` : `${ic('soon')} Coming soon`}${done ? ` · ${ic('star', 'lit')}` : ''}</small></span>`;
     el.onclick = () => {
       if (game) location.hash = `#/chapter/${i}/${b}/${c}`;
       else speak('This adventure is coming soon!');
@@ -283,10 +282,11 @@ async function renderChapter(ref) {
     const stars = got[unit.id] || 0;
     if (open && !stars && next === null) next = u;
     const el = document.createElement('button');
-    el.className = 'level unit' + (stars ? ' done' : '') + (open ? '' : ' locked') + (next === u ? ' next' : '');
-    el.innerHTML = `<span class="num">${open ? pic(unit.icon) : ic('lock')}</span>
-      <span class="label">${unit.title}<small>${starRow(stars)}</small></span>
-      <span class="tick">${next === u ? ic('play') : ''}</span>`;
+    el.className = 'node unit' + (stars ? ' done' : '') + (open ? '' : ' locked') + (next === u ? ' next' : '');
+    el.style.setProperty('--k', u);
+    el.innerHTML = `<span class="dot">${open ? pic(unit.icon) : ic('lock')}</span>
+      <span class="card">${unit.title}<small>${starRow(stars)}</small></span>
+      ${next === u ? `<span class="go">Play ${ic('play')}</span>` : ''}`;
     el.onclick = () => {
       if (!open) { speak('Finish the adventure before this one to open it!'); return; }
       location.hash = ref.play(u);
@@ -317,7 +317,16 @@ function withReview(key, lesson, unit) {
   return {
     ...unit,
     steps: [
-      { type: 'teach', bg: 'mission', scene: [{ id: 'r', e: '🏃', x: 50, y: 48, s: 34, p: 1 }], beats: [{ say: due.length ? "Warm up! Let's try a few tricky ones from before." : "Warm up! Quick, b or d?" }] },
+      {
+        // Warm-up: the boy runs on a moving track while clouds drift past, then the questions start by themselves.
+        type: 'teach', bg: 'run', auto: true,
+        scene: [
+          { id: 'c1', e: '☁️', x: 78, y: 16, s: 13, p: 1, anim: 'drift' },
+          { id: 'c2', e: '☁️', x: 24, y: 11, s: 9, p: 1, anim: 'drift-slow' },
+          { id: 'r', e: '🏃', x: 50, y: 50, s: 42, p: 1, anim: 'run' },
+        ],
+        beats: [{ say: due.length ? "Warm up! Let's try a few tricky ones from before." : 'Warm up! Quick, b or d?', wait: 1200 }],
+      },
       ...due.map((r) => ({ ...(current.get(r.rid) || r.step), review: true })),
       ...drill.map((st) => ({ ...st, review: true })),
       ...unit.steps,

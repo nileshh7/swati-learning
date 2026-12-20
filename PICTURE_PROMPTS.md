@@ -81,3 +81,30 @@ Order: left to right, top to bottom.
 
 Small screen icons (star, speaker, tick, cross, arrows, settings, lock, calendar and so on) come from a free icon set, so they all match.
 Shapes and number cards are already drawn by the game itself.
+
+---
+
+# Round 2: look and feel
+
+Same chat and the same style text as before, unless the sheet says otherwise.
+
+**Sheet 18: Mithu the parrot, the game's buddy** (one character, the same in all 9 drawings)
+Add before the list: *"All 9 drawings show the SAME character: Mithu, a cute young green Indian parrot with a red curved beak, a thin pink-and-black ring around the neck, big friendly eyes, a small yellow school bag. Full body, facing us. Wings work like hands."*
+1 standing and smiling · 2 talking, beak open, one wing raised as if explaining · 3 jumping for joy, both wings up · 4 thumbs-up with one wing · 5 pointing to the right with one wing · 6 thinking, wing on chin, eyes looking up · 7 a gentle "oops": scratching head with a wing, small smile · 8 clapping wings · 9 waving hello
+
+**Sheet 19: islands for the map** (add: *"Each drawing is a small floating island seen from the side, with a little grass on top and rocky bottom, like islands in the sky in a game map."*)
+1 a tall mountain made of colourful stacked toy blocks, an abacus at its foot · 2 a purple castle with flags and a big open book in front · 3 a small sandy island in blue sea water with a dolphin jumping beside it · 4 a flower garden with red hibiscus flowers and a little wooden swing · 5 a jungle with tall trees and a monkey and a parrot peeking out · 6 a rainbow arching over two giant colour pencils · 7 a little dome-shaped science lab with a friendly robot at the door · 8 a ladder going up to a big shining star · 9 an open treasure chest full of gold stars
+
+**Backgrounds (4 separate images, not a grid)**
+Paste this, then one line at a time:
+```
+Make one wide landscape image (3:2) to use as a soft background behind a children's learning game.
+Flat vector style matching the drawings in this chat, but calm: pastel colours, very few details, no characters, no animals, no text.
+The middle of the picture must stay simple and empty, because game pictures go on top of it.
+```
+- **bg-park**: a sunny park: pale blue sky with two soft clouds, green grass in the bottom third, a few small trees far away on the sides
+- **bg-room**: a cosy child's room: cream wall in the top three quarters, a wooden floor in the bottom quarter, a window on the left and a small shelf on the right
+- **bg-sky**: open sky: light blue fading to almost white, a few fluffy clouds, a thin strip of green hills at the very bottom
+- **bg-sea**: a beach: light sky in the top half, blue sea in the bottom half, a little sand at the bottom left
+
+Save them as `art\incoming\sheet-18.png`, `sheet-19.png`, and `bg-park.png`, `bg-room.png`, `bg-sky.png`, `bg-sea.png`.

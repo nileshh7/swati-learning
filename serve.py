@@ -302,9 +302,6 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self._json(429, {"error": "enough for today"})
             try:
                 d = self._body(1_500_000)
-                choices = d.get("choices")
-                if isinstance(choices, list) and len(choices) == 2:
-                    return self._json(200, {"target": speech_check.choose(str(d.get("audio", "")), str(choices[0])[:300], str(choices[1])[:300])})
                 return self._json(200, speech_check.transcribe(str(d.get("audio", ""))))
             except ValueError:
                 return self._json(400, {"error": "bad request"})

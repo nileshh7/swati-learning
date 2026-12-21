@@ -731,7 +731,10 @@ svg.ic.good { color: #2fb86b; } svg.ic.dim { color: #b9c0d0; }
 .story-card p { margin: 4px 0; }
 .story-card b { color: #2f6fe0; margin-right: 6px; }
 .item .quiet { color: #c3cad9; }
-.speak-box.wait .mic-btn { background: #9aa5c4; box-shadow: 0 6px 0 #7c88a8; animation: none; }
+.mic-btn { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.speak-box.wait .mic-btn::after { content: ''; position: absolute; inset: -9px; border-radius: 50%; border: 5px solid transparent;
+  border-top-color: #ff6b6b; animation: micSpin .8s linear infinite; }
+@keyframes micSpin { to { rotate: 360deg; } }
 .speak-box.wait .mic-label::after { content: ''; display: inline-block; width: 1.2em; text-align: left; animation: dots 1.2s steps(4) infinite; }
 @keyframes dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
 .r-story { background: #fffdf5; border-left: 5px solid #ffc83d; border-radius: 10px; padding: 8px 14px; margin: 8px 0; font-size: 17px; line-height: 1.5; }

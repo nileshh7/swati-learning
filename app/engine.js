@@ -1,6 +1,6 @@
 import { pic, picsIn, mascot, MASCOT } from './pictures.js';
 import { ic, starRow } from './icons.js';
-import { listen, readCheck, hasAny, confirm } from './listen.js';
+import { openMic, closeMic, startRecording, check, readCheck, hasAny } from './listen.js';
 // Lesson engine: plays one "adventure" (unit) made of steps: teach, tap, drag, order, mission.
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -425,6 +425,7 @@ export function stopUnit() {
   run.wake?.('stop');
   run.ro?.disconnect();
   stopSpeech();
+  closeMic();
   run = null;
 }
 
@@ -1650,11 +1651,13 @@ export async function playUnit(root, unit, ctx) {
     }
   }
 
-  // Speaking. She taps the microphone and talks; listen.js does the listening.
+  // Speaking. She holds the microphone button while she talks and lets go when she finishes (a quick
+  // tap instead means: tap to start, tap again to stop). listen.js records and asks the server.
   //   read:   she reads step.text aloud; each word turns green, or orange to try again.
   //   answer: she answers the question in step.say; right when it has one of step.keys.
   //   tell:   she tells part of a story (step.part); her words are kept for the story card.
-  // After two tries the right words are shown and said, and the game goes on kindly.
+  // The button never waits for anything: pressing it while Mithu is still listening drops that check
+  // and records again. After two tries the right words are shown and said, and the game goes on kindly.
   // Without a microphone, or when nobody can listen, a Next button lets her go on.
   function speak(step) {
     return new Promise((resolve) => {
@@ -1666,83 +1669,112 @@ export async function playUnit(root, unit, ctx) {
       box.className = `speak-box ${step.kind}`;
       const shown = step.kind === 'read' ? step.text.split(/\s+/) : [];
       const html = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+      const HOLD = 'Hold the button and talk';
       box.innerHTML = `${shown.length ? `<div class="say-line">${shown.map((w) => `<span class="w">${html(w)}</span>`).join(' ')}</div>` : ''}
         <div class="heard" hidden></div>
-        <button class="mic-btn" aria-label="Talk">${ic('mic')}</button>
-        <div class="mic-label">Tap and talk</div>`;
+        <button class="mic-btn" aria-label="Hold and talk">${ic('mic')}</button>
+        <div class="mic-label">${HOLD}</div>`;
       actions.appendChild(box);
       const mic = box.querySelector('.mic-btn');
       const label = box.querySelector('.mic-label');
       const heardEl = box.querySelector('.heard');
       const showHeard = (t, cls = '') => { heardEl.hidden = !t; heardEl.className = `heard ${cls}`; heardEl.textContent = t; };
       talk(step.say);
+      const fake = window.__listenFake; // tests: no microphone, a made-up answer
+      const ready = fake ? Promise.resolve() : openMic();
+      ready.catch(() => {});
+      const maxMs = step.kind === 'tell' ? 40000 : 15000;
       let tries = 0;
-      let state = 'idle';
-      const stopper = {};
-      const end = () => { state = 'done'; resolve(); };
-      const offerNext = () => {
+      let state = 'idle'; // idle | rec | done | stuck
+      let rec = null;
+      let toggle = false;
+      let pressAt = 0;
+      let checkNo = 0;
+      const finish = () => { state = 'done'; if (!fake) closeMic(); resolve(); };
+      const stuck = (why) => {
+        state = 'stuck';
+        box.classList.remove('on', 'wait');
+        label.textContent = '';
+        if (!fake) closeMic();
+        vlog({ ev: 'speak', unit: unit.id, kind: step.kind, err: why });
+        talk(why === 'mic' ? SPEAK_SAY.mic : SPEAK_SAY.offline);
         const b = document.createElement('button');
         b.className = 'btn btn-go';
         b.innerHTML = `Next ${ic('play')}`;
-        b.onclick = end;
+        b.onclick = finish;
         box.appendChild(b);
       };
-      mic.onclick = async () => {
-        if (state === 'listening') { stopper.stop?.(); return; }
-        if (state !== 'idle') return;
-        state = 'listening';
+      const begin = async () => {
         stopSpeech();
-        box.classList.add('on');
-        label.textContent = step.kind === 'tell' ? 'Tell me! Tap again when you finish' : 'Speak now';
+        checkNo++; // a check still running no longer counts
+        box.classList.remove('wait');
         showHeard('');
+        try { await ready; } catch { stuck('mic'); return; }
+        if (gone() || state !== 'rec') return;
+        rec = fake ? { stop: async () => ({ spoke: true }) } : startRecording({ onLevel: (v) => box.style.setProperty('--lvl', v.toFixed(2)), maxMs });
+        box.classList.add('on');
+        label.textContent = toggle ? 'Talk now. Tap again when you finish' : 'Talk now. Let go when you finish';
+      };
+      const end = async () => {
+        state = 'idle';
+        box.classList.remove('on');
+        label.textContent = HOLD;
+        const r = rec;
+        rec = null;
+        if (!r) return;
+        const my = ++checkNo;
+        const { blob, spoke } = await r.stop();
+        if (gone() || my !== checkNo) return;
+        if (!spoke) { talk(SPEAK_SAY.nothing); return; }
+        box.classList.add('wait');
+        label.textContent = 'Mithu is listening';
         let got;
         try {
-          got = await listen({
-            onLevel: (v) => box.style.setProperty('--lvl', v.toFixed(2)),
-            onStage: () => { box.classList.remove('on'); box.classList.add('wait'); label.textContent = 'Mithu is listening'; },
-            stopper, long: step.kind === 'tell',
-          });
+          got = fake ? await fake() : await check(blob);
         } catch (e) {
-          box.classList.remove('on', 'wait');
-          if (gone()) return;
-          state = 'stuck';
-          label.textContent = '';
-          vlog({ ev: 'speak', unit: unit.id, kind: step.kind, err: e?.message });
-          talk(e?.message === 'mic' ? SPEAK_SAY.mic : SPEAK_SAY.offline);
-          offerNext();
+          if (gone() || my !== checkNo) return;
+          stuck(e?.message || 'offline');
           return;
         }
-        box.classList.remove('on', 'wait');
-        if (gone()) return;
-        state = 'idle';
-        label.textContent = 'Tap and talk';
-        if (!got.spoke || !got.texts.length) { showHeard(''); talk(SPEAK_SAY.nothing); return; }
+        if (gone() || my !== checkNo) return;
+        box.classList.remove('wait');
+        label.textContent = HOLD;
+        if (!got.spoke || !got.texts.length) { talk(SPEAK_SAY.nothing); return; }
+        judge(got.texts);
+      };
+      mic.onpointerdown = (e) => {
+        e.preventDefault();
+        mic.setPointerCapture?.(e.pointerId);
+        if (state === 'done' || state === 'stuck') return;
+        if (state === 'rec') { if (toggle) end(); return; }
+        state = 'rec';
+        toggle = false;
+        pressAt = performance.now();
+        begin();
+      };
+      mic.onpointerup = mic.onpointercancel = () => {
+        if (state !== 'rec' || toggle) return;
+        if (performance.now() - pressAt < 350) { // a quick tap: keep listening until the next tap
+          toggle = true;
+          if (rec) label.textContent = 'Talk now. Tap again when you finish';
+          return;
+        }
+        end();
+      };
+      mic.oncontextmenu = (e) => e.preventDefault();
+
+      const judge = async (texts) => {
         tries++;
         let ok;
         let heard;
         if (step.kind === 'read') {
-          const r = readCheck(step.text, got.texts);
+          const r = readCheck(step.text, texts);
           ({ ok, heard } = r);
-          // Not a match: ask once more about the same clip, "knife" or "night"?
-          if (!ok && got.audio) {
-            state = 'check';
-            box.classList.add('wait');
-            label.textContent = 'Mithu is listening';
-            if (await confirm(got.audio, step.text, heard)) {
-              ok = true;
-              heard = step.text;
-              r.words.forEach((w) => { w.ok = true; });
-            }
-            box.classList.remove('wait');
-            label.textContent = 'Tap and talk';
-            if (gone()) return;
-            state = 'idle';
-          }
           box.querySelectorAll('.say-line .w').forEach((el, k) => { el.classList.toggle('ok', r.words[k].ok); el.classList.toggle('no', !r.words[k].ok); });
         } else if (step.kind === 'answer') {
-          ({ ok, heard } = hasAny(step.keys, got.texts));
+          ({ ok, heard } = hasAny(step.keys, texts));
         } else {
-          heard = got.texts[0];
+          heard = texts[0];
           ok = tries >= 2 || heard.split(/\s+/).length >= 2;
         }
         showHeard(heard, ok ? 'good' : 'try');
@@ -1750,6 +1782,7 @@ export async function playUnit(root, unit, ctx) {
         vlog({ ev: 'speak', unit: unit.id, kind: step.kind, label: step.label, heard, ok, try: tries });
         if (ok) {
           state = 'done';
+          if (!fake) closeMic();
           if (step.kind === 'tell') (me.story ||= {})[step.part || 'story'] = heard;
           sfx.good();
           buddyDo('cheer');
@@ -1762,14 +1795,14 @@ export async function playUnit(root, unit, ctx) {
         buddyDo('hmm');
         if (tries >= 2) {
           state = 'done';
+          if (!fake) closeMic();
           if (step.kind === 'answer') { showHeard(step.answer, 'good'); await talk(step.answer); } else { await talk(SPEAK_SAY.listen); await talk(step.text); }
           if (!gone()) await talk(SPEAK_SAY.goOn);
           resolve();
           return;
         }
-        state = 'wait';
-        if (step.kind === 'read') { await talk(SPEAK_SAY.again); if (!gone()) await talk(step.text); } else await talk(step.kind === 'answer' ? SPEAK_SAY.againAnswer : SPEAK_SAY.more);
-        if (!gone() && state === 'wait') state = 'idle';
+        // She may press again at once; Mithu's help stops when she does.
+        if (step.kind === 'read') { await talk(SPEAK_SAY.again); if (!gone() && state === 'idle') await talk(step.text); } else talk(step.kind === 'answer' ? SPEAK_SAY.againAnswer : SPEAK_SAY.more);
       };
     });
   }
@@ -1834,6 +1867,7 @@ export async function playUnit(root, unit, ctx) {
     const reserve = step.type === 'sentence' ? (step.letters ? 230 : 260) : step.type === 'speak' ? 250 : step.type === 'story' ? 300 : 90;
     if (reserve !== me.reserve) { me.reserve = reserve; me.fit(); }
     me.gen++;
+    closeMic(); // the microphone is only on during a speaking question
     me.teaching = step.type === 'teach';
     window.__step = step;
     root.dataset.step = `${i}:${step.type}`;

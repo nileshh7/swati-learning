@@ -1,16 +1,15 @@
-"""Writes down what Swati said in a short clip from the app, using Gemini. Only used on browsers that
-cannot listen by themselves (Chrome and Safari can: there the app does not send any clip here).
+"""Writes down what Swati said in a short clip from the app, using Gemini.
 
 The clip is only held in memory: it is converted with ffmpeg through pipes, checked, sent to Gemini,
 and forgotten. Nothing is written to disk (the parent chose "check, then delete").
 
 Gemini is NOT told which words she should have said: told that, it "heard" them even in silence.
-The app compares the words itself. A clip with no voice in it is never sent.
-When the words do not match, the app may ask once more about the same clip: which of two is closer,
-the word she should say or the word Gemini heard ("knife" or "night")? With both in front of it Gemini
-does not just agree with the expected one, and a word she said right is no longer marked wrong.
+The app compares the words itself, loosely (words that sound close count). A clip with no voice in it
+is never sent. Three listeners work at the same time (two Gemini models, and Gemini Live, the same
+service that makes Mithu's voice, which has no daily limit) and the first answer is used, with a
+moment's wait for the others, whose words count too: faster, and more pairs of ears.
 """
-import random
+import asyncio
 import base64
 import json
 import re
@@ -20,12 +19,15 @@ import time
 import urllib.error
 import urllib.request
 
+import websockets
+
 import voice_maker as vm
 
-# Fastest first; the others when it is busy. Thinking is switched off: it only makes it slow.
-MODELS = [("gemini-flash-lite-latest", {"thinkingLevel": "minimal"}), ("gemini-2.5-flash", {"thinkingBudget": 0}),
-          ("gemini-flash-latest", None)]
+# Thinking is switched off: it only makes it slow.
+MODELS = [("gemini-flash-lite-latest", {"thinkingLevel": "minimal"}), ("gemini-2.5-flash", {"thinkingBudget": 0})]
+SPARE = ("gemini-flash-latest", None)  # when both of the others fail
 MAX_SECONDS = 40
+SECOND_WAIT = 0.4  # after the first answer, how long the other model may still take
 PER_DAY = 300  # clips per player per day, so a stuck button cannot use up the Gemini quota
 QUIET_DB = -42  # loudest point below this: nobody spoke
 PROMPT = ("Transcribe this audio exactly: a 6-year-old child in India speaking English (an Indian accent is "
@@ -33,10 +35,6 @@ PROMPT = ("Transcribe this audio exactly: a 6-year-old child in India speaking E
           "A child's word can often be heard two ways (lamb or lamp, comb or come): when you are not sure, put the "
           'other way of hearing the whole thing in "also". '
           'Reply with JSON only: {"heard": "...", "also": ""}; use "" for heard when no words are spoken.')
-
-CHOOSE = ("A 6-year-old child in India (an Indian accent is normal) said something in this audio. Which of these two is "
-          'closest to what the child said? A: "{a}"  B: "{b}". Children often say the last sound of a word softly, so '
-          'listen to the whole word. Reply with JSON only: {{"choice": "A"}} or {{"choice": "B"}}.')
 
 _count = {}
 _lock = threading.Lock()
@@ -63,49 +61,100 @@ def loudest(mp3):
     return float(m.group(1)) if m else -99.0
 
 
-def _ask(mp3, prompt):
-    """Gemini's JSON answer about the clip; tries the next model when one is busy."""
-    key = vm.load_key()
-    problems = []
-    for attempt in range(5):
-        model, thinking = MODELS[attempt % len(MODELS)]
-        config = {"responseMimeType": "application/json", "temperature": 0}
-        if thinking:
-            config["thinkingConfig"] = thinking
-        body = {"contents": [{"parts": [{"inlineData": {"mimeType": "audio/mp3", "data": base64.b64encode(mp3).decode()}},
-                                        {"text": prompt}]}], "generationConfig": config}
-        req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                                     data=json.dumps(body).encode(),
-                                     headers={"Content-Type": "application/json", "x-goog-api-key": key})
+def _ask(model, thinking, mp3):
+    """One model's words for the clip: [heard, also] (empty strings left out)."""
+    config = {"responseMimeType": "application/json", "temperature": 0}
+    if thinking:
+        config["thinkingConfig"] = thinking
+    body = {"contents": [{"parts": [{"inlineData": {"mimeType": "audio/mp3", "data": base64.b64encode(mp3).decode()}},
+                                    {"text": PROMPT}]}], "generationConfig": config}
+    req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                                 data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json", "x-goog-api-key": vm.load_key()})
+    with urllib.request.urlopen(req, timeout=7) as r:
+        out = json.loads(json.load(r)["candidates"][0]["content"]["parts"][0]["text"])
+    heard = str(out.get("heard", "")).strip()
+    also = str(out.get("also", "")).strip() if heard else ""
+    return [t for t in (heard, also) if t]
+
+
+async def _live_words(pcm):
+    async with websockets.connect(vm.URL, additional_headers={"x-goog-api-key": vm.load_key()}, max_size=None, open_timeout=5) as ws:
+        await ws.send(json.dumps({"setup": {
+            "model": f"models/{vm.MODEL}", "generationConfig": {"responseModalities": ["AUDIO"]},
+            "systemInstruction": {"parts": [{"text": "Stay silent. Do not answer."}]},
+            "inputAudioTranscription": {}, "realtimeInputConfig": {"automaticActivityDetection": {"disabled": True}},
+        }}))
+        if "setupComplete" not in json.loads(await asyncio.wait_for(ws.recv(), 5)):
+            raise ValueError("setup failed")
+        await ws.send(json.dumps({"realtimeInput": {"activityStart": {}}}))
+        for i in range(0, len(pcm), 6400):  # 0.2 s at a time
+            await ws.send(json.dumps({"realtimeInput": {"audio": {"data": base64.b64encode(pcm[i:i + 6400]).decode(), "mimeType": "audio/pcm;rate=16000"}}}))
+        await ws.send(json.dumps({"realtimeInput": {"activityEnd": {}}}))
+        text = ""
         try:
-            with urllib.request.urlopen(req, timeout=12) as r:
-                return json.loads(json.load(r)["candidates"][0]["content"]["parts"][0]["text"])
-        except urllib.error.HTTPError as e:
-            problems.append(f"{model} {e.code}")
-            time.sleep(0.3)
-        except (urllib.error.URLError, TimeoutError, KeyError, IndexError, ValueError) as e:
-            problems.append(f"{model} {type(e).__name__}")
-    raise RuntimeError("listening failed: " + ", ".join(problems))
+            while True:
+                msg = json.loads(await asyncio.wait_for(ws.recv(), 3))
+                content = msg.get("serverContent", {})
+                text += content.get("inputTranscription", {}).get("text", "")
+                if content.get("turnComplete") or content.get("generationComplete") or (text and content.get("modelTurn")):
+                    break
+        except asyncio.TimeoutError:
+            pass
+        return text.strip()
 
 
-def choose(audio_b64, target, heard):
-    """True when the clip is closer to `target` (what she should say) than to `heard`."""
-    mp3 = to_mp3(base64.b64decode(audio_b64))
-    if len(mp3) < 1000:
-        return False
-    flip = random.random() < 0.5  # the expected words are not always "A"
-    a, b = (heard, target) if flip else (target, heard)
-    choice = str(_ask(mp3, CHOOSE.format(a=a, b=b)).get("choice", "")).strip().upper()
-    return choice == ("B" if flip else "A")
+def _live(mp3):
+    """Gemini Live writes down the clip (its input transcription)."""
+    pcm = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", "pipe:0", "-ac", "1", "-ar", "16000", "-f", "s16le", "pipe:1"],
+                         input=mp3, capture_output=True).stdout
+    text = asyncio.run(asyncio.wait_for(_live_words(pcm), 8))
+    if not text:
+        raise ValueError("nothing written down")
+    return [text]
 
 
 def transcribe(audio_b64):
-    """Returns {"heard": str, "also": str (a second way of hearing it, or ""), "silence": bool};
+    """Returns {"texts": [ways of hearing it, best first], "silence": bool};
     raises RuntimeError when Gemini cannot be reached."""
     mp3 = to_mp3(base64.b64decode(audio_b64))
     if len(mp3) < 1000 or loudest(mp3) < QUIET_DB:
-        return {"heard": "", "also": "", "silence": True}
-    out = _ask(mp3, PROMPT)
-    heard = str(out.get("heard", "")).strip()
-    also = str(out.get("also", "")).strip() if heard else ""
-    return {"heard": heard, "also": also if also.lower() != heard.lower() else "", "silence": not heard}
+        return {"texts": [], "silence": True}
+    answers, problems = [], []
+    first = threading.Event()
+    lock = threading.Lock()
+
+    listeners = [(m, lambda m=m: _ask(*m, mp3)) for m in MODELS] + [(("gemini-live", None), lambda: _live(mp3))]
+
+    def listen(name, ask):
+        try:
+            texts = ask()
+            with lock:
+                answers.append(texts)
+            first.set()
+        except (urllib.error.URLError, TimeoutError, asyncio.TimeoutError, KeyError, IndexError, ValueError, OSError,
+                websockets.exceptions.WebSocketException) as e:
+            with lock:
+                problems.append(f"{name[0]} {getattr(e, 'code', type(e).__name__)}")
+                if len(problems) == len(listeners):
+                    first.set()
+
+    threads = [threading.Thread(target=listen, args=item, daemon=True) for item in listeners]
+    for t in threads:
+        t.start()
+    first.wait(8)
+    if answers:
+        for t in threads:  # a moment for the other model, so its words count too
+            t.join(SECOND_WAIT)
+    else:  # all busy: one more model, then the fast one once more
+        for model in (SPARE, MODELS[0]):
+            listen(model, lambda m=model: _ask(*m, mp3))
+            if answers:
+                break
+    with lock:
+        if not answers:
+            raise RuntimeError("listening failed: " + ", ".join(problems))
+        texts = []
+        for found in answers:
+            texts += [t for t in found if t.lower() not in (x.lower() for x in texts)]
+    return {"texts": texts, "silence": not texts}

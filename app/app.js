@@ -418,8 +418,10 @@ function homeworkCard(key, lesson, d) {
     const ok = items.filter((x) => x.ok).length;
     return items.length ? `<tr><td>${esc(name)}</td><td>${ok} / ${items.length} (${pct(ok, items.length)}%)</td></tr>` : '';
   }).join('');
+  // Each answer with a kept clip (7 days) can be played, and marked when Mithu heard it wrong.
   const said = all.filter((x) => x.skill === 'speak').slice(-20).reverse().map((x) => `<li><span class="r-q">${esc(x.label)}</span><br>
-    She said: <b class="${x.ok ? 'r-good' : 'r-bad'}">${esc(x.first ?? '-')}</b>${x.ok ? '' : ` · Wanted: <b class="r-good">${esc(x.want ?? '')}</b>`}</li>`).join('');
+    She said: <b class="${x.ok ? 'r-good' : 'r-bad'}">${esc(x.first ?? '-')}</b>${x.ok ? '' : ` · Wanted: <b class="r-good">${esc(x.want ?? '')}</b>`}
+    ${x.clip ? `<span class="r-clip" data-clip="${esc(x.clip)}"><button class="a-btn r-play">${ic('play')} Listen</button><button class="a-btn r-mark">${ic('x')} Heard wrong</button></span>` : ''}</li>`).join('');
   const stories = runs.map((r) => r.log.filter((x) => x.skill === 'story' && x.first)).filter((l) => l.length).slice(-3).reverse()
     .map((l) => `<blockquote class="r-story">${l.map((x) => esc(x.first)).join(' ')}</blockquote>`).join('');
   return `<div class="r-card">
@@ -511,7 +513,34 @@ async function renderReport(pid, day) {
     </div>`);
   }
   body.innerHTML = head + activity + cards.join('');
+  wireClips(body);
   show('report');
+}
+
+// Play a kept speaking clip; mark it when Mithu heard it wrong (tap again to undo). Clips older than
+// 7 days are gone: their buttons say so.
+function wireClips(root) {
+  let playing = null;
+  root.querySelectorAll('.r-clip').forEach((el) => {
+    const id = el.dataset.clip;
+    const play = el.querySelector('.r-play');
+    const mark = el.querySelector('.r-mark');
+    const gone = () => { el.innerHTML = '<small class="r-gone">recording deleted after 7 days</small>'; };
+    play.onclick = async () => {
+      playing?.pause();
+      const r = await fetch(`/api/clip/${id}`, { cache: 'no-store' }).catch(() => null);
+      if (!r?.ok) { gone(); return; }
+      if (r.headers.get('X-Clip-Mark') === 'wrong') mark.classList.add('on');
+      playing = new Audio(URL.createObjectURL(await r.blob()));
+      playing.play().catch(() => {});
+    };
+    mark.onclick = async () => {
+      const wrong = !mark.classList.contains('on');
+      const r = await fetch(`/api/clip/${id}/mark`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ wrong }) }).catch(() => null);
+      if (r?.status === 404) { gone(); return; }
+      if (r?.ok) mark.classList.toggle('on', wrong);
+    };
+  });
 }
 
 $('#profileBtn').onclick = () => { location.hash = '#/me'; };

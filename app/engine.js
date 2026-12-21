@@ -1,6 +1,6 @@
 import { pic, picsIn, mascot, MASCOT } from './pictures.js';
 import { ic, starRow } from './icons.js';
-import { openMic, closeMic, startRecording, check, readCheck, hasAny } from './listen.js';
+import { openMic, closeMic, startRecording, check, tellVerdict, readCheck, hasAny } from './listen.js';
 // Lesson engine: plays one "adventure" (unit) made of steps: teach, tap, drag, order, mission.
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1730,7 +1730,7 @@ export async function playUnit(root, unit, ctx) {
         label.textContent = 'Mithu is listening';
         let got;
         try {
-          got = fake ? await fake() : await check(blob);
+          got = fake ? await fake() : await check(blob, { unit: unit.id, rid: step.rid, kind: step.kind, text: step.text, keys: step.keys, label: step.label });
         } catch (e) {
           if (gone() || my !== checkNo) return;
           stuck(e?.message || 'offline');
@@ -1739,8 +1739,8 @@ export async function playUnit(root, unit, ctx) {
         if (gone() || my !== checkNo) return;
         box.classList.remove('wait');
         label.textContent = HOLD;
-        if (!got.spoke || !got.texts.length) { talk(SPEAK_SAY.nothing); return; }
-        judge(got.texts);
+        if (!got.spoke || !got.texts.length) { tellVerdict(got.clip, { ok: false, heard: '', try: tries }); talk(SPEAK_SAY.nothing); return; }
+        judge(got.texts, got.clip);
       };
       mic.onpointerdown = (e) => {
         e.preventDefault();
@@ -1763,7 +1763,7 @@ export async function playUnit(root, unit, ctx) {
       };
       mic.oncontextmenu = (e) => e.preventDefault();
 
-      const judge = async (texts) => {
+      const judge = async (texts, clip) => {
         tries++;
         let ok;
         let heard;
@@ -1779,6 +1779,8 @@ export async function playUnit(root, unit, ctx) {
         }
         showHeard(heard, ok ? 'good' : 'try');
         me.first ??= heard;
+        if (me.clip === undefined) me.clip = clip ?? null;
+        tellVerdict(clip, { ok, heard, try: tries });
         vlog({ ev: 'speak', unit: unit.id, kind: step.kind, label: step.label, heard, ok, try: tries });
         if (ok) {
           state = 'done';
@@ -1874,6 +1876,7 @@ export async function playUnit(root, unit, ctx) {
     actions.classList.remove('stack');
     const before = me.mistakes;
     me.first = undefined;
+    me.clip = undefined;
     hidden = step.show ? { say: step.say, show: step.show } : null;
     const stepStart = performance.now();
     const nav = new Promise((res) => { me.nav = res; });
@@ -1895,7 +1898,7 @@ export async function playUnit(root, unit, ctx) {
     if (!isTeach && !again) {
       const tries = me.mistakes - before;
       results[i] = { level: step.level, skill: step.skill, rid: step.rid, label: step.label, review: !!step.review,
-        prompt: step.say, ok: tries === 0, tries, first: me.first ?? null,
+        prompt: step.say, ok: tries === 0, tries, first: me.first ?? null, ...(me.clip && { clip: me.clip }),
         want: step.want ?? (step.answer == null ? null : [].concat(step.answer).join(step.letters ? '' : ' ')) };
       if (unit.adaptive && tries > 0) {
         fails[step.level] = (fails[step.level] || 0) + 1;

@@ -1,7 +1,8 @@
 // Listening to Swati speak.
 // She holds the microphone button while she talks (or taps once to start and once to stop). The phone
 // records only then, and sends the clip once to our server (speech_check.py), where Gemini writes down
-// what it hears, without being told what she should say. The clip is forgotten: nothing is kept.
+// what it hears, without being told what she should say. The server keeps the clip for 7 days so the
+// listening can be reviewed (the parent can play it in the report), then deletes it.
 // Then the words are compared here, loosely (sounds-alike): readCheck (did she read these words),
 // hasAny (does her answer have a key word).
 // (The browser's own speech recognition was tried first: in Indian English it wrote "lamb" as Hindi words.)
@@ -61,18 +62,25 @@ export function startRecording({ onLevel = () => {}, maxMs = 15000 } = {}) {
   return { stop };
 }
 
-// What she said in the clip. Resolves { texts: [ways of hearing it], spoke }; rejects Error('offline').
-export async function check(blob) {
+// What she said in the clip. `ask` (what she was asked) is kept with the clip for the review.
+// Resolves { texts: [ways of hearing it], spoke, clip (its id) }; rejects Error('offline').
+export async function check(blob, ask = {}) {
   const audio = await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1] || ''); fr.readAsDataURL(blob); });
   let r;
   try {
-    r = await fetch('/api/listen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ audio }) });
+    r = await fetch('/api/listen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ audio, ask }) });
   } catch {
     throw new Error('offline');
   }
   if (!r.ok) throw new Error('offline');
   const d = await r.json();
-  return { texts: d.texts || [], spoke: !d.silence };
+  return { texts: d.texts || [], spoke: !d.silence, clip: d.clip };
+}
+
+// What the game decided about a clip (right or not), kept with it for the review.
+export function tellVerdict(clip, verdict) {
+  if (!clip) return;
+  fetch('/api/listen/verdict', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clip, ...verdict }) }).catch(() => {});
 }
 
 // ---------- comparing words ----------
@@ -102,14 +110,19 @@ function sound(w) {
     .replace(/c(?=[eiy])/g, 's').replace(/c/g, 'k').replace(/q/g, 'k').replace(/x/g, 'ks')
     .replace(/(.)\1/g, '$1').replace(/(?<=[^aeiou])e$/, '');
 }
-// The word's consonants (and its first sound): "cold" kld, "cord" krd, "knife" nf, "night" nt.
-const bones = (w) => { const s = sound(w); return s[0] + s.slice(1).replace(/[aeiouy]/g, ''); };
+// The word's first sound and its later consonants, a voiced one counted like its quiet partner
+// (d like t, b like p: an ending d and t are often heard the other way): "cold" klt, "cord" krt,
+// "sad" st, "knife" nf, "night" nt. The first sound is kept as it is, so b is never d.
+const PAIR = { b: 'p', d: 't', g: 'k', v: 'f', z: 's' };
+const bones = (w) => { const s = sound(w); return s[0] + s.slice(1).replace(/[aeiouy]/g, '').replace(/[bdgvz]/g, (c) => PAIR[c]); };
 // Close enough for a child's speech: the same first sound and at most one other consonant different,
-// so cord = cold, calm = comb, night = knife; but bird is not cold and bog is not dog. A long word may
-// also be one letter off (a child's "poisnous").
-const sameWord = (want, got) => want === got || SAME[want]?.includes(got) || sound(want) === sound(got)
-  || (want.length >= 6 && (lev(want, got) <= 1 || lev(sound(want), sound(got)) <= 1))
-  || (!!got && bones(want)[0] === bones(got)[0] && lev(bones(want), bones(got)) <= 1);
+// so cord = cold and calm = comb; but bird is not cold and bog is not dog. A long word may also be one
+// letter off (a child's "poisnous"). `reading` (she reads a word we showed her) also lets very short
+// words pass with one sound different (night = knife); in an answer of her own that would be too loose.
+const sameWord = (want, got, reading = false) => want === got || SAME[want]?.includes(got) || sound(want) === sound(got)
+  || (want.length >= 6 && lev(want, got) <= 1) || (sound(want).length >= 5 && lev(sound(want), sound(got)) <= 1)
+  || (!!got && bones(want) === bones(got))
+  || (!!got && bones(want)[0] === bones(got)[0] && lev(bones(want), bones(got)) <= 1 && (reading || bones(want).length >= 3));
 
 // Did she read `text`? Uses whichever guess of the listener fits best.
 // Returns { words: [{ word, ok }], ok, heard }.
@@ -119,7 +132,7 @@ export function readCheck(text, texts) {
   let best = { marks: want.map(() => false), score: -1, heard: texts[0] || '' };
   for (const t of texts) {
     const got = norm(t).split(' ').filter(Boolean);
-    const marks = want.map((w) => !w || got.some((g) => sameWord(w, g)));
+    const marks = want.map((w) => !w || got.some((g) => sameWord(w, g, true)));
     const score = marks.filter(Boolean).length;
     if (score > best.score) best = { marks, score, heard: t };
   }

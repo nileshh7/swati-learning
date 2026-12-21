@@ -4,6 +4,7 @@ Everyone logs in (username + PIN, or Guest). Create the parent's admin account f
     python auth.py create-admin
 VPS: runs behind Nginx with LEARN_HOST=127.0.0.1 LEARN_NO_BROWSER=1 (see deploy/).
 """
+import base64
 import datetime
 import http.cookies
 import http.server
@@ -12,11 +13,14 @@ import os
 import posixpath
 import re
 import socket
+import threading
+import time
 import urllib.parse
 import webbrowser
 
 import accounts
 import auth
+import clips
 import speech_check
 import voice_maker
 import voice_report
@@ -245,6 +249,23 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             text = self._query("text")
             name = voice_maker.recorded(text) if self.user["role"] == "guest" else voice_maker.speak_now(text)
             return self._json(200 if name else 504, {"file": name})
+        if self._path().startswith("/api/clip/"):
+            # A kept speaking clip, for the parent to listen to (admin only).
+            if not self._is_admin():
+                return self._json(403, {"error": "admin only"})
+            cid = self._path().split("/")[3]
+            data = clips.audio(cid)
+            if data is None:
+                return self._json(404, {"error": "gone"})
+            note = clips.read(cid) or {}
+            self.send_response(200)
+            self.send_header("Content-Type", "audio/mpeg")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Clip-Mark", str(note.get("parent", "")))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         if self._path() == "/api/version":
             return self._json(200, {"v": app_version()})
         if self._path().startswith("/api/"):
@@ -294,19 +315,52 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             auth.logout(self._token())
             return self._json(200, {"ok": True}, cookie=self._cookie("", 0))
         if self._path() == "/api/listen":
-            # What she said in a short clip (only from browsers that cannot listen by themselves).
-            # The clip stays in memory and is gone after this request. Guests cannot use it.
+            # What she said in a short clip. The clip is kept 7 days for reviewing the listening
+            # (clips.py), with what she was asked and what each listener heard. Not for guests.
             if self.user["role"] == "guest":
                 return self._json(403, {"error": "not for guests"})
             if not speech_check.allowed(self.user["id"]):
                 return self._json(429, {"error": "enough for today"})
             try:
                 d = self._body(1_500_000)
-                return self._json(200, speech_check.transcribe(str(d.get("audio", ""))))
+                ask = d.get("ask") if isinstance(d.get("ask"), dict) else {}
+                ask = {k: ask.get(k) for k in ("unit", "rid", "kind", "text", "keys", "label") if ask.get(k) is not None}
+                t0 = time.time()
+                try:
+                    result, mp3, heard_by = speech_check.transcribe(str(d.get("audio", "")))
+                except RuntimeError:
+                    result, mp3, heard_by = None, speech_check.to_mp3(base64.b64decode(str(d.get("audio", "")))), []
+                if mp3:
+                    cid = clips.save(self.user["id"], mp3, {"ask": ask, "result": result, "ms": int((time.time() - t0) * 1000), "heard_by": list(heard_by)})
+                    # Listeners that answer after the app moved on are added a few seconds later.
+                    threading.Timer(9, lambda: clips.update(cid, heard_by=list(heard_by))).start()
+                    if result is not None:
+                        result["clip"] = cid
+                if result is None:
+                    return self._json(503, {"error": "cannot listen now"})
+                return self._json(200, result)
             except ValueError:
                 return self._json(400, {"error": "bad request"})
-            except RuntimeError:
-                return self._json(503, {"error": "cannot listen now"})
+        if self._path() == "/api/listen/verdict":
+            # What the app decided about a clip (right or not), for the review.
+            try:
+                d = self._body(5_000)
+            except ValueError:
+                return self._json(400, {"error": "bad request"})
+            clips.update(str(d.get("clip", "")), who=self.user["id"],
+                         verdict={"ok": bool(d.get("ok")), "heard": str(d.get("heard", ""))[:300], "try": d.get("try")})
+            return self._json(200, {})
+        if self._path().startswith("/api/clip/") and self._path().endswith("/mark"):
+            # The parent listened: did Mithu hear it right? (admin only)
+            if not self._is_admin():
+                return self._json(403, {"error": "admin only"})
+            cid = self._path().split("/")[3]
+            try:
+                d = self._body(1_000)
+            except ValueError:
+                return self._json(400, {"error": "bad request"})
+            ok = clips.update(cid, parent="wrong" if d.get("wrong") else "right")
+            return self._json(200 if ok else 404, {})
         if self._path() == "/api/log":
             # Voice diary from the app; the player is always the logged-in one.
             length = min(int(self.headers.get("Content-Length", 0)), 5_000)

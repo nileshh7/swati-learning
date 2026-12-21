@@ -1,7 +1,7 @@
 """Writes down what Swati said in a short clip from the app, using Gemini.
 
-The clip is only held in memory: it is converted with ffmpeg through pipes, checked, sent to Gemini,
-and forgotten. Nothing is written to disk (the parent chose "check, then delete").
+The clip is converted with ffmpeg through pipes and sent to Gemini. The server then keeps it for 7 days
+(clips.py) so the listening can be reviewed, as the parent asked; this module itself writes nothing.
 
 Gemini is NOT told which words she should have said: told that, it "heard" them even in silence.
 The app compares the words itself, loosely (words that sound close count). A clip with no voice in it
@@ -115,14 +115,18 @@ def _live(mp3):
 
 
 def transcribe(audio_b64):
-    """Returns {"texts": [ways of hearing it, best first], "silence": bool};
-    raises RuntimeError when Gemini cannot be reached."""
+    """Returns (result, mp3, heard_by). result is {"texts": [ways of hearing it, best first], "silence": bool};
+    mp3 is the clip as sent to Gemini (b"" when there was none); heard_by is a list that fills in, also
+    after this returns, with what each listener heard and how fast ({"who", "texts" or "error", "ms",
+    "in_time"}), for reviewing the listening. Raises RuntimeError when Gemini cannot be reached."""
     mp3 = to_mp3(base64.b64decode(audio_b64))
     if len(mp3) < 1000 or loudest(mp3) < QUIET_DB:
-        return {"texts": [], "silence": True}
-    answers, problems = [], []
+        return {"texts": [], "silence": True}, mp3, []
+    answers, problems, heard_by = [], [], []
     first = threading.Event()
     lock = threading.Lock()
+    t0 = time.time()
+    returned = threading.Event()
 
     listeners = [(m, lambda m=m: _ask(*m, mp3)) for m in MODELS] + [(("gemini-live", None), lambda: _live(mp3))]
 
@@ -130,12 +134,16 @@ def transcribe(audio_b64):
         try:
             texts = ask()
             with lock:
-                answers.append(texts)
+                if not returned.is_set():
+                    answers.append(texts)
+                heard_by.append({"who": name[0], "texts": texts, "ms": int((time.time() - t0) * 1000), "in_time": not returned.is_set()})
             first.set()
         except (urllib.error.URLError, TimeoutError, asyncio.TimeoutError, KeyError, IndexError, ValueError, OSError,
                 websockets.exceptions.WebSocketException) as e:
             with lock:
-                problems.append(f"{name[0]} {getattr(e, 'code', type(e).__name__)}")
+                problem = f"{getattr(e, 'code', type(e).__name__)}"
+                problems.append(f"{name[0]} {problem}")
+                heard_by.append({"who": name[0], "error": problem, "ms": int((time.time() - t0) * 1000), "in_time": not returned.is_set()})
                 if len(problems) == len(listeners):
                     first.set()
 
@@ -144,7 +152,7 @@ def transcribe(audio_b64):
         t.start()
     first.wait(8)
     if answers:
-        for t in threads:  # a moment for the other model, so its words count too
+        for t in threads:  # a moment for the others, so their words count too
             t.join(SECOND_WAIT)
     else:  # all busy: one more model, then the fast one once more
         for model in (SPARE, MODELS[0]):
@@ -152,9 +160,10 @@ def transcribe(audio_b64):
             if answers:
                 break
     with lock:
+        returned.set()
         if not answers:
             raise RuntimeError("listening failed: " + ", ".join(problems))
         texts = []
         for found in answers:
             texts += [t for t in found if t.lower() not in (x.lower() for x in texts)]
-    return {"texts": texts, "silence": not texts}
+    return {"texts": texts, "silence": not texts}, mp3, heard_by

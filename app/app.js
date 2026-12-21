@@ -511,7 +511,22 @@ function route() {
   if (parts[0] === 'x') return renderChapter(extraRef(+parts[1], parts[2]));
   if (parts[0] === 'xplay') return renderPlay(extraRef(+parts[1], parts[2]), +parts[3]);
   renderMap();
+  checkUpdate();
 }
+
+// After an update on the server, the app reloads itself the next time she is on the map
+// or comes back to the app (never in the middle of a lesson), so she always plays the new version.
+const VERSION = document.querySelector('meta[name="app-version"]')?.content;
+let lastCheck = 0;
+function checkUpdate() {
+  if (!VERSION || /^#\/?x?play\//.test(location.hash) || Date.now() - lastCheck < 30000) return;
+  lastCheck = Date.now();
+  fetch('/api/version', { cache: 'no-store' })
+    .then((r) => r.json())
+    .then((d) => { if (d.v && d.v !== VERSION) location.reload(); })
+    .catch(() => {});
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 
 async function init() {
   try {

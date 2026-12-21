@@ -1425,7 +1425,8 @@ export async function playUnit(root, unit, ctx) {
       parent.appendChild(el);
       return el;
     };
-    const svg = mk('svg', { viewBox: '0 0 400 300', class: 'trace' }, stage);
+    // Shows the middle of the page (the letter and three writing lines) so the letter is big for a finger.
+    const svg = mk('svg', { viewBox: '50 20 300 225', class: 'trace' }, stage);
     for (const [y, c] of [[45, '#a9c1ff'], [130, '#ffb8b8'], [228, '#ffb8b8'], [275, '#a9c1ff']]) mk('line', { x1: 14, x2: 386, y1: y, y2: y, stroke: c, 'stroke-width': 2 }, svg);
     const layer = mk('g', {}, svg);
     // Points along each stroke, every 5 units, in writing order.
@@ -1508,7 +1509,8 @@ export async function playUnit(root, unit, ctx) {
     // moves to where she stopped and she carries on from there; touching the stroke's start begins
     // it again. The stroke may also be picked up straight from the last one without lifting.
     let missed = false;
-    const traceStroke = (s, tol) => new Promise((done) => {
+    const note = (e, level, si, s, k, end) => vlog({ ev: 'trace', letter: step.letter, level, stroke: si + 1, input: e?.pointerType, got: Math.round((100 * k) / (s.pts.length - 1)), end });
+    const traceStroke = (s, tol, level, si) => new Promise((done) => {
       const ink = mk('g', {}, layer);
       const dot = mk('circle', { cx: s.pts[0][0], cy: s.pts[0][1], r: 14, fill: '#2bb673', class: 'trace-dot' }, layer);
       let k = 0;
@@ -1533,7 +1535,7 @@ export async function playUnit(root, unit, ctx) {
             if (dist(p, s.pts[j]) < tol) { begin(p); return; }
           }
         }
-        if (dist(p, s.pts[0]) < 46) {
+        if (dist(p, s.pts[0]) < tol + 8) {
           if (k > 0) { k = 0; ink.innerHTML = ''; moveDot(); }
           begin(p);
           return;
@@ -1542,13 +1544,14 @@ export async function playUnit(root, unit, ctx) {
           if (!missed) { missed = true; me.mistakes++; }
           me.first ??= 'wrong start';
         }
+        note(e, level, si, s, k, `off by ${Math.round(dist(p, s.pts[k]))}`);
         sfx.bad();
         stuck(k === 0 ? TRACE_SAY.dot : TRACE_SAY.resume);
       };
       svg.onpointermove = (e) => {
         const p = toSvg(e);
         if (!pen) {
-          if (e.buttons && k === 0 && dist(p, s.pts[0]) < 40) begin(p); else return;
+          if (e.buttons && k === 0 && dist(p, s.pts[0]) < tol) begin(p); else return;
         }
         line += ` L${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
         pen.setAttribute('d', line);
@@ -1559,12 +1562,14 @@ export async function playUnit(root, unit, ctx) {
           pen = null;
           svg.onpointerdown = svg.onpointermove = svg.onpointerup = svg.onpointercancel = null;
           dot.remove();
+          note(e, level, si, s, s.pts.length - 1, 'done');
           done(true);
         }
       };
-      svg.onpointerup = svg.onpointercancel = () => {
+      svg.onpointerup = svg.onpointercancel = (e) => {
         if (!pen) return;
         pen = null;
+        note(e, level, si, s, k, e.type === 'pointercancel' ? 'cancel' : 'lift');
         if (k > 0) moveDot();
         stuck(k > 0 && tries === 0 ? TRACE_SAY.resume : null);
       };
@@ -1584,9 +1589,9 @@ export async function playUnit(root, unit, ctx) {
         strokes.forEach((s) => mk('path', { d: s.d, fill: 'none', stroke: '#bcc6e0', 'stroke-width': 6, 'stroke-linecap': 'round' }, guide));
       }
       talk(TRACE_SAY[level] || TRACE_SAY.full);
-      const tol = level === 'full' ? 40 : 44;
-      for (const s of strokes) {
-        const ok = await waitFor(traceStroke(s, tol));
+      const tol = level === 'full' ? 44 : 48;
+      for (const [si, s] of strokes.entries()) {
+        const ok = await waitFor(traceStroke(s, tol, level, si));
         if (gone() || ok !== true) return;
         me.first ??= 'traced';
         sfx.pop();

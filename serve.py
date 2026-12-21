@@ -10,6 +10,7 @@ import http.server
 import json
 import os
 import posixpath
+import re
 import socket
 import urllib.parse
 import webbrowser
@@ -25,6 +26,20 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 ALLOWED = ("/app/",)
 # The login page may show the font and the drawings before anyone signs in.
 PUBLIC = ("/app/fonts/", "/app/pictures/")
+# The page loads the app's code from /app/v/<version>/..., which is /app/...: after an update the
+# address is new, so phones fetch the new code at once instead of using an old saved copy.
+VERSIONED = re.compile(r"^/app/v/[0-9a-z]+/")
+KEEP = "private, max-age=31536000, immutable"   # versioned files never change under their address
+
+
+def app_version():
+    """Changes whenever a file of the app changes (recordings do not count)."""
+    latest = 0.0
+    for folder, dirs, files in os.walk(os.path.join(ROOT, "app")):
+        dirs[:] = [d for d in dirs if d != "voice"]
+        for f in files:
+            latest = max(latest, os.path.getmtime(os.path.join(folder, f)))
+    return format(int(latest), "x")
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -62,6 +77,38 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def _path(self):
         return urllib.parse.urlparse(self.path).path
+
+    def _unversion(self):
+        """/app/v/<version>/x is /app/x."""
+        m = VERSIONED.match(self.path)
+        if m:
+            self.path = "/app/" + self.path[m.end():]
+        return bool(m)
+
+    def end_headers(self):
+        if getattr(self, "cache", None):
+            self.send_header("Cache-Control", self.cache)
+        super().end_headers()
+
+    def _index(self):
+        """The app's page, pointing at this version's code. Checked with the server on every visit."""
+        v = app_version()
+        with open(os.path.join(ROOT, "app", "index.html"), encoding="utf-8") as f:
+            html = f.read()
+        for attr in ('src="app.js"', 'href="style.css"', 'href="fonts/'):
+            name, value = attr.split('="')
+            html = html.replace(attr, f'{name}="v/{v}/{value}')
+        html = html.replace("<head>", f'<head>\n  <meta name="app-version" content="{v}">', 1)
+        self.cache = "no-cache"
+        self._page(html)
+
+    def _static_cache(self, versioned):
+        # Recordings keep their usual caching (each has its own name); everything else is
+        # either kept for good under its version address or checked with the server each time.
+        if versioned:
+            self.cache = KEEP
+        elif not self._path().startswith("/app/voice/"):
+            self.cache = "no-cache"
 
     def _shared(self, prefixes=ALLOWED):
         """Only files inside /app/ are served. The path is decoded and tidied first, the same way
@@ -183,9 +230,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     # ---------- requests ----------
     def do_GET(self):
+        self.cache = None
+        versioned = self._unversion()
         if self._path() == "/login":
             return self._page(auth.LOGIN_PAGE)
         if self._shared(PUBLIC):
+            self._static_cache(versioned)
             return super().do_GET()
         if not self._signed_in():
             return
@@ -194,6 +244,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             text = self._query("text")
             name = voice_maker.recorded(text) if self.user["role"] == "guest" else voice_maker.speak_now(text)
             return self._json(200 if name else 504, {"file": name})
+        if self._path() == "/api/version":
+            return self._json(200, {"v": app_version()})
         if self._path().startswith("/api/"):
             return self._api("GET")
         if self.path in ("/", "/index.html"):
@@ -205,6 +257,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if not self._shared():
             self.send_error(404)
             return
+        if self._path() in ("/app/", "/app/index.html"):
+            return self._index()
+        self._static_cache(versioned)
         super().do_GET()
 
     def do_PUT(self):
@@ -267,11 +322,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_error(404)
 
     def do_HEAD(self):
+        self.cache = None
+        versioned = self._unversion()
         if not self._signed_in():
             return
         if not self._shared():
             self.send_error(404)
             return
+        self._static_cache(versioned)
         super().do_HEAD()
 
     def log_message(self, *args):

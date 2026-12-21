@@ -1,6 +1,6 @@
 import { pic, picsIn, mascot, MASCOT } from './pictures.js';
 import { ic, starRow } from './icons.js';
-import { listen, readCheck, hasAny } from './listen.js';
+import { listen, readCheck, hasAny, confirm } from './listen.js';
 // Lesson engine: plays one "adventure" (unit) made of steps: teach, tap, drag, order, mission.
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1723,6 +1723,21 @@ export async function playUnit(root, unit, ctx) {
         if (step.kind === 'read') {
           const r = readCheck(step.text, got.texts);
           ({ ok, heard } = r);
+          // Not a match: ask once more about the same clip, "knife" or "night"?
+          if (!ok && got.audio) {
+            state = 'check';
+            box.classList.add('wait');
+            label.textContent = 'Mithu is listening';
+            if (await confirm(got.audio, step.text, heard)) {
+              ok = true;
+              heard = step.text;
+              r.words.forEach((w) => { w.ok = true; });
+            }
+            box.classList.remove('wait');
+            label.textContent = 'Tap and talk';
+            if (gone()) return;
+            state = 'idle';
+          }
           box.querySelectorAll('.say-line .w').forEach((el, k) => { el.classList.toggle('ok', r.words[k].ok); el.classList.toggle('no', !r.words[k].ok); });
         } else if (step.kind === 'answer') {
           ({ ok, heard } = hasAny(step.keys, got.texts));

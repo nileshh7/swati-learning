@@ -9,7 +9,7 @@ export const canListen = () => !!(navigator.mediaDevices?.getUserMedia && window
 
 // Listens once. onLevel(0..1) follows her voice, onStage('check') says the clip is being checked.
 // `stopper.stop()` ends it early (she taps the microphone again). `long` gives her more time (a story).
-// Resolves { texts: [what she said, another way of hearing it], spoke }. Rejects Error('mic') when the microphone is not allowed,
+// Resolves { texts: [what she said, another way of hearing it], spoke, audio (the clip, for confirm) }. Rejects Error('mic') when the microphone is not allowed,
 // Error('offline') when nobody can listen right now.
 export function listen({ onLevel = () => {}, onStage = () => {}, stopper = {}, long = false } = {}) {
   if (window.__listenFake) return window.__listenFake({ onLevel, onStage, stopper, long });
@@ -68,7 +68,19 @@ async function record({ onLevel, onStage, stopper, long }) {
   }
   if (!r.ok) throw new Error('offline');
   const d = await r.json();
-  return { texts: [d.heard, d.also].filter(Boolean), spoke: !d.silence };
+  return { texts: [d.heard, d.also].filter(Boolean), spoke: !d.silence, audio };
+}
+
+// A second look at the same clip when the words did not match: is it closer to what she should say
+// (`target`) or to what was heard? True when it is the target. Any trouble counts as no.
+export async function confirm(audio, target, heard) {
+  if (!audio || !target || !heard) return false;
+  try {
+    const r = await fetch('/api/listen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ audio, choices: [target, heard] }) });
+    return r.ok && (await r.json()).target === true;
+  } catch {
+    return false;
+  }
 }
 
 // ---------- comparing words ----------

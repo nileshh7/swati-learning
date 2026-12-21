@@ -114,3 +114,21 @@ The middle of the picture must stay simple and empty, because game pictures go o
 - **bg-sea**: a beach: light sky in the top half, blue sea in the bottom half, a little sand at the bottom left
 
 Save them as `art\incoming\sheet-18.png`, `sheet-19.png`, `sheet-20.png`, and `bg-park.png`, `bg-room.png`, `bg-sky.png`, `bg-sea.png`.
+
+---
+
+# Round 3: Homework lesson (Practice Revision Worksheet)
+
+Same chat and the same style text as before. Save as `art\incoming\sheet-22.png` … `sheet-25.png`.
+
+**Sheet 22: silent letters**
+1 a fluffy white lamb standing on grass · 2 a closed fist seen from the side, knuckles on top, a small blue arrow pointing at the knuckles · 3 a rounded grey stone grave marker on green grass with one small flower, no writing on it · 4 a wristwatch with a blue strap and a round white face · 5 a girl sitting at a desk writing in a notebook with a pencil · 6 a small sandy island with one palm tree in blue sea · 7 a pink hair comb · 8 one orange autumn maple leaf · 9 one red chilli pepper
+
+**Sheet 23: describing words**
+1 a library: tall wooden shelves full of books and a girl reading quietly with a finger on her lips · 2 a very narrow tall door in a brick wall with a round fat teddy bear in front of it, too big to fit through · 3 a shiny clean tiled floor with little sparkles, a mop and a bucket on one side · 4 a funny clown with a red nose, curly rainbow hair and a big silly smile · 5 a green snake with a forked tongue, coiled · 6 a snowman with a red scarf and a carrot nose · 7 a red and white rocket flying upwards with flames under it · 8 a snail with a brown spiral shell · 9 a happy boy jumping and holding colourful balloons
+
+**Sheet 24: opposites**
+1 a sad boy crying, tears on his cheeks · 2 a dark blue night sky with a yellow crescent moon and stars · 3 a thick blue arrow pointing straight up · 4 a thick red arrow pointing straight down · 5 a grey rain cloud with raindrops falling into a puddle · 6 dry cracked brown ground under a hot yellow sun · 7 a puppy covered in brown mud, muddy paws, a mud puddle · 8 a small patch of short green grass · 9 a closed red book
+
+**Sheet 25: Mia's story and the lost puppy**
+1 an Indian grandmother with glasses holding an open songbook, a girl beside her playing a small guitar, music notes in the air · 2 a pink gift box with a green ribbon and a small white card with a red heart tucked on top · 3 a plate of spaghetti with red tomato sauce · 4 two slices of garlic bread on a small plate · 5 a small sad lost puppy sitting alone under a tree, looking around · 6 a kind girl kneeling and gently holding out her hand to a small puppy · 7 a girl hugging a happy puppy in front of a red dog house, little hearts above them · 8 a girl hugging a fluffy white lamb · 9 an open book

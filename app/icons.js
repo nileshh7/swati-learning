@@ -4,6 +4,7 @@ const P = {
   star: '<path class="fill" d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/>',
   speaker: '<path class="fill" d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
+  mic: '<rect class="fill" x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M12 18v4M8 22h8"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
   play: '<path class="fill" d="M7 4l13 8-13 8z"/>',
   left: '<path d="M19 12H5M12 19l-7-7 7-7"/>',

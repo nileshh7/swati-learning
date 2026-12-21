@@ -38,6 +38,10 @@ SHEETS = {
     19: "isle-math isle-english isle-phonics isle-hindi isle-evs isle-writing isle-computer isle-ladder isle-treasure",
     20: "six-apples box net star stick-one stick-bundle marble plate-empty bowl-empty",
     21: "cat-run cat-sleep girl-read dog-ball boy-kick girl-apple family-park woman-drive woman-fix",
+    22: "lamb fist grave wristwatch girl-write island comb leaf chilli",
+    23: "library door-narrow floor-clean clown snake snowman rocket snail kid-happy",
+    24: "kid-sad night arrow-up arrow-down rain dry-land dog-muddy grass-short book-closed",
+    25: "grandma-songs gift-note spaghetti garlic-bread puppy-lost friend-helps happy-ending girl-lamb book-open",
 }
 SIZE = 360  # pictures are traced at this size (longest side)
 CONFIG = vtracer.Config(filter_speckle=6, color_precision=6, layer_difference=24, corner_threshold=60,

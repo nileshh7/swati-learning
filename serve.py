@@ -17,6 +17,7 @@ import webbrowser
 
 import accounts
 import auth
+import speech_check
 import voice_maker
 import voice_report
 
@@ -292,6 +293,20 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if self._path() == "/api/logout":
             auth.logout(self._token())
             return self._json(200, {"ok": True}, cookie=self._cookie("", 0))
+        if self._path() == "/api/listen":
+            # What she said in a short clip (only from browsers that cannot listen by themselves).
+            # The clip stays in memory and is gone after this request. Guests cannot use it.
+            if self.user["role"] == "guest":
+                return self._json(403, {"error": "not for guests"})
+            if not speech_check.allowed(self.user["id"]):
+                return self._json(429, {"error": "enough for today"})
+            try:
+                d = self._body(1_500_000)
+                return self._json(200, speech_check.transcribe(str(d.get("audio", ""))))
+            except ValueError:
+                return self._json(400, {"error": "bad request"})
+            except RuntimeError:
+                return self._json(503, {"error": "cannot listen now"})
         if self._path() == "/api/log":
             # Voice diary from the app; the player is always the logged-in one.
             length = min(int(self.headers.get("Content-Length", 0)), 5_000)

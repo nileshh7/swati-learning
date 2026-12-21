@@ -1,5 +1,6 @@
 import { pic, picsIn, mascot, MASCOT } from './pictures.js';
 import { ic, starRow } from './icons.js';
+import { listen, readCheck, hasAny } from './listen.js';
 // Lesson engine: plays one "adventure" (unit) made of steps: teach, tap, drag, order, mission.
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -401,6 +402,18 @@ const TRACE_SAY = {
   watch: 'Watch the green dot. Then you try!',
 };
 export const TRACE_LEVELS = ['full', 'full', 'dotted', 'dotted', 'thin'];
+// What Mithu says while she speaks (recorded ahead, like all fixed lines).
+const SPEAK_SAY = {
+  nothing: 'I could not hear you. Tap the microphone and speak loudly!',
+  mic: 'Ask a grown-up to allow the microphone.',
+  offline: 'I cannot listen right now. Let us go on!',
+  again: 'Almost! Listen, then say it again.',
+  againAnswer: 'Good try! Think about the story and try again.',
+  listen: 'Listen!',
+  goOn: 'Good try! Let us go on.',
+  idea: 'What a lovely idea!',
+  more: 'Tell me a little more!',
+};
 const traceLines = (st) => {
   const t = TRACE[st.letter];
   return [`Let's write ${st.letter}! Watch me first.`, t.how, TRACE_SAY.full, TRACE_SAY.dotted, TRACE_SAY.thin, TRACE_SAY.dot, TRACE_SAY.resume, TRACE_SAY.slide, TRACE_SAY.watch];
@@ -421,7 +434,7 @@ export async function playUnit(root, unit, ctx) {
   run = me;
   prefetch([
     ...PRAISE, ...OOPS,
-    ...unit.steps.flatMap((st) => [st.say, st.hint, ...(st.beats || []).map((b) => b.say), ...(st.answer && st.letters ? st.answer.map((l) => SOUNDS[l]) : []), ...(st.type === 'blend' ? [...st.word].map((l) => SOUNDS[l]) : []), ...(st.type === 'trace' ? traceLines(st) : []), st.fill && `${st.fill.word}!`, st.after?.say]).filter(Boolean),
+    ...unit.steps.flatMap((st) => [st.say, st.hint, ...(st.beats || []).map((b) => b.say), ...(st.answer && st.letters ? st.answer.map((l) => SOUNDS[l]) : []), ...(st.type === 'blend' ? [...st.word].map((l) => SOUNDS[l]) : []), ...(st.type === 'speak' ? [st.text, st.answer, ...Object.values(SPEAK_SAY)] : []), ...(st.type === 'trace' ? traceLines(st) : []), st.fill && `${st.fill.word}!`, st.after?.say]).filter(Boolean),
   ]);
 
   root.innerHTML = `
@@ -1013,8 +1026,8 @@ export async function playUnit(root, unit, ctx) {
       if (right.length > 1) while (right.every((r, i) => r.k === left[i].k)) right = shuffle(right);
       const gap = 80 / step.pairs.length;
       const cards = [
-        ...left.map((c, i) => ({ id: `L${c.k}`, shape: 'card', text: c.text, x: 20, y: 18 + gap * (i + 0.5), w: 28, h: gap * 0.72, color: '#fff' })),
-        ...right.map((c, i) => ({ id: `R${c.k}`, shape: 'card', text: c.text, x: 80, y: 18 + gap * (i + 0.5), w: 28, h: gap * 0.72, color: '#fff' })),
+        ...left.map((c, i) => ({ id: `L${c.k}`, shape: 'card', text: c.text, x: step.w ? 4 + step.w / 2 : 20, y: 18 + gap * (i + 0.5), w: step.w || 28, h: gap * 0.72, fs: step.fs, color: '#fff' })),
+        ...right.map((c, i) => ({ id: `R${c.k}`, shape: 'card', text: c.text, x: step.w ? 96 - step.w / 2 : 80, y: 18 + gap * (i + 0.5), w: step.w || 28, h: gap * 0.72, fs: step.fs, color: '#fff' })),
       ];
       scene(cards, step.bg || 'paper');
       actions.innerHTML = '';
@@ -1637,7 +1650,137 @@ export async function playUnit(root, unit, ctx) {
     }
   }
 
-  const RUN = { teach, tap, drag, order, mission, choose, count, match, hop, build, sentence, blend, trace };
+  // Speaking. She taps the microphone and talks; listen.js does the listening.
+  //   read:   she reads step.text aloud; each word turns green, or orange to try again.
+  //   answer: she answers the question in step.say; right when it has one of step.keys.
+  //   tell:   she tells part of a story (step.part); her words are kept for the story card.
+  // After two tries the right words are shown and said, and the game goes on kindly.
+  // Without a microphone, or when nobody can listen, a Next button lets her go on.
+  function speak(step) {
+    return new Promise((resolve) => {
+      const g = me.gen;
+      const gone = () => me.stopped || g !== me.gen;
+      scene(step.scene || [], step.bg || 'paper');
+      actions.innerHTML = '';
+      const box = document.createElement('div');
+      box.className = `speak-box ${step.kind}`;
+      const shown = step.kind === 'read' ? step.text.split(/\s+/) : [];
+      const html = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+      box.innerHTML = `${shown.length ? `<div class="say-line">${shown.map((w) => `<span class="w">${html(w)}</span>`).join(' ')}</div>` : ''}
+        <div class="heard" hidden></div>
+        <button class="mic-btn" aria-label="Talk">${ic('mic')}</button>
+        <div class="mic-label">Tap and talk</div>`;
+      actions.appendChild(box);
+      const mic = box.querySelector('.mic-btn');
+      const label = box.querySelector('.mic-label');
+      const heardEl = box.querySelector('.heard');
+      const showHeard = (t, cls = '') => { heardEl.hidden = !t; heardEl.className = `heard ${cls}`; heardEl.textContent = t; };
+      talk(step.say);
+      let tries = 0;
+      let state = 'idle';
+      const stopper = {};
+      const end = () => { state = 'done'; resolve(); };
+      const offerNext = () => {
+        const b = document.createElement('button');
+        b.className = 'btn btn-go';
+        b.innerHTML = `Next ${ic('play')}`;
+        b.onclick = end;
+        box.appendChild(b);
+      };
+      mic.onclick = async () => {
+        if (state === 'listening') { stopper.stop?.(); return; }
+        if (state !== 'idle') return;
+        state = 'listening';
+        stopSpeech();
+        box.classList.add('on');
+        label.textContent = step.kind === 'tell' ? 'Tell me! Tap again when you finish' : 'Speak now';
+        showHeard('');
+        let got;
+        try {
+          got = await listen({
+            onLevel: (v) => box.style.setProperty('--lvl', v.toFixed(2)),
+            onStage: () => { box.classList.remove('on'); box.classList.add('wait'); label.textContent = 'Mithu is listening'; },
+            stopper, long: step.kind === 'tell',
+          });
+        } catch (e) {
+          box.classList.remove('on', 'wait');
+          if (gone()) return;
+          state = 'stuck';
+          label.textContent = '';
+          vlog({ ev: 'speak', unit: unit.id, kind: step.kind, err: e?.message });
+          talk(e?.message === 'mic' ? SPEAK_SAY.mic : SPEAK_SAY.offline);
+          offerNext();
+          return;
+        }
+        box.classList.remove('on', 'wait');
+        if (gone()) return;
+        state = 'idle';
+        label.textContent = 'Tap and talk';
+        if (!got.spoke || !got.texts.length) { showHeard(''); talk(SPEAK_SAY.nothing); return; }
+        tries++;
+        let ok;
+        let heard;
+        if (step.kind === 'read') {
+          const r = readCheck(step.text, got.texts);
+          ({ ok, heard } = r);
+          box.querySelectorAll('.say-line .w').forEach((el, k) => { el.classList.toggle('ok', r.words[k].ok); el.classList.toggle('no', !r.words[k].ok); });
+        } else if (step.kind === 'answer') {
+          ({ ok, heard } = hasAny(step.keys, got.texts));
+        } else {
+          heard = got.texts[0];
+          ok = tries >= 2 || heard.split(/\s+/).length >= 2;
+        }
+        showHeard(heard, ok ? 'good' : 'try');
+        me.first ??= heard;
+        vlog({ ev: 'speak', unit: unit.id, kind: step.kind, label: step.label, heard, ok, try: tries });
+        if (ok) {
+          state = 'done';
+          if (step.kind === 'tell') (me.story ||= {})[step.part || 'story'] = heard;
+          sfx.good();
+          buddyDo('cheer');
+          burstAt(mic, 12);
+          await talk(step.kind === 'tell' ? SPEAK_SAY.idea : praise());
+          resolve();
+          return;
+        }
+        if (tries === 1) me.mistakes++;
+        buddyDo('hmm');
+        if (tries >= 2) {
+          state = 'done';
+          if (step.kind === 'answer') { showHeard(step.answer, 'good'); await talk(step.answer); } else { await talk(SPEAK_SAY.listen); await talk(step.text); }
+          if (!gone()) await talk(SPEAK_SAY.goOn);
+          resolve();
+          return;
+        }
+        state = 'wait';
+        if (step.kind === 'read') { await talk(SPEAK_SAY.again); if (!gone()) await talk(step.text); } else await talk(step.kind === 'answer' ? SPEAK_SAY.againAnswer : SPEAK_SAY.more);
+        if (!gone() && state === 'wait') state = 'idle';
+      };
+    });
+  }
+
+  // Her story, as she told it in the 'tell' steps before (step.parts: [{ key, label }]).
+  function story(step) {
+    return new Promise((resolve) => {
+      scene(step.scene || [], step.bg || 'paper');
+      const html = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+      const told = step.parts.map((p) => ({ ...p, text: me.story?.[p.key] || '' })).filter((p) => p.text);
+      actions.innerHTML = `<div class="story-card"><h3>${html(step.title || 'My story')}</h3>${told.map((p) => `<p><b>${html(p.label)}</b> ${html(p.text)}</p>`).join('') || '<p>…</p>'}</div>`;
+      me.first = told.map((p) => p.text).join(' ');
+      vlog({ ev: 'story', unit: unit.id, text: me.first.slice(0, 600) });
+      sfx.win();
+      burstAt(actions.querySelector('.story-card'), 16);
+      talk(step.say).then(() => {
+        const b = document.createElement('button');
+        b.className = 'btn btn-go';
+        b.innerHTML = `Next ${ic('play')}`;
+        b.onclick = () => resolve();
+        actions.appendChild(b);
+      });
+    });
+  }
+
+  const RUN = { teach, tap, drag, order, mission, choose, count, match, hop, build, sentence, blend, trace, speak, story };
 
   // ----- play all steps -----
   // Each question step is logged (first try right or not) for the parent report.
@@ -1668,12 +1811,12 @@ export async function playUnit(root, unit, ctx) {
     progress(i / unit.steps.length);
     const step = unit.steps[i];
     if (!usable(i)) { i++; continue; }
-    const isTeach = step.type === 'teach' || step.type === 'mission';
+    const isTeach = step.type === 'teach' || step.type === 'mission' || step.type === 'story';
     let prev = i - 1;
     while (prev >= 0 && !usable(prev)) prev--;
     backBtn.disabled = prev < 0;
     skipBtn.hidden = !isTeach;
-    const reserve = step.type === 'sentence' ? (step.letters ? 230 : 260) : 90;
+    const reserve = step.type === 'sentence' ? (step.letters ? 230 : 260) : step.type === 'speak' ? 250 : step.type === 'story' ? 300 : 90;
     if (reserve !== me.reserve) { me.reserve = reserve; me.fit(); }
     me.gen++;
     me.teaching = step.type === 'teach';

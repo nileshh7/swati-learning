@@ -26,7 +26,11 @@ export const face = (e, cls = 'pic') => {
 
 // Turn every emoji inside a piece of text (a card, a label) into its drawing.
 const EMOJI = /\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*\uFE0F?|[0-9]\uFE0F?\u20E3/gu;
-export const picsIn = (text, cls = 'pic') => String(text ?? '').replace(EMOJI, (m) => (picName(m) ? pic(m, cls) : m));
+// A picture name like #elephant inside a text (a match card: "#elephant big") becomes the picture too.
+const NAMED = /(?<![\w&#/])#([a-z][a-z-]*[a-z])(?![\w-])/g;
+export const picsIn = (text, cls = 'pic') => String(text ?? '')
+  .replace(EMOJI, (m) => (picName(m) ? pic(m, cls) : m))
+  .replace(NAMED, (m) => pic(m, cls));
 
 // Mithu the parrot, the game's buddy, in different poses.
 export const MASCOT = {

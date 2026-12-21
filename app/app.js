@@ -363,7 +363,7 @@ async function renderPlay(ref, u) {
   lessonStars[ref.key][unit.id] = Math.max(result.stars, lessonStars[ref.key][unit.id] || 0);
   saveProgress();
   if (lesson.track) updateReview(ref.key, played, result.log);
-  if ((lesson.levels || lesson.track) && result.log.length) {
+  if ((lesson.levels || lesson.track || lesson.log) && result.log.length) {
     const run = { date: new Date().toISOString(), unit: unit.title, log: result.log, tooHard: result.tooHard };
     reports[ref.key] = [...(reports[ref.key] || []), run].slice(lesson.track ? -40 : -10);
     saveProgress();
@@ -404,6 +404,30 @@ function trackCard(key, lesson, d) {
     <h3>Days</h3><ul class="r-days">${days}</ul>
     <h3>On her practice list (comes back as warm-up)</h3>${practice ? `<ul class="r-miss">${practice}</ul>` : `<p>Nothing! ${ic('star', 'lit')}</p>`}
     ${last ? `<h3>Mistakes in the last session</h3>${misses ? `<ul class="r-miss">${misses}</ul>` : `<p>No mistakes! ${ic('star', 'lit')}</p>`}` : ''}
+  </div>`;
+}
+
+// Homework: the units, skills, what she said when speaking, and the stories she told.
+function homeworkCard(key, lesson, d) {
+  const runs = (d.reports || {})[key] || [];
+  const all = runs.flatMap((r) => r.log);
+  const got = (d.lessonStars || {})[key] || {};
+  const units = lesson.units.map((un) => `<li class="${got[un.id] ? 'done' : ''}">${got[un.id] ? ic('check', 'good') : ic('ring', 'dim')} ${esc(un.title)} ${got[un.id] ? starRow(got[un.id]) : ''}</li>`).join('');
+  const skills = Object.entries(lesson.skills).map(([sk, name]) => {
+    const items = all.filter((x) => x.skill === sk);
+    const ok = items.filter((x) => x.ok).length;
+    return items.length ? `<tr><td>${esc(name)}</td><td>${ok} / ${items.length} (${pct(ok, items.length)}%)</td></tr>` : '';
+  }).join('');
+  const said = all.filter((x) => x.skill === 'speak').slice(-20).reverse().map((x) => `<li><span class="r-q">${esc(x.label)}</span><br>
+    She said: <b class="${x.ok ? 'r-good' : 'r-bad'}">${esc(x.first ?? '-')}</b>${x.ok ? '' : ` · Wanted: <b class="r-good">${esc(x.want ?? '')}</b>`}</li>`).join('');
+  const stories = runs.map((r) => r.log.filter((x) => x.skill === 'story' && x.first)).filter((l) => l.length).slice(-3).reverse()
+    .map((l) => `<blockquote class="r-story">${l.map((x) => esc(x.first)).join(' ')}</blockquote>`).join('');
+  return `<div class="r-card">
+    <h2>${pic('📝')} ${esc(lesson.title)}</h2>
+    <ul class="r-days">${units}</ul>
+    ${skills ? `<h3>Right first time</h3><table class="r-table"><tr><th>Skill</th><th>First try right</th></tr>${skills}</table>` : ''}
+    ${said ? `<h3>What she said</h3><ul class="r-miss">${said}</ul>` : ''}
+    ${stories ? `<h3>Her stories</h3>${stories}` : ''}
   </div>`;
 }
 
@@ -463,6 +487,7 @@ async function renderReport(pid, day) {
   for (const key of keys) {
     const lesson = await loadLesson(key);
     if (lesson?.track) { cards.unshift(trackCard(key, lesson, d)); continue; }
+    if (lesson?.log) { cards.push(homeworkCard(key, lesson, d)); continue; }
     if (!lesson?.levels) continue;
     const runs = reports[key];
     const last = runs[runs.length - 1];

@@ -20,3 +20,6 @@ app/voice/
 .venv/
 art/incoming/
 art/cut/
+
+# School homework and worksheets the parent adds (source material only, never published)
+homeworks/

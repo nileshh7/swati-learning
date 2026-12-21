@@ -703,3 +703,35 @@ svg.ic.good { color: #2fb86b; } svg.ic.dim { color: #b9c0d0; }
 .shape.table .t-top, .shape.table .t-leg, .shape.shelf .sh-side, .shape.shelf .sh-plank { border: max(1.5px, calc(var(--u) * .4)) solid #2b2d42; }
 .shape.pencil .body, .shape.pencil .eraser { border-top: max(1.5px, calc(var(--u) * .4)) solid #2b2d42; border-bottom: max(1.5px, calc(var(--u) * .4)) solid #2b2d42; }
 .shape.box, .box-front i { border: max(2px, calc(var(--u) * .45)) solid #2b2d42; }
+
+/* ----- speaking: she reads, answers or tells a story to Mithu ----- */
+.speak-box { width: 100%; max-width: 900px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.say-line { font-size: 40px; font-weight: 700; background: #fff; border-radius: 22px; padding: 6px 22px; box-shadow: 0 4px 0 #dfe6f5;
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 0 .3em; }
+.say-line .w { border-radius: 10px; padding: 0 4px; transition: color .3s, background .3s; }
+.say-line .w.ok { color: #1f9d55; background: #e3f8ea; }
+.say-line .w.no { color: #e8590c; background: #fff0e3; }
+.heard { font-size: 22px; color: #44506b; background: #f3f6fc; border-radius: 16px; padding: 6px 16px; max-width: 92%; text-align: center; }
+.heard.live { color: #7b88a8; font-style: italic; }
+.heard.good { background: #e3f8ea; color: #1f7a45; }
+.heard.try { background: #fff0e3; color: #b4530b; }
+.mic-btn { position: relative; width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center;
+  background: #ff6b6b; color: #fff; box-shadow: 0 6px 0 #e04848; transition: background .2s, box-shadow .2s; }
+.mic-btn svg.ic { width: 46px; height: 46px; }
+.mic-btn:active { translate: 0 3px; box-shadow: 0 3px 0 #e04848; }
+.speak-box:not(.on) .mic-btn { animation: nudge 1.6s ease-in-out infinite; }
+.speak-box.on .mic-btn { background: #2bb673; box-shadow: 0 6px 0 #1f8f58; }
+.speak-box.on .mic-btn::before { content: ''; position: absolute; inset: -12px; border-radius: 50%; border: 6px solid rgba(43, 182, 115, .5);
+  scale: calc(1 + var(--lvl, 0) * .45); animation: micRing 1.1s ease-out infinite; }
+@keyframes micRing { from { opacity: 1; } to { opacity: .25; } }
+.mic-label { font-size: 18px; font-weight: 700; color: #44506b; min-height: 22px; }
+.story-card { background: #fffdf5; border-radius: 22px; padding: 14px 22px; box-shadow: 0 5px 0 #eadfc4; max-width: 720px;
+  font-size: 22px; line-height: 1.45; }
+.story-card h3 { margin: 0 0 6px; font-size: 26px; color: #8a5a00; }
+.story-card p { margin: 4px 0; }
+.story-card b { color: #2f6fe0; margin-right: 6px; }
+.item .quiet { color: #c3cad9; }
+.speak-box.wait .mic-btn { background: #9aa5c4; box-shadow: 0 6px 0 #7c88a8; animation: none; }
+.speak-box.wait .mic-label::after { content: ''; display: inline-block; width: 1.2em; text-align: left; animation: dots 1.2s steps(4) infinite; }
+@keyframes dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+.r-story { background: #fffdf5; border-left: 5px solid #ffc83d; border-radius: 10px; padding: 8px 14px; margin: 8px 0; font-size: 17px; line-height: 1.5; }

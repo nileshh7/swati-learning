@@ -327,7 +327,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 ask = {k: ask.get(k) for k in ("unit", "rid", "kind", "text", "keys", "label") if ask.get(k) is not None}
                 t0 = time.time()
                 try:
-                    result, mp3, heard_by = speech_check.transcribe(str(d.get("audio", "")))
+                    result, mp3, heard_by = speech_check.transcribe(str(d.get("audio", "")), ask)
                 except RuntimeError:
                     result, mp3, heard_by = None, speech_check.to_mp3(base64.b64decode(str(d.get("audio", "")))), []
                 if mp3:

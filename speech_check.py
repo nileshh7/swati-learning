@@ -6,9 +6,12 @@ The clip is converted with ffmpeg through pipes and sent to Gemini. The server t
 Gemini is NOT told which words she should have said: told that, it "heard" them even in silence.
 The app compares the words itself, loosely (words that sound close count). A clip with no voice in it
 is never sent. Three listeners work at the same time (two Gemini models, and Gemini Live, the same
-service that makes Mithu's voice, which has no daily limit) and the first answer is used, with a
-moment's wait for the others, whose words count too: faster, and more pairs of ears.
+service that makes Mithu's voice, which has no daily limit). When the first answer already looks like
+what she was asked, it is used at once; when it does not, the others get a little longer (up to
+WAIT_MORE), because one of them may have heard it right ("screen is gold" first, then "The ice cream is
+cold." from another). What she was asked only decides this waiting: the listeners are never told.
 """
+import difflib
 import asyncio
 import base64
 import json
@@ -27,7 +30,7 @@ import voice_maker as vm
 MODELS = [("gemini-flash-lite-latest", {"thinkingLevel": "minimal"}), ("gemini-2.5-flash", {"thinkingBudget": 0})]
 SPARE = ("gemini-flash-latest", None)  # when both of the others fail
 MAX_SECONDS = 40
-SECOND_WAIT = 0.4  # after the first answer, how long the other model may still take
+WAIT_MORE = 4.5  # seconds from the start: how long to wait for the others when the first answer does not fit
 PER_DAY = 300  # clips per player per day, so a stuck button cannot use up the Gemini quota
 QUIET_DB = -42  # loudest point below this: nobody spoke
 PROMPT = ("Transcribe this audio exactly: a 6-year-old child in India speaking English (an Indian accent is "
@@ -114,56 +117,73 @@ def _live(mp3):
     return [text]
 
 
-def transcribe(audio_b64):
+def _fits(texts, ask):
+    """Do the words heard so far already look like what she was asked? Only decides whether to wait
+    for the other listeners. A loose check: the app compares properly afterwards."""
+    said = " ".join(texts).lower()
+    words = re.findall(r"[a-z']+", said)
+    near = lambda w: w in words or any(difflib.SequenceMatcher(None, w, x).ratio() >= 0.75 for x in words)
+    if ask.get("kind") == "read" and ask.get("text"):
+        return all(near(w) for w in re.findall(r"[a-z']+", str(ask["text"]).lower()))
+    if ask.get("kind") == "answer" and isinstance(ask.get("keys"), list):
+        return any((str(k).lower() in said) if " " in str(k) else near(str(k).lower()) for k in ask["keys"])
+    return True  # a story: anything she says counts
+
+
+def transcribe(audio_b64, ask=None):
     """Returns (result, mp3, heard_by). result is {"texts": [ways of hearing it, best first], "silence": bool};
     mp3 is the clip as sent to Gemini (b"" when there was none); heard_by is a list that fills in, also
     after this returns, with what each listener heard and how fast ({"who", "texts" or "error", "ms",
-    "in_time"}), for reviewing the listening. Raises RuntimeError when Gemini cannot be reached."""
+    "in_time"}), for reviewing the listening. `ask` (what she was asked) only decides how long to wait for
+    the other listeners. Raises RuntimeError when Gemini cannot be reached."""
+    ask = ask or {}
     mp3 = to_mp3(base64.b64decode(audio_b64))
     if len(mp3) < 1000 or loudest(mp3) < QUIET_DB:
         return {"texts": [], "silence": True}, mp3, []
     answers, problems, heard_by = [], [], []
-    first = threading.Event()
-    lock = threading.Lock()
+    cond = threading.Condition()
     t0 = time.time()
-    returned = threading.Event()
+    finished = [0]
+    returned = [False]
 
     listeners = [(m, lambda m=m: _ask(*m, mp3)) for m in MODELS] + [(("gemini-live", None), lambda: _live(mp3))]
 
-    def listen(name, ask):
+    def listen(name, ask_one):
         try:
-            texts = ask()
-            with lock:
-                if not returned.is_set():
-                    answers.append(texts)
-                heard_by.append({"who": name[0], "texts": texts, "ms": int((time.time() - t0) * 1000), "in_time": not returned.is_set()})
-            first.set()
+            texts = ask_one()
+            entry = {"who": name[0], "texts": texts}
         except (urllib.error.URLError, TimeoutError, asyncio.TimeoutError, KeyError, IndexError, ValueError, OSError,
                 websockets.exceptions.WebSocketException) as e:
-            with lock:
-                problem = f"{getattr(e, 'code', type(e).__name__)}"
-                problems.append(f"{name[0]} {problem}")
-                heard_by.append({"who": name[0], "error": problem, "ms": int((time.time() - t0) * 1000), "in_time": not returned.is_set()})
-                if len(problems) == len(listeners):
-                    first.set()
+            texts, entry = None, {"who": name[0], "error": f"{getattr(e, 'code', type(e).__name__)}"}
+        with cond:
+            entry.update(ms=int((time.time() - t0) * 1000), in_time=not returned[0])
+            heard_by.append(entry)
+            if texts is None:
+                problems.append(f"{entry['who']} {entry['error']}")
+            elif not returned[0]:
+                answers.append(texts)
+            finished[0] += 1
+            cond.notify_all()
 
-    threads = [threading.Thread(target=listen, args=item, daemon=True) for item in listeners]
-    for t in threads:
-        t.start()
-    first.wait(8)
-    if answers:
-        for t in threads:  # a moment for the others, so their words count too
-            t.join(SECOND_WAIT)
-    else:  # all busy: one more model, then the fast one once more
+    for item in listeners:
+        threading.Thread(target=listen, args=item, daemon=True).start()
+    heard = lambda: [t for found in answers for t in found]
+    with cond:
+        cond.wait_for(lambda: answers or finished[0] == len(listeners), timeout=8)
+        # The first answer does not look right: give the others a little longer.
+        while answers and finished[0] < len(listeners) and not _fits(heard(), ask) and time.time() < t0 + WAIT_MORE:
+            cond.wait(timeout=max(0.05, t0 + WAIT_MORE - time.time()))
+    if not answers:  # all busy: one more model, then the fast one once more
         for model in (SPARE, MODELS[0]):
             listen(model, lambda m=model: _ask(*m, mp3))
             if answers:
                 break
-    with lock:
-        returned.set()
+    with cond:
+        returned[0] = True
         if not answers:
             raise RuntimeError("listening failed: " + ", ".join(problems))
         texts = []
-        for found in answers:
-            texts += [t for t in found if t.lower() not in (x.lower() for x in texts)]
+        for t in heard():
+            if t.lower() not in (x.lower() for x in texts):
+                texts.append(t)
     return {"texts": texts, "silence": not texts}, mp3, heard_by

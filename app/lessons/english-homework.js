@@ -7,7 +7,8 @@ const S = (id, shape, x, y, w, h, more = {}) => ({ id, shape, x, y, w, h, ...mor
 // ---------- Q1: the quiet (silent) letter ----------
 // The word's letters as cards; `at` lists the quiet letters' places (0 = first letter). Any of them
 // counts: in "knife" the k and the e are both quiet, but in "knuckle" only the first k.
-const quiet = (word, pic, at) => {
+// `why` is what Mithu says after the right tap, so the quiet letter makes sense (the magic e).
+const quiet = (word, pic, at, why) => {
   const gap = Math.min(14, 88 / word.length);
   const x0 = 50 - (gap * word.length) / 2;
   return {
@@ -15,7 +16,7 @@ const quiet = (word, pic, at) => {
     say: `${word}! Which letter is quiet? We write it, but we do not say it.`, show: 'Which letter is quiet? 🔊', bg: 'paper',
     scene: [E('pic', pic, 50, 28, 30, { p: 1 }),
       ...word.split('').map((ch, k) => S(`L${k}`, 'card', x0 + gap * (k + 0.5), 74, gap * 0.84, 24, { text: ch, fs: 18 }))],
-    answer: at.map((k) => `L${k}`),
+    answer: at.map((k) => `L${k}`), after: { say: why },
     hint: `Say it slowly: ${word}. Which letter do you not hear?`,
   };
 };
@@ -89,21 +90,21 @@ const worksheet = [
             { say: 'Let us find the quiet letters!' },
           ],
         },
-        quiet('lamb', '#lamb', [3]),
-        quiet('knife', '#knife', [0, 4]),
-        quiet('comb', '#comb', [3]),
-        quiet('wrist', '#wristwatch', [0]),
-        quiet('knuckle', '#fist', [0]),
+        quiet('lamb', '#lamb', [3], 'Yes! The b is quiet. We write it, but we only say lamb.'),
+        quiet('knife', '#knife', [0, 4], 'Yes! The k is quiet, and the e at the end is quiet too. Knife starts with the n sound.'),
+        quiet('comb', '#comb', [3], 'Yes! The b at the end is quiet. Comb!'),
+        quiet('wrist', '#wristwatch', [0], 'Yes! The w is quiet. Wrist starts with the r sound.'),
+        quiet('knuckle', '#fist', [0], 'Yes! The k at the start is quiet. Knuckle starts with the n sound.'),
         sayWord('lamb', '#lamb'), sayWord('knife', '#knife'), sayWord('comb', '#comb'),
       ],
     },
     {
       id: 'hw-silent-2', icon: '#island', title: 'More quiet letters',
       steps: [
-        quiet('write', '#girl-write', [0, 4]),
-        quiet('island', '#island', [2]),
-        quiet('autumn', '#leaf', [5]),
-        quiet('grave', '#grave', [4]),
+        quiet('write', '#girl-write', [0, 4], 'Yes! The w is quiet, and the e at the end is quiet too. Write starts with the r sound.'),
+        quiet('island', '#island', [2], 'Yes! The s is quiet. Island sounds like eye-land.'),
+        quiet('autumn', '#leaf', [5], 'Yes! The n at the end is quiet. Autumn ends with the m sound.'),
+        quiet('grave', '#grave', [4], 'Yes! The e at the end is quiet. It is a magic e: it makes the a say its name. Grave!'),
         sayWord('write', '#girl-write'), sayWord('island', '#island'), sayWord('autumn', '#leaf'),
       ],
     },

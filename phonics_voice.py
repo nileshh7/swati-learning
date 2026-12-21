@@ -9,6 +9,8 @@ New files get new names (phones do not play an old cached copy); the old files s
 Run on the server, with the key in GEMINI_API_KEY:
     python phonics_voice.py            all letters
     python phonics_voice.py m a n      only these letters
+    python phonics_voice.py --check    listen to the recordings the app uses now
+    python phonics_voice.py --repad    give the recordings in use the current silence before and after (no key needed)
 """
 import asyncio
 import base64
@@ -66,7 +68,13 @@ LISTEN = ("This short audio clip should be a phonics teacher saying ONE English 
           "\"ipa\": the sound in IPA, for example \"m\", \"æ\", \"ɪ\", \"aɪ\"}")
 # Short vowels must be the short sound (ɪ in ink), never the letter name (aɪ for i).
 VOWELS = {"a": {"æ", "a", "ɛ"}, "e": {"ɛ", "e"}, "i": {"ɪ", "i"}, "o": {"ɒ", "ɔ", "ɑ", "o"}, "u": {"ʌ", "ə", "ɐ"}}
-SAME = {"c": {"c", "k"}, "k": {"c", "k"}, "q": {"q", "k", "c"}, "x": {"x"}, "u": {"u", "uh"}}
+SAME = {"c": {"c", "k"}, "k": {"c", "k"}, "q": {"q", "k", "c"}, "x": {"x"}, "u": {"u", "uh", "ʌ"}}
+# Silence around each sound. Short, because quick taps on m, a, n should hear sound at once,
+# and the gap between sounds read one after another should be small enough to blend.
+LEAD_MS = 80
+TAIL_S = 0.10
+TRIM = ("silenceremove=start_periods=1:start_threshold=-42dB,areverse,"
+        "silenceremove=start_periods=1:start_threshold=-42dB,areverse")
 
 
 def good(letter, heard):
@@ -114,20 +122,22 @@ def ffmpeg(args, data):
     return p.stdout if p.returncode == 0 else b""
 
 
+def pad(wav, gain=0.0):
+    """mp3 of the sound with LEAD_MS of silence before it and TAIL_S after it."""
+    return ffmpeg(["-i", "pipe:0", "-af", f"volume={gain:.1f}dB,adelay={LEAD_MS}:all=1,apad=pad_dur={TAIL_S}",
+                   "-c:a", "libmp3lame", "-q:a", "4", "-f", "mp3", "pipe:1"], wav)
+
+
 def clean(pcm):
-    """Trim silence at both ends, make the loudest point -1.5 dB, add 0.25 s of silence before and 0.15 s after."""
-    trim = ("silenceremove=start_periods=1:start_threshold=-42dB,areverse,"
-            "silenceremove=start_periods=1:start_threshold=-42dB,areverse")
-    wav = ffmpeg(["-f", "s16le", "-ar", "24000", "-ac", "1", "-i", "pipe:0", "-af", trim, "-f", "wav", "pipe:1"], pcm)
+    """Trim silence at both ends, make the loudest point -1.5 dB, add a little silence before and after."""
+    wav = ffmpeg(["-f", "s16le", "-ar", "24000", "-ac", "1", "-i", "pipe:0", "-af", TRIM, "-f", "wav", "pipe:1"], pcm)
     if len(wav) < 2000:
         return b"", 0.0
     seconds = (len(wav) - 44) / 48000
     probe = subprocess.run(["ffmpeg", "-i", "pipe:0", "-af", "volumedetect", "-f", "null", "-"], input=wav, capture_output=True)
     peak = re.search(r"max_volume: (-?[\d.]+) dB", probe.stderr.decode())
     gain = -1.5 - float(peak.group(1)) if peak else 0
-    mp3 = ffmpeg(["-i", "pipe:0", "-af", f"volume={gain:.1f}dB,adelay=250:all=1,apad=pad_dur=0.15",
-                  "-c:a", "libmp3lame", "-q:a", "4", "-f", "mp3", "pipe:1"], wav)
-    return mp3, seconds
+    return pad(wav, gain), seconds
 
 
 def listen(mp3, key):
@@ -209,6 +219,35 @@ def check(letters):
     print("redo:", " ".join(bad) or "none")
 
 
+def repad(letters):
+    """Give the recordings in use the current silence before and after, under new names."""
+    keys = sounds_in_app()
+    index = vm._read(vm.INDEX, {})
+    done = {}
+    for letter in letters:
+        text = keys[letter]
+        f = index.get(text)
+        if not f or text in done:  # c and k share one sound
+            continue
+        wav = ffmpeg(["-i", os.path.join(vm.VOICE_DIR, f), "-af", TRIM, "-ar", "24000", "-ac", "1", "-f", "wav", "pipe:1"], b"")
+        mp3 = pad(wav) if len(wav) > 2000 else b""
+        if not mp3:
+            print(f"{letter}  {f}: could not read it, left as it is")
+            continue
+        name = f"ph-{letter}-{int(time.time())}p.mp3"
+        with open(os.path.join(vm.VOICE_DIR, name), "wb") as out:
+            out.write(mp3)
+        done[text] = name
+        print(f"{letter}  {text:<5} {f} -> {name}  ({(len(wav) - 44) / 48000:.2f}s of sound)")
+    save(done)
+    print(f"re-padded: {len(done)}")
+
+
 if __name__ == "__main__":
     picked = [a for a in sys.argv[1:] if a in LETTERS] or list(LETTERS)
-    check(picked) if "--check" in sys.argv else main(picked)
+    if "--check" in sys.argv:
+        check(picked)
+    elif "--repad" in sys.argv:
+        repad(picked)
+    else:
+        main(picked)

@@ -109,10 +109,32 @@ document.addEventListener('pointerdown', () => {
 
 let current = null; // { finish } of the sentence now playing
 export function stopSpeech() {
+  letterNo++; // letter sounds still waiting are dropped too
+  hush();
+}
+function hush() {
   sayNo++;
   if (current) { const c = current; current = null; c.finish(true); }
   player.pause();
   if ('speechSynthesis' in window) speechSynthesis.cancel();
+}
+
+// Letter sounds wait their turn instead of cutting each other off, so quick taps on m, a, n
+// still let her hear every sound in full. Any other speech drops the ones still waiting.
+let letterQ = Promise.resolve();
+let letterNo = 0;
+let letterWaiting = 0;
+export function sayLetter(text, onStart) {
+  const no = letterNo;
+  if (letterWaiting >= 3) return letterQ; // a burst of taps on one letter does not pile up
+  letterWaiting++;
+  letterQ = letterQ.then(async () => {
+    letterWaiting--;
+    if (no !== letterNo) return;
+    onStart?.();
+    await say(text, true);
+  }).catch(() => {});
+  return letterQ;
 }
 function playFile(file) {
   return new Promise((resolve, reject) => {
@@ -171,12 +193,13 @@ function tapToHear() {
 }
 
 let sayNo = 0;
-export async function say(text) {
+export async function say(text, isLetter = false) {
   if (!text) return;
   const key = forCloud(text);
   if (window.__collect) { window.__said.add(key); return; }
   if (window.__fast) return;
-  stopSpeech();
+  if (!isLetter) letterNo++;
+  hush();
   const no = ++sayNo;
   const t0 = performance.now();
   let file = voiceMap?.[key];
@@ -393,7 +416,7 @@ export async function playUnit(root, unit, ctx) {
   run = me;
   prefetch([
     ...PRAISE, ...OOPS,
-    ...unit.steps.flatMap((st) => [st.say, st.hint, ...(st.beats || []).map((b) => b.say), ...(st.answer && st.letters ? st.answer.map((l) => SOUNDS[l]) : []), ...(st.type === 'trace' ? traceLines(st) : []), st.fill && `${st.fill.word}!`, st.after?.say]).filter(Boolean),
+    ...unit.steps.flatMap((st) => [st.say, st.hint, ...(st.beats || []).map((b) => b.say), ...(st.answer && st.letters ? st.answer.map((l) => SOUNDS[l]) : []), ...(st.type === 'blend' ? [...st.word].map((l) => SOUNDS[l]) : []), ...(st.type === 'trace' ? traceLines(st) : []), st.fill && `${st.fill.word}!`, st.after?.say]).filter(Boolean),
   ]);
 
   root.innerHTML = `
@@ -1245,7 +1268,7 @@ export async function playUnit(root, unit, ctx) {
             }
             drawLine();
           });
-          if (toLine && /\w/.test(w)) say(sound(w));
+          if (toLine && /\w/.test(w)) (letters ? sayLetter : say)(sound(w));
           sfx.pop();
         };
         pool.appendChild(t);
@@ -1327,7 +1350,7 @@ export async function playUnit(root, unit, ctx) {
         const { el } = items[it.id];
         el.classList.add('tappable');
         el.onclick = () => {
-          say(SOUNDS[letters[k]] || letters[k]);
+          const heard = sayLetter(SOUNDS[letters[k]] || letters[k]);
           flash(it.id, 'pop');
           if (k !== next) return;
           update(it.id, { color: '#c8f7d4' });
@@ -1336,11 +1359,12 @@ export async function playUnit(root, unit, ctx) {
           if (ready) return;
           ready = true;
           const g = me.gen;
-          setTimeout(() => {
+          // The pictures come once the last sound has been heard in full.
+          heard.then(() => setTimeout(() => {
             if (me.stopped || g !== me.gen) return;
             picItems.forEach((pc) => update(pc.id, { hide: false }));
             talk('Which picture is it? Tap it!');
-          }, 800);
+          }, 350));
         };
       });
       picItems.forEach((pc) => {
@@ -1368,8 +1392,12 @@ export async function playUnit(root, unit, ctx) {
           me.mistakes++;
           wrong++;
           if (wrong >= 2) {
+            // Play the real letter sounds again, lighting each letter as it sounds.
             flash(`P_${step.answer}`, 'pulse', 2400);
-            talk(`Listen again: ${letters.map((l) => SOUNDS[l] || l).join(', ')}.`);
+            stopSpeech();
+            $('.prompt').textContent = `Listen: ${letters.join(' - ')}`;
+            const g = me.gen;
+            letters.forEach((l, k) => sayLetter(SOUNDS[l] || l, () => { if (g === me.gen) flash(`L${k}`, 'pop'); }));
           } else {
             talk('Not this one. Tap the letters again and listen!');
           }

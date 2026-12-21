@@ -387,11 +387,12 @@ h1, h2 { margin: 0; line-height: 1.1; }
 .tile.bad { background: #ffd6d6; box-shadow: 0 4px 0 #f08a8a; animation: shake .5s; }
 .tile:active { transform: translateY(3px); }
 .actions.stack { flex-direction: column; align-items: stretch; max-width: 640px; margin-left: auto; margin-right: auto; width: 100%; }
-.actions.stack .btn-choice { font-size: 22px; text-align: left; padding: 12px 20px; }
+.actions.stack .btn-choice { font-size: 28px; text-align: left; padding: 10px 22px; }
+.btn-choice .punct { font-size: 1.35em; font-weight: 900; line-height: 0; margin-left: .04em; }
 @media (max-width: 480px) {
   .tile { font-size: 20px; padding: 5px 11px; }
   .s-line { min-height: 54px; }
-  .actions.stack .btn-choice { font-size: 18px; }
+  .actions.stack .btn-choice { font-size: 24px; }
 }
 
 /* ===== Island extras ===== */

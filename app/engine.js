@@ -941,13 +941,17 @@ export async function playUnit(root, unit, ctx) {
   function askChoice(step) {
     return new Promise((resolve) => {
       actions.innerHTML = '';
-      actions.classList.toggle('stack', step.options.some((o) => String(o).length > 12));
+      // Sentences are stacked, mixed up each time (so the place of the right one is no clue), and their
+      // full stops and question marks are drawn bigger: on a small button a full stop is easy to miss.
+      const sentences = step.options.some((o) => String(o).length > 12);
+      actions.classList.toggle('stack', sentences);
       let wrong = 0;
       let done = false;
-      const btns = step.options.map((opt) => {
+      const btns = (sentences ? shuffle(step.options) : step.options).map((opt) => {
         const b = document.createElement('button');
         b.className = 'btn btn-choice';
         b.textContent = opt;
+        if (sentences) b.innerHTML = `<span>${b.innerHTML.replace(/[.?!,]/g, '<span class="punct">$&</span>')}</span>`;
         b.onclick = async () => {
           if (done) return;
           me.first ??= String(opt);

@@ -273,6 +273,7 @@ export const sfx = {
   good: () => { tone(660, 0.12); tone(990, 0.25, 'sine', 0.1); },
   bad: () => { tone(260, 0.18, 'triangle'); tone(200, 0.25, 'triangle', 0.12); },
   pop: () => tone(520, 0.08, 'sine', 0, 0.12),
+  step: (f) => tone(420 + 520 * f, 0.06, 'sine', 0, 0.05), // rises while a letter is being traced
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.3, 'sine', i * 0.13)),
 };
 
@@ -396,12 +397,13 @@ const TRACE_SAY = {
   thin: 'Now on the thin line. Start at the green dot!',
   dot: 'Start at the green dot!',
   resume: 'Keep going from the green dot!',
+  slide: 'Now slide your finger along the line!',
   watch: 'Watch the green dot. Then you try!',
 };
 export const TRACE_LEVELS = ['full', 'full', 'dotted', 'dotted', 'thin'];
 const traceLines = (st) => {
   const t = TRACE[st.letter];
-  return [`Let's write ${st.letter}! Watch me first.`, t.how, TRACE_SAY.full, TRACE_SAY.dotted, TRACE_SAY.thin, TRACE_SAY.dot, TRACE_SAY.resume, TRACE_SAY.watch];
+  return [`Let's write ${st.letter}! Watch me first.`, t.how, TRACE_SAY.full, TRACE_SAY.dotted, TRACE_SAY.thin, TRACE_SAY.dot, TRACE_SAY.resume, TRACE_SAY.slide, TRACE_SAY.watch];
 };
 
 export function stopUnit() {
@@ -1448,7 +1450,7 @@ export async function playUnit(root, unit, ctx) {
       const k = Math.min(s.pts.length - 2, Math.round(s.pts.length * at));
       const [x1, y1] = s.pts[k]; const [x2, y2] = s.pts[k + 1];
       const deg = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
-      mk('path', { d: 'M-9 -9 L5 0 L-9 9', fill: 'none', stroke: '#7c8db5', 'stroke-width': 4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', transform: `translate(${x1} ${y1}) rotate(${deg})` }, parent);
+      return mk('path', { d: 'M-9 -9 L5 0 L-9 9', fill: 'none', stroke: '#7c8db5', 'stroke-width': 4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', transform: `translate(${x1} ${y1}) rotate(${deg})` }, parent);
     };
 
     // Round 1 starts with a demo: a dot writes the letter while the voice explains.
@@ -1505,91 +1507,120 @@ export async function playUnit(root, unit, ctx) {
       requestAnimationFrame(tick);
     });
 
-    // One stroke. k is how far along it she has come. Lifting the finger keeps that: the green dot
-    // moves to where she stopped and she carries on from there; touching the stroke's start begins
-    // it again. The stroke may also be picked up straight from the last one without lifting.
+    // One stroke, in the way children's tracing apps do it: the colour paints along the letter itself
+    // (never a shaky finger line), and a big green dot with an arrow waits where to go next; she pushes
+    // it along the road. Lifting the finger is fine (the dot waits), and sliding onto the dot from
+    // anywhere carries on, also straight from the last stroke without lifting. A ring under the finger
+    // shows where the touch is (green on the road, grey off it). Painting makes a soft rising sound.
+    // After 3 tries that go nowhere, the dot shows the way.
     let missed = false;
     const note = (e, level, si, s, k, end) => vlog({ ev: 'trace', letter: step.letter, level, stroke: si + 1, input: e?.pointerType, got: Math.round((100 * k) / (s.pts.length - 1)), end });
     const traceStroke = (s, tol, level, si) => new Promise((done) => {
-      const ink = mk('g', {}, layer);
-      const dot = mk('circle', { cx: s.pts[0][0], cy: s.pts[0][1], r: 14, fill: '#2bb673', class: 'trace-dot' }, layer);
+      const last = s.pts.length - 1;
+      const paint = mk('path', { d: s.d, fill: 'none', stroke: t.color, 'stroke-width': 18, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': s.len, 'stroke-dashoffset': s.len }, layer);
+      const ring = mk('circle', { r: 30, fill: 'none', 'stroke-width': 4, 'stroke-opacity': 0.7 }, layer);
+      ring.style.display = 'none';
+      const dot = mk('circle', { cx: s.pts[0][0], cy: s.pts[0][1], r: 17, fill: '#2bb673', stroke: '#fff', 'stroke-width': 4, class: 'trace-dot' }, layer);
+      const chev = mk('path', { d: 'M-4 -7 L4 0 L-4 7', fill: 'none', stroke: '#fff', 'stroke-width': 4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, layer);
       let k = 0;
-      let pen = null;
-      let line = '';
       let tries = 0;
-      const moveDot = () => { dot.setAttribute('cx', s.pts[k][0]); dot.setAttribute('cy', s.pts[k][1]); };
-      const begin = (p) => {
-        line = `M${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
-        pen = mk('path', { d: line, fill: 'none', stroke: t.color, 'stroke-width': 14, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, ink);
+      let pressK = -1; // where the dot was when the finger went down (-1: finger up)
+      let pressOn = false; // the finger went down on the road
+      let held = false; // the finger is pushing the dot: it reached the dot and stayed on the road
+      let carried = false; // the finger came on from the last stroke without lifting
+      let sounded = 0;
+      const place = () => {
+        const [x, y] = s.pts[k];
+        const [x1, y1] = s.pts[Math.max(0, Math.min(k, last - 2))];
+        const [x2, y2] = s.pts[Math.min(last, Math.max(k, 0) + 2)];
+        dot.setAttribute('cx', x); dot.setAttribute('cy', y);
+        chev.setAttribute('transform', `translate(${x} ${y}) rotate(${(Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI})`);
+        paint.setAttribute('stroke-dashoffset', Math.max(0, s.len - 5 * k));
       };
-      const stuck = (say) => {
-        tries++;
-        dot.classList.remove('pulse'); void dot.getBBox(); dot.classList.add('pulse');
-        if (tries % 3 === 0) { talk(TRACE_SAY.watch); showWay(s, k); } else if (say) talk(say);
+      place();
+      const pulse = () => { dot.classList.remove('pulse'); void dot.getBBox(); dot.classList.add('pulse'); };
+      // The point of the road just ahead of the dot that the finger is on (nearest one), or -1.
+      // The finger first has to reach the dot; then it may run ahead a little (a fast swipe).
+      const onRoad = (p, reach = held ? 24 : 4) => {
+        let best = -1;
+        let bd = tol;
+        for (let j = k; j <= Math.min(last, k + reach); j++) {
+          const d = dist(p, s.pts[j]);
+          if (d < bd) { bd = d; best = j; }
+        }
+        return best;
+      };
+      const follow = (e, p) => {
+        const j = onRoad(p);
+        held = j >= 0;
+        ring.setAttribute('cx', p[0]); ring.setAttribute('cy', p[1]);
+        ring.setAttribute('stroke', j >= 0 ? '#2bb673' : '#9aa5c4');
+        ring.style.display = '';
+        if (j <= k) return;
+        k = j;
+        place();
+        if (k / last - sounded >= 0.1) { sounded = k / last; sfx.step(sounded); }
+        if (k < last - 2) return;
+        k = last;
+        place();
+        ring.remove(); dot.remove(); chev.remove(); s.arrowEl?.remove();
+        svg.onpointerdown = svg.onpointermove = svg.onpointerup = svg.onpointercancel = null;
+        navigator.vibrate?.(15);
+        note(e, level, si, s, k, 'done');
+        done(true);
       };
       svg.onpointerdown = (e) => {
         const p = toSvg(e);
         svg.setPointerCapture?.(e.pointerId);
-        if (k > 0) {
-          for (let j = Math.max(0, k - 6); j <= Math.min(s.pts.length - 1, k + 6); j++) {
-            if (dist(p, s.pts[j]) < tol) { begin(p); return; }
-          }
-        }
-        if (dist(p, s.pts[0]) < tol + 8) {
-          if (k > 0) { k = 0; ink.innerHTML = ''; moveDot(); }
-          begin(p);
-          return;
-        }
-        if (k === 0) {
+        pressK = k;
+        carried = false;
+        pressOn = onRoad(p) >= 0;
+        // Starting at the end of the stroke means writing it backwards: that is the mistake that counts.
+        if (k === 0 && onRoad(p) < 0 && dist(p, s.pts[last]) < tol) {
           if (!missed) { missed = true; me.mistakes++; }
           me.first ??= 'wrong start';
         }
-        note(e, level, si, s, k, `off by ${Math.round(dist(p, s.pts[k]))}`);
-        sfx.bad();
-        stuck(k === 0 ? TRACE_SAY.dot : TRACE_SAY.resume);
+        follow(e, p);
       };
       svg.onpointermove = (e) => {
-        const p = toSvg(e);
-        if (!pen) {
-          if (e.buttons && k === 0 && dist(p, s.pts[0]) < tol) begin(p); else return;
-        }
-        line += ` L${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
-        pen.setAttribute('d', line);
-        for (let j = Math.min(s.pts.length - 1, k + 16); j > k; j--) {
-          if (dist(p, s.pts[j]) < tol) { k = j; break; }
-        }
-        if (k >= s.pts.length - 3) {
-          pen = null;
-          svg.onpointerdown = svg.onpointermove = svg.onpointerup = svg.onpointercancel = null;
-          dot.remove();
-          note(e, level, si, s, s.pts.length - 1, 'done');
-          done(true);
-        }
+        if (!e.buttons) return;
+        if (pressK < 0) { pressK = k; carried = true; } // went on from the last stroke without lifting
+        follow(e, toSvg(e));
       };
       svg.onpointerup = svg.onpointercancel = (e) => {
-        if (!pen) return;
-        pen = null;
-        note(e, level, si, s, k, e.type === 'pointercancel' ? 'cancel' : 'lift');
-        if (k > 0) moveDot();
-        stuck(k > 0 && tries === 0 ? TRACE_SAY.resume : null);
+        ring.style.display = 'none';
+        held = false;
+        if (pressK < 0) return;
+        const moved = k > pressK;
+        note(e, level, si, s, k, e.type === 'pointercancel' ? 'cancel' : moved ? 'lift' : 'no progress');
+        pressK = -1;
+        if (carried && !moved) return; // lifted at the end of the last stroke: nothing went wrong
+        pulse();
+        if (moved && tries === 0) { tries++; talk(TRACE_SAY.resume); return; }
+        if (moved) return;
+        tries++;
+        if (tries % 3 === 0) { talk(TRACE_SAY.watch); showWay(s, k); } else talk(pressOn ? TRACE_SAY.slide : k === 0 ? TRACE_SAY.dot : TRACE_SAY.resume);
       };
     });
 
-    for (const level of levels) {
+    for (const [round, level] of levels.entries()) {
       if (gone()) return;
+      svg.dataset.round = round;
+      layer.classList.remove('letter-done');
       layer.innerHTML = '';
       const guide = mk('g', {}, layer);
       if (level === 'full') {
         strokes.forEach((s) => mk('path', { d: s.d, fill: 'none', stroke: '#e3e8f5', 'stroke-width': 26, 'stroke-linecap': 'round' }, guide));
-        strokes.forEach((s) => arrow(s, 0.3, guide));
+        strokes.forEach((s) => { s.arrowEl = arrow(s, 0.3, guide); });
       } else if (level === 'dotted') {
         strokes.forEach((s) => mk('path', { d: s.d, fill: 'none', stroke: '#aab6d6', 'stroke-width': 8, 'stroke-linecap': 'round', 'stroke-dasharray': '0.1 15' }, guide));
-        strokes.forEach((s) => arrow(s, 0.3, guide));
+        strokes.forEach((s) => { s.arrowEl = arrow(s, 0.3, guide); });
       } else {
+        strokes.forEach((s) => { s.arrowEl = null; });
         strokes.forEach((s) => mk('path', { d: s.d, fill: 'none', stroke: '#bcc6e0', 'stroke-width': 6, 'stroke-linecap': 'round' }, guide));
       }
       talk(TRACE_SAY[level] || TRACE_SAY.full);
-      const tol = level === 'full' ? 44 : 48;
+      const tol = level === 'full' ? 40 : 42;
       for (const [si, s] of strokes.entries()) {
         const ok = await waitFor(traceStroke(s, tol, level, si));
         if (gone() || ok !== true) return;
@@ -1597,6 +1628,9 @@ export async function playUnit(root, unit, ctx) {
         sfx.pop();
       }
       svg.onpointerdown = svg.onpointermove = svg.onpointerup = svg.onpointercancel = null;
+      // The finished letter (always the neat shape) gives a little bounce and sparkles.
+      layer.classList.remove('letter-done'); void layer.getBBox(); layer.classList.add('letter-done');
+      burst(layer, 14);
       sfx.good();
       await waitFor(talk(praise()));
       await waitFor(sleep(400));

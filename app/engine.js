@@ -54,7 +54,7 @@ function spellLetters(t) {
   return t
     .replace(/(?<![\w'’])a(?= says\b)/g, 'ay')
     .replace(/(?<![\w'’])i(?= says\b)/g, 'eye')
-    .replace(/(?<![\w'’])([b-hj-z])s(?![\w'’])/g, (m, ch) => `${LETTER_NAMES[ch]}s`)
+    .replace(/(?<![\w'’])([b-hj-tv-z])s(?![\w'’])/g, (m, ch) => `${LETTER_NAMES[ch]}s`) // not "us": that is a word
     .replace(/(?<![\w'’_])([b-hj-z])(?![\w'’_])/g, (m, ch) => LETTER_NAMES[ch]);
 }
 // Ask the server for sentences ahead of time (priority), so they are recorded before she needs them.

@@ -239,7 +239,7 @@ export default {
     {
       id: 'bd-4', icon: '🔍', title: 'Day 7 · b and d inside words',
       steps: [
-        trace('b', ['dotted', 'free']), trace('d', ['dotted', 'free']),
+        trace('b', ['full', 'dotted']), trace('d', ['full', 'dotted']),
         {
           type: 'teach', bg: 'paper',
           scene: [S('dog', 'card', 32, 46, 30, 30, { text: 'dog', fs: 18 }), S('bog', 'card', 68, 46, 30, 30, { text: 'bog', fs: 18 }), E('pic', '🐕', 50, 79, 22, { p: 1 })],
@@ -287,7 +287,7 @@ export default {
     {
       id: 'bd-5', icon: '🦸', title: 'Day 11 · b and d super challenge',
       steps: [
-        trace('b', ['dotted', 'free']), trace('d', ['dotted', 'free']),
+        trace('b', ['dotted', 'thin']), trace('d', ['dotted', 'thin']),
         wordPick('drum', '🥁'), wordPick('door', '🚪'), wordPick('book', '📖'), wordPick('bat', '🦇'),
         startLetter('bell', '🔔'), startLetter('deer', '🦌'), startLetter('bag', '🎒'),
         endLetter('crab', '🦀'), endLetter('bread', '🍞'), findAll('b', 'bddbdb'),

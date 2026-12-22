@@ -61,7 +61,7 @@ const ask = (q, pic, keys, answer, hint) => ({
   say: q, bg: 'paper', scene: [E('pic', pic, 50, 45, 40, { p: 1 })],
 });
 
-// The story pictures (sheets 26-29 in PICTURE_PROMPTS.md). Until they are traced, the nearest picture
+// The story pictures (sheets 26-30 in PICTURE_PROMPTS.md). Until they are traced, the nearest picture
 // the game already has stands in, so the story can be tried before the art is ready.
 const STORY_ART = false;
 const STAND_IN = {
@@ -70,9 +70,11 @@ const STAND_IN = {
   'mia-wrap-gift': 'gift', 'mia-give-gift': 'gift-note', 'grandma-tired': 'sleeping', 'grandma-sore-hand': 'fist', 'guitar-down': 'grandma-songs',
   'lay-table': 'plate', 'garden-lunch': 'spaghetti', 'lamb-crumbs': 'lamb', 'mia-shh': 'library', 'whistle-bush': 'leaf',
   'guinea-pig-run': 'mouse', 'guinea-pig': 'mouse', 'lamb-startled': 'lamb', 'mia-grandma-laugh': 'kid-happy',
-  'puppy-play': 'dog-ball', 'puppy-chase': 'dog-ball', 'puppy-far': 'puppy-lost', 'puppy-look': 'puppy-lost', 'riya-sees': 'friend-helps',
-  'riya-pat': 'friend-helps', 'riya-water': 'bowl', 'collar-tag': 'dog', 'riya-carry': 'happy-ending', 'puppy-family': 'family',
-  'puppy-wag': 'dog', 'puppy-lick': 'happy-ending', 'puppy-sleep': 'happy-ending',
+  'mona-walk': 'girl', 'mona-hear': 'girl', 'mona-follow': 'girl', 'puppy-tree': 'puppy-lost', 'puppy-scared': 'puppy-lost',
+  'mona-pick-up': 'friend-helps', 'no-collar': 'dog', 'mona-hug-puppy': 'friend-helps', 'mona-carry-home': 'house',
+  'puppy-water': 'bowl', 'puppy-bread': 'bread', 'mona-tell-mom': 'woman', 'mom-smile': 'woman', 'put-poster': 'house',
+  'man-door': 'door', 'man-worried': 'man', 'man-happy': 'man', 'man-point': 'man', 'max-run': 'dog', 'man-thank': 'man',
+  'mona-wave-bye': 'girl', 'max-home': 'happy-ending',
 };
 const P = (name) => `#${STORY_ART ? name : STAND_IN[name] || name}`;
 
@@ -89,13 +91,16 @@ const MIA = {
   guinea: line('Just then, a tiny guinea pig came running out of the raspberry bush.', P('guinea-pig-run')),
 };
 
-// Q5: the worksheet gives only "a lost puppy, a helpful friend, a happy ending", so Mithu tells a
-// short story first, part by part, and after each part she tells that part back in her own words.
+// Q5: the worksheet gives only "a lost puppy, a helpful friend, a happy ending". Mithu tells "The Lost
+// Puppy" (Mona and Max, found by the parent online; a Teacher Monalisa Instructional Materials sheet),
+// word for word, part by part, and after each part she tells that part back in her own words.
 // Her part counts when it is about the story (one of PUPPY_WORDS); otherwise she hears the part again
 // and tries once more, and the second try always counts.
-const PUPPY_WORDS = ['puppy', 'dog', 'doggy', 'pup', 'lost', 'cry', 'cried', 'crying', 'sad', 'park', 'tree', 'alone',
-  'home', 'house', 'riya', 'girl', 'friend', 'help', 'helped', 'found', 'find', 'happy', 'hug', 'hugged', 'family',
-  'tail', 'collar', 'tag', 'took', 'carried', 'ball', 'water', 'licked', 'mother', 'mummy'];
+const PUPPY_WORDS = ['puppy', 'dog', 'doggy', 'pup', 'max', 'lost', 'mona', 'girl', 'friend', 'park', 'tree', 'sound',
+  'whimper', 'whimpering', 'cry', 'cried', 'crying', 'scared', 'afraid', 'hungry', 'sad', 'picked', 'pick', 'collar',
+  'worry', 'help', 'helped', 'home', 'house', 'carried', 'carry', 'took', 'water', 'bread', 'food', 'ate', 'eat', 'eaten',
+  'mom', 'mother', 'mummy', 'mama', 'poster', 'posters', 'owner', 'man', 'uncle', 'tail', 'wag', 'wagging', 'ran',
+  'thank', 'thanked', 'kind', 'kindness', 'goodbye', 'bye', 'happy', 'found', 'find'];
 const tell = (part, say, pic, hint) => ({
   type: 'speak', kind: 'tell', skill: 'story', rid: `story-${part}`, label: `story: ${part}`, part, keys: PUPPY_WORDS, hint,
   say, bg: 'paper', scene: [E('pic', pic, 50, 45, 42, { p: 1 })],
@@ -214,27 +219,29 @@ const worksheet = [
       id: 'hw-story', icon: '#puppy-lost', title: 'Tell a story',
       steps: [
         // Part by part: Mithu tells a part, then she tells that part back.
-        page(line('Listen to my story about a lost puppy. A story has a beginning, a middle and an end.', P('puppy-play')),
-          line('The beginning. One day, a little puppy was playing in the park.', P('puppy-play')),
-          line('He ran after a red ball, far, far away.', P('puppy-chase'), ['far, far away', P('puppy-far')]),
-          line('He looked around. Where was his home?', P('puppy-look')),
-          line('The puppy was lost. He sat under a big tree and cried.', '#puppy-lost')),
-        tell('beginning', 'Now you tell me! What happened at the beginning?', '#puppy-lost', 'The puppy ran after his ball and got lost. He sat under a tree and cried.'),
+        page(line('Listen to my story. It is called The Lost Puppy. A story has a beginning, a middle and an end.', '#puppy-lost'),
+          line('The beginning. One sunny morning, Mona was walking to the park when she heard a soft whimpering sound.', P('mona-walk'), ['she heard', P('mona-hear')]),
+          line('She followed the sound and saw a small brown puppy sitting under a tree.', P('mona-follow'), ['saw a small brown puppy', P('puppy-tree')]),
+          line('The puppy looked scared and hungry.', P('puppy-scared'))),
+        tell('beginning', 'Now you tell me! What happened at the beginning?', P('puppy-tree'), 'Mona heard a soft sound. She found a small brown puppy under a tree. It was scared and hungry.'),
 
-        page(line('The middle. A kind girl called Riya saw the puppy.', P('riya-sees')),
-          line('She sat down and patted him gently.', '#friend-helps', ['patted him', P('riya-pat')]),
-          line('She gave him some water.', P('riya-water')),
-          line('Then she looked at his collar. The tag showed where he lived!', P('collar-tag'))),
-        tell('middle', 'Your turn! What happened in the middle? Who helped the puppy?', '#friend-helps', 'Riya found the puppy. She patted him, gave him water and looked at his tag.'),
+        page(line('The middle. Mona gently picked it up and saw that it had no collar.', P('mona-pick-up'), ['no collar', P('no-collar')]),
+          line('"Don\'t worry, little one. I\'ll help you," she said.', P('mona-hug-puppy')),
+          line('She carried the puppy home and gave it some water and bread.', P('mona-carry-home'), ['some water', P('puppy-water')], ['bread', P('puppy-bread')]),
+          line('After the puppy had eaten, Mona told her mom what happened.', P('puppy-bread'), ['Mona told', P('mona-tell-mom')]),
+          line('Her mom smiled and said, "Let\'s put up posters in the neighborhood so we can find its owner."', P('mom-smile'), ['put up posters', P('put-poster')])),
+        tell('middle', 'Your turn! What happened in the middle? How did Mona help the puppy?', P('mona-carry-home'), 'Mona took the puppy home. She gave it water and bread. Mom said, let us put up posters.'),
 
-        page(line('The end. Riya carried the puppy back to his home.', P('riya-carry')),
-          line('His family ran out to meet him.', P('puppy-family')),
-          line("The puppy wagged his tail and licked Riya's face.", P('puppy-wag'), ['licked', P('puppy-lick')]),
-          line('Everyone was happy! That night, he slept in his little red house.', '#happy-ending', ['That night', P('puppy-sleep')])),
-        tell('end', 'Your turn! How did the story end?', '#happy-ending', 'Riya took the puppy home. His family was so happy!'),
+        page(line('The end. The next day, a man came to their house.', P('man-door')),
+          line('He looked worried but happy.', P('man-worried'), ['but happy', P('man-happy')]),
+          line('"That\'s my puppy, Max!" he said.', P('man-point')),
+          line('Max ran to him, wagging his tail.', P('max-run')),
+          line('The man thanked Mona for her kindness.', P('man-thank')),
+          line('Mona was sad to say goodbye, but she was happy Max was home again.', P('mona-wave-bye'), ['she was happy', P('max-home')])),
+        tell('end', 'Your turn! How did the story end?', P('max-home'), 'A man came. It was his puppy, Max! Max went home again.'),
         {
           type: 'story', title: 'The lost puppy', say: 'Here is your story! Papa and Mummy can read it too.',
-          parts: [{ key: 'beginning', label: 'Beginning:', pic: '#puppy-lost' }, { key: 'middle', label: 'Middle:', pic: '#friend-helps' }, { key: 'end', label: 'End:', pic: '#happy-ending' }],
+          parts: [{ key: 'beginning', label: 'Beginning:', pic: P('puppy-tree') }, { key: 'middle', label: 'Middle:', pic: P('mona-carry-home') }, { key: 'end', label: 'End:', pic: P('max-home') }],
         },
         { type: 'mission', emoji: '📝', say: 'Mission! Write the first sentence of your story in your notebook.' },
       ],

@@ -6,10 +6,14 @@ export const LESSONS = {
   'English|reading-ladder': () => import('./english-reading-ladder.js'),
   'English|letter-writing': () => import('./english-letter-writing.js'),
   'English|homework': () => import('./english-homework.js'),
+  'Math|homework': () => import('./math-homework.js'),
 };
 
 // Extra adventures not tied to a book chapter, shown at the top of an island. Key: "<subject>|<id>".
 export const EXTRAS = {
+  Math: [
+    { id: 'homework', title: 'Homework', icon: '📝', sub: 'Worksheet 6 as games: times, shapes and patterns' },
+  ],
   English: [
     { id: 'homework', title: 'Homework', icon: '📝', sub: 'School worksheet as games: read, match and speak' },
     { id: 'reading-ladder', title: 'Reading Ladder', icon: '🪜', sub: '10 minutes a day: b and d, reading, spelling' },

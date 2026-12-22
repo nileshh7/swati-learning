@@ -414,8 +414,14 @@ def lan_ip():
         return "127.0.0.1"
 
 
+class Server(http.server.ThreadingHTTPServer):
+    # The app asks for many pictures at once; the default queue of 5 waiting connections refused some
+    # (a missing Mithu picture).
+    request_queue_size = 64
+
+
 if __name__ == "__main__":
-    server = http.server.ThreadingHTTPServer((HOST, PORT), Handler)
+    server = Server((HOST, PORT), Handler)
     voice_maker.start()
     ready, waiting = voice_maker.counts()
     print("=" * 50)

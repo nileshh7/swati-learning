@@ -44,8 +44,10 @@ SHEETS = {
     25: "grandma-songs gift-note spaghetti garlic-bread puppy-lost friend-helps happy-ending girl-lamb book-open",
     26: "mia-grandma mia-lamb lamb-fleece grandma-teach mia-guitar garden-sing grandma-knit grandma-birthday mia-write-note",
     27: "mia-wrap-gift mia-give-gift grandma-tired grandma-sore-hand guitar-down lay-table garden-lunch lamb-crumbs mia-shh",
-    28: "whistle-bush guinea-pig-run guinea-pig lamb-startled mia-grandma-laugh puppy-play puppy-chase puppy-far puppy-look",
-    29: "riya-sees riya-pat riya-water collar-tag riya-carry puppy-family puppy-wag puppy-lick puppy-sleep",
+    28: "whistle-bush guinea-pig-run guinea-pig lamb-startled mia-grandma-laugh mona-walk mona-hear mona-follow puppy-tree",
+    29: "puppy-scared mona-pick-up no-collar mona-hug-puppy mona-carry-home puppy-water puppy-bread mona-tell-mom mom-smile",
+    30: "put-poster man-door man-worried man-happy man-point max-run man-thank mona-wave-bye max-home",
+    31: "wall-clock carrom pizza-slice party-hat bangle doormat toran matchbox battery",
 }
 SIZE = 360  # pictures are traced at this size (longest side)
 CONFIG = vtracer.Config(filter_speckle=6, color_precision=6, layer_difference=24, corner_threshold=60,

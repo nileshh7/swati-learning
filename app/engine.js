@@ -1064,16 +1064,18 @@ export async function playUnit(root, unit, ctx) {
     });
   }
 
-  // Tap one card on the left and its partner on the right.
+  // Tap one card on the left and its partner on the right. A side can be { text, sub } to put a
+  // small word under a picture (a shape and its name).
   function match(step) {
     return new Promise((resolve) => {
-      const left = shuffle(step.pairs.map((p, k) => ({ k, text: p[0] })));
-      let right = shuffle(step.pairs.map((p, k) => ({ k, text: p[1] })));
+      const side = (v) => (v && typeof v === 'object' ? v : { text: v });
+      const left = shuffle(step.pairs.map((p, k) => ({ k, ...side(p[0]) })));
+      let right = shuffle(step.pairs.map((p, k) => ({ k, ...side(p[1]) })));
       if (right.length > 1) while (right.every((r, i) => r.k === left[i].k)) right = shuffle(right);
       const gap = 80 / step.pairs.length;
       const cards = [
-        ...left.map((c, i) => ({ id: `L${c.k}`, shape: 'card', text: c.text, x: step.w ? 4 + step.w / 2 : 20, y: 18 + gap * (i + 0.5), w: step.w || 28, h: gap * 0.72, fs: step.fs, color: '#fff' })),
-        ...right.map((c, i) => ({ id: `R${c.k}`, shape: 'card', text: c.text, x: step.w ? 96 - step.w / 2 : 80, y: 18 + gap * (i + 0.5), w: step.w || 28, h: gap * 0.72, fs: step.fs, color: '#fff' })),
+        ...left.map((c, i) => ({ id: `L${c.k}`, shape: 'card', text: c.text, sub: c.sub, x: step.w ? 4 + step.w / 2 : 20, y: 18 + gap * (i + 0.5), w: step.w || 28, h: gap * 0.72, fs: step.fs, color: '#fff' })),
+        ...right.map((c, i) => ({ id: `R${c.k}`, shape: 'card', text: c.text, sub: c.sub, x: step.w ? 96 - step.w / 2 : 80, y: 18 + gap * (i + 0.5), w: step.w || 28, h: gap * 0.72, fs: step.fs, color: '#fff' })),
       ];
       scene(cards, step.bg || 'paper');
       actions.innerHTML = '';
@@ -1137,9 +1139,12 @@ export async function playUnit(root, unit, ctx) {
   }
 
   // Froggy hops along a number line; each tap is one hop and she counts out loud.
+  // step.size > 1 makes jumps of that many (skip counting: 4 jumps of 2): each jump draws an arc
+  // like the book's, she hears the number Froggy lands on, and step.fact is said at the end.
   function hop(step) {
     return new Promise((resolve) => {
       const [a, b] = step.range || [0, 10];
+      const size = step.size || 1;
       const tiles = numberLine(a, b, 74);
       const tile = (v) => tiles.find((t) => t.id === `n${v}`);
       const frogAt = (v) => ({ x: tile(v).x, y: 74 - tile(v).h / 2 - 8 });
@@ -1151,19 +1156,37 @@ export async function playUnit(root, unit, ctx) {
       const dir = step.dir || 1;
       let hops = 0;
       let busy = false;
+      let arcs = null;
+      const arc = (from, to) => {
+        if (!arcs) {
+          arcs = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          arcs.setAttribute('viewBox', '0 0 100 100');
+          arcs.setAttribute('preserveAspectRatio', 'none');
+          arcs.classList.add('lines', 'arcs');
+          stage.appendChild(arcs);
+        }
+        const x1 = tile(from).x;
+        const x2 = tile(to).x;
+        const y = 74 - tile(from).h / 2 - 1;
+        const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        p.setAttribute('d', `M${x1},${y} Q${(x1 + x2) / 2},${y - 10 - Math.abs(x2 - x1) * 0.5} ${x2},${y}`);
+        arcs.appendChild(p);
+      };
       const doHop = async () => {
         if (busy || hops >= step.steps) return;
         busy = true;
         hops++;
-        cur += dir;
+        const from = cur;
+        cur += dir * size;
         const frog = items.frog.el;
         frog.classList.remove('hopping');
         void frog.offsetWidth;
         frog.classList.add('hopping');
         update('frog', frogAt(cur));
         update(`n${cur}`, { color: '#9fe3a8' });
+        if (step.size) arc(from, cur);
         sfx.pop();
-        await say(String(hops));
+        await say(String(size > 1 ? cur : hops));
         busy = false;
         if (hops === step.steps) {
           actions.innerHTML = '';
@@ -1171,6 +1194,7 @@ export async function playUnit(root, unit, ctx) {
           flash(`n${cur}`, 'pulse', 1600);
           sfx.good();
           await talk(`Froggy is on ${cur}!`);
+          if (step.fact) await talk(step.fact);
           await talk(praise());
           resolve();
         }

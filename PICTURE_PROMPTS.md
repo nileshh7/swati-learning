@@ -135,9 +135,9 @@ Same chat and the same style text as before. Save as `art\incoming\sheet-22.png`
 
 # Round 4: the two stories, in small pieces
 
-Mithu now tells each story in small pieces, and the picture changes with almost every piece. These 36 drawings are for "Mia's Little Lamb" (from the English book *Ride to Read 1B*, chapter 7) and the lost-puppy story. Use the same chat as before. Save the sheets as `art\incoming\sheet-26.png` … `sheet-29.png`.
+Mithu now tells each story in small pieces, and the picture changes with almost every piece. These 45 drawings are for "Mia's Little Lamb" (from the English book *Ride to Read 1B*, chapter 7) and "The Lost Puppy" (Mona and Max). Use the same chat as before. Save the sheets as `art\incoming\sheet-26.png` … `sheet-30.png`.
 
-For these four sheets, paste the **style text** and then this **character text**, then the lines for the sheet. If a character starts to look different, paste the character text again.
+For these five sheets, paste the **style text** and then this **character text**, then the lines for the sheet. If a character starts to look different, paste the character text again.
 
 ```
 For these sheets, each cell is one small scene (not one object), with only the characters named in it.
@@ -145,8 +145,10 @@ The same characters appear in many cells. Draw them exactly the same way every t
 - Mia: an Indian girl about 7 years old, shoulder-length straight black hair, a pink dress.
 - Grandma: an Indian grandmother, grey hair in a bun, round glasses, a purple dress and a light blue shawl.
 - Knight: a small fluffy white lamb.
-- Riya: an Indian girl, two long black plaits tied with red ribbons, a yellow T-shirt and a pink skirt.
-- The puppy: a small brown and white puppy with floppy brown ears, a red collar and a round gold tag.
+- Mona: an Indian girl about 7 years old, black hair in two short pigtails tied with red bands, a yellow top and a blue skirt.
+- Max: a small brown puppy with floppy darker brown ears and NO collar.
+- Mona's mom: an Indian mother, long black hair in a plait, a green kurta.
+- The man (Max's owner): an Indian man with short black hair and a small moustache, a blue shirt.
 No speech bubbles, no text.
 ```
 
@@ -156,8 +158,18 @@ No speech bubbles, no text.
 **Sheet 27: Mia's Little Lamb (2)**
 1 Mia wrapping a box in pink gift paper, a roll of green ribbon beside her · 2 Mia giving a wrapped gift to Grandma, Grandma delighted · 3 Grandma yawning on her garden chair, tired, the knitting on her lap · 4 Grandma rubbing the knuckles and thumb of one hand, they hurt a little · 5 Mia leaning her guitar against a chair · 6 Mia and Grandma laying a garden table with plates and forks · 7 Mia and Grandma eating lunch at a table in the garden, plates of spaghetti · 8 Knight eating crumbs on the grass under a table · 9 Mia with one finger on her lips and the other hand behind her ear, listening
 
-**Sheet 28: Mia's Little Lamb (3) and the lost puppy (1)**
-1 a raspberry bush with red berries and three small music notes floating out of it · 2 a tiny brown guinea pig running out of a raspberry bush · 3 a tiny brown and white guinea pig sitting · 4 Knight jumping back, startled, eyes wide · 5 Mia and Grandma laughing together · 6 the puppy playing on the grass with a red ball · 7 the puppy running fast after a rolling red ball · 8 the puppy very small and far away on a long path in a big park with trees · 9 the puppy standing and looking around, worried, ears down
+**Sheet 28: Mia's Little Lamb (3) and The Lost Puppy (1)**
+1 a raspberry bush with red berries and three small music notes floating out of it · 2 a tiny brown guinea pig running out of a raspberry bush · 3 a tiny brown and white guinea pig sitting · 4 Knight jumping back, startled, eyes wide · 5 Mia and Grandma laughing together · 6 Mona walking along a path to a park on a sunny morning, a bright sun in the sky · 7 Mona stopped on the path, one hand behind her ear, listening · 8 Mona tiptoeing towards a big tree, peeking around a bush · 9 Max sitting alone under a big tree
 
-**Sheet 29: the lost puppy (2)**
-1 Riya walking in a park, pointing ahead, surprised · 2 Riya kneeling and gently patting the puppy's head · 3 Riya holding a bowl of water, the puppy drinking from it · 4 close up of the puppy's red collar and round gold tag, with a tiny house drawn on the tag · 5 Riya carrying the puppy in her arms, walking · 6 an Indian family (mother, father and a boy) at the open door of their house, arms open wide · 7 the puppy wagging his tail happily, little motion lines by the tail · 8 the puppy licking Riya's face, Riya giggling · 9 the puppy sleeping happily inside a red dog house
+**Sheet 29: The Lost Puppy (2)**
+1 close up of Max looking scared and hungry, ears down, big sad eyes · 2 Mona kneeling and gently picking Max up in both hands · 3 close up of Max's neck with no collar, Mona's finger pointing at it · 4 Mona hugging Max close and smiling kindly at him · 5 Mona walking towards her house carrying Max in her arms · 6 Max drinking water from a bowl · 7 Max eating a piece of bread · 8 Mona talking to her mom in their home, Max in Mona's arms · 9 Mona's mom smiling
+
+**Sheet 30: The Lost Puppy (3)**
+1 Mona and her mom sticking a poster on a pole in the street, the poster shows a drawing of Max · 2 a man standing at the open front door of Mona's house · 3 the man at the door looking worried · 4 the man smiling happily · 5 the man pointing at Max, surprised and glad · 6 Max running to the man, tail wagging, little motion lines by the tail · 7 the man shaking Mona's hand, thanking her, Max in his other arm · 8 Mona waving goodbye, a little sad · 9 Max happy in the man's arms, walking home together
+
+# Round 5: Maths homework (Practice Revision Worksheet 6)
+
+One sheet. The first 4 drawings are the worksheet's own things (a clock, a carrom board, a pizza slice, a party hat); the other 5 are the examples from her Maths book's Shapes chapter, for later. Paste the normal **style text** (not the character text), then this sheet. Save it as `art\incoming\sheet-31.png`.
+
+**Sheet 31: shapes around us**
+1 a round wall clock with a white face, two black hands and small dots for the hours · 2 a square carrom board seen from straight above, a wooden border, a round pocket in each corner, a few black and white coins in the middle · 3 one slice of pizza seen from above, a triangle, with cheese, red tomato and green pepper bits · 4 a party hat (birthday cap), a cone standing up, with coloured dots and a pom-pom on top · 5 a gold bangle, a thin round ring seen from the front · 6 a brown rectangular doormat seen from above, with a simple border · 7 a toran: a string of small triangle-shaped flags in bright colours, hanging in a row · 8 a closed matchbox lying flat · 9 a battery (AA cell) lying on its side

@@ -102,7 +102,7 @@ const worksheet = [
       id: 'hw-silent-2', icon: '#island', title: 'More quiet letters',
       steps: [
         quiet('write', '#girl-write', [0, 4], 'Yes! The w is quiet, and the e at the end is quiet too. Write starts with the r sound.'),
-        quiet('island', '#island', [2], 'Yes! The s is quiet. Island sounds like eye-land.'),
+        quiet('island', '#island', [1], 'Yes! The s is quiet. Island sounds like eye-land.'),
         quiet('autumn', '#leaf', [5], 'Yes! The n at the end is quiet. Autumn ends with the m sound.'),
         quiet('grave', '#grave', [4], 'Yes! The e at the end is quiet. It is a magic e: it makes the a say its name. Grave!'),
         sayWord('write', '#girl-write'), sayWord('island', '#island'), sayWord('autumn', '#leaf'),

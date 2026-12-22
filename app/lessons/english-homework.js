@@ -44,36 +44,62 @@ const opposite = (word, pic, keys) => ({
   bg: 'paper', scene: [E('pic', pic, 50, 45, 40, { p: 1 })],
 });
 
-// ---------- Q4: Mia's story ----------
-// Every story is told one picture at a time, never all at once: a page shows one picture and Mithu
-// tells what happens in it (Again tells it again, Next turns the page). The question about that
-// picture comes straight after its page, and a wrong first answer hears that page again as the hint.
-const page = (pic, ...lines) => ({
-  type: 'teach', bg: 'paper', scene: [E('pic', pic, 50, 46, 44, { p: 1 })], beats: lines.map((say) => ({ say })),
-});
+// ---------- Stories (Q4 and Q5) ----------
+// A story is told in small pieces, never all at once. Mithu tells one part (a page), sentence by
+// sentence, and the picture changes with almost every piece of a sentence. The question about that part
+// comes straight after its page; a wrong first answer hears that part again as the hint.
+//   line(text, ...pics): one sentence; pics are '#name' (from the start) or [words, '#name'] (shown when
+//   Mithu reaches those words). A plain string keeps the picture already showing.
+const line = (say, ...pics) => ({ say, pics });
+const page = (...beats) => {
+  const bs = beats.map((b) => (typeof b === 'string' ? { say: b } : b));
+  const first = bs.find((b) => b.pics)?.pics[0];
+  return { type: 'teach', bg: 'paper', scene: [E('pic', Array.isArray(first) ? first[1] : first, 50, 46, 46, { p: 1 })], beats: bs };
+};
 const ask = (q, pic, keys, answer, hint) => ({
   type: 'speak', kind: 'answer', skill: 'speak', rid: `mia-${keys[0]}`, label: q, want: answer, keys, answer, hint,
   say: q, bg: 'paper', scene: [E('pic', pic, 50, 45, 40, { p: 1 })],
 });
-// One picture of the story: its page, then the question about it.
-const storyPage = (pic, line, q, keys, answer) => [page(pic, line), ask(q, pic, keys, answer, line)];
 
-// ---------- Q5: telling a story ----------
-// Mithu first tells the whole story picture by picture (pages), then she tells it back one picture at a
-// time in her own words. Her part counts when it is about the story (one of PUPPY_WORDS); otherwise she
-// hears that page again and tries once more, and the second try always counts.
+// The story pictures (sheets 26-29 in PICTURE_PROMPTS.md). Until they are traced, the nearest picture
+// the game already has stands in, so the story can be tried before the art is ready.
+const STORY_ART = false;
+const STAND_IN = {
+  'mia-grandma': 'castle', 'mia-lamb': 'girl-lamb', 'lamb-fleece': 'lamb', 'grandma-teach': 'grandma-songs', 'mia-guitar': 'grandma-songs',
+  'garden-sing': 'grandma-songs', 'grandma-knit': 'grandma-songs', 'grandma-birthday': 'cake', 'mia-write-note': 'girl-write',
+  'mia-wrap-gift': 'gift', 'mia-give-gift': 'gift-note', 'grandma-tired': 'sleeping', 'grandma-sore-hand': 'fist', 'guitar-down': 'grandma-songs',
+  'lay-table': 'plate', 'garden-lunch': 'spaghetti', 'lamb-crumbs': 'lamb', 'mia-shh': 'library', 'whistle-bush': 'leaf',
+  'guinea-pig-run': 'mouse', 'guinea-pig': 'mouse', 'lamb-startled': 'lamb', 'mia-grandma-laugh': 'kid-happy',
+  'puppy-play': 'dog-ball', 'puppy-chase': 'dog-ball', 'puppy-far': 'puppy-lost', 'puppy-look': 'puppy-lost', 'riya-sees': 'friend-helps',
+  'riya-pat': 'friend-helps', 'riya-water': 'bowl', 'collar-tag': 'dog', 'riya-carry': 'happy-ending', 'puppy-family': 'family',
+  'puppy-wag': 'dog', 'puppy-lick': 'happy-ending', 'puppy-sleep': 'happy-ending',
+};
+const P = (name) => `#${STORY_ART ? name : STAND_IN[name] || name}`;
+
+// Q4: "Mia's Little Lamb" from her English book (Ride to Read 1B, chapter 7), word for word.
+const MIA = {
+  castle: line('Mia and her grandmother lived in a huge castle.', P('mia-grandma'), ['a huge castle', '#castle']),
+  knight: line('They had a little lamb and they called him Knight.', '#lamb', ['called him Knight', P('mia-lamb')]),
+  songs: line('Every day, Grandma taught Mia hymns and songs.', P('grandma-teach')),
+  note: line('Mia wrote her a beautiful note, wrapped her a gift and tucked the note on the gift.',
+    P('mia-write-note'), ['wrapped her a gift', P('mia-wrap-gift')], ['tucked the note', '#gift-note']),
+  sore: line('"My knuckles and my thumb are sore from knitting. Let us have lunch."', P('grandma-sore-hand'), ['Let us have lunch', P('lay-table')]),
+  lunch: line('They sat together in the garden having spaghetti and garlic bread for lunch while Knight sat next to them feeding on the crumbs that fell on the grass.',
+    P('garden-lunch'), ['spaghetti', '#spaghetti'], ['garlic bread', '#garlic-bread'], ['while Knight', P('lamb-crumbs')]),
+  guinea: line('Just then, a tiny guinea pig came running out of the raspberry bush.', P('guinea-pig-run')),
+};
+
+// Q5: the worksheet gives only "a lost puppy, a helpful friend, a happy ending", so Mithu tells a
+// short story first, part by part, and after each part she tells that part back in her own words.
+// Her part counts when it is about the story (one of PUPPY_WORDS); otherwise she hears the part again
+// and tries once more, and the second try always counts.
 const PUPPY_WORDS = ['puppy', 'dog', 'doggy', 'pup', 'lost', 'cry', 'cried', 'crying', 'sad', 'park', 'tree', 'alone',
-  'home', 'house', 'mia', 'girl', 'friend', 'help', 'helped', 'found', 'find', 'happy', 'hug', 'hugged', 'family',
-  'tail', 'collar', 'took', 'mother', 'mummy'];
+  'home', 'house', 'riya', 'girl', 'friend', 'help', 'helped', 'found', 'find', 'happy', 'hug', 'hugged', 'family',
+  'tail', 'collar', 'tag', 'took', 'carried', 'ball', 'water', 'licked', 'mother', 'mummy'];
 const tell = (part, say, pic, hint) => ({
   type: 'speak', kind: 'tell', skill: 'story', rid: `story-${part}`, label: `story: ${part}`, part, keys: PUPPY_WORDS, hint,
   say, bg: 'paper', scene: [E('pic', pic, 50, 45, 42, { p: 1 })],
 });
-const PUPPY = {
-  begin: 'The beginning. One day, a little puppy got lost in the park. He sat under a big tree and cried.',
-  middle: 'The middle. A kind girl called Mia saw the puppy. She patted him and read his collar. It said where he lived!',
-  end: 'The end. Mia took the puppy back to his home. He wagged his tail and licked her face. Everyone was happy!',
-};
 
 // Speaking practice with pictures the game already has; it can be played before the worksheet's own
 // pictures (sheets 22-25) are made.
@@ -157,31 +183,55 @@ const worksheet = [
       ],
     },
     {
-      id: 'hw-mia', icon: '#castle', title: "Mia's story",
+      id: 'hw-mia', icon: '#castle', title: "Mia's Little Lamb",
       steps: [
-        page('#castle', 'Listen to the story of Mia and her grandmother.', 'Mia and her grandmother lived in a huge castle.'),
-        ask('Where did Mia and her grandmother live?', '#castle', ['castle', 'palace'], 'They lived in a huge castle.', 'Mia and her grandmother lived in a huge castle.'),
-        ...storyPage('#girl-lamb', 'Mia had a little lamb called Knight. He had a beautiful white fleece.',
-          "What was the name of Mia's little lamb?", ['knight', 'night', 'nite'], "The lamb's name was Knight."),
-        ...storyPage('#grandma-songs', 'Every day, Grandma taught Mia hymns and songs, and Mia played the guitar.',
-          'What did Grandma teach Mia every day?', ['song', 'songs', 'hymn', 'hymns', 'sing', 'singing', 'music', 'guitar'], 'Grandma taught Mia hymns and songs.'),
-        ...storyPage('#gift-note', "On Grandma's birthday, Mia wrote her a beautiful note, wrapped a gift, and tucked the note on the gift.",
-          "What did Mia do for Grandma's birthday?", ['note', 'gift', 'card', 'present', 'letter', 'wrote', 'wrapped'], 'Mia wrote Grandma a note and gave her a gift.'),
-        ...storyPage('#spaghetti', 'Then they had spaghetti and garlic bread for lunch, in the garden.',
-          'What did Mia and Grandma have for lunch?', ['spaghetti', 'pasta', 'noodles', 'garlic bread', 'bread'], 'They had spaghetti and garlic bread.'),
+        page(line('This story is from your English book. It is called Mia\'s Little Lamb.', '#book-open'), MIA.castle),
+        ask('Where did Mia and her grandmother live?', '#castle', ['castle', 'palace'], 'They lived in a huge castle.', MIA.castle.say),
+
+        page(MIA.knight, line('Knight had a beautiful white fleece.', P('lamb-fleece'))),
+        ask("What was the name of Mia's little lamb?", P('mia-lamb'), ['knight', 'night', 'nite'], "The lamb's name was Knight.", MIA.knight.say),
+
+        page(MIA.songs, line('Mia played the guitar.', P('mia-guitar')),
+          line("They sat together in the garden singing songs to the rhythm of Mia's guitar, while grandma knitted.", P('garden-sing'), ['while grandma knitted', P('grandma-knit')])),
+        ask('What did Grandma teach Mia every day?', P('grandma-teach'), ['song', 'songs', 'hymn', 'hymns', 'sing', 'singing', 'music', 'guitar'], 'Grandma taught Mia hymns and songs.', MIA.songs.say),
+
+        page(line("It was Grandma's birthday.", P('grandma-birthday')), MIA.note),
+        ask("What did Mia do for Grandma's birthday?", P('mia-give-gift'), ['note', 'gift', 'card', 'present', 'letter', 'wrote', 'wrapped'], 'Mia wrote Grandma a note and gave her a gift.', MIA.note.say),
+
+        page(line('After spending hours in the garden, Grandma said, "I am tired now."', P('grandma-knit'), ['I am tired', P('grandma-tired')]), MIA.sore),
+        ask('Why did Grandma stop knitting?', P('grandma-sore-hand'), ['tired', 'sore', 'knuckles', 'knuckle', 'thumb', 'hurt', 'hurting', 'pain', 'paining', 'lunch'],
+          'Grandma was tired. Her knuckles and her thumb were sore.', MIA.sore.say),
+
+        page(line('Mia stopped playing the guitar.', P('guitar-down')), line('Mia helped grandma lay the lunch table.', P('lay-table')), MIA.lunch),
+        ask('What did Mia and Grandma have for lunch?', '#spaghetti', ['spaghetti', 'pasta', 'noodles', 'garlic bread', 'bread'], 'They had spaghetti and garlic bread.', MIA.lunch.say),
+
+        page(line('She said, "Shh, listen, Grandma, what\'s that sound?"', P('mia-shh')), line('They heard a tiny whistle.', P('whistle-bush')),
+          MIA.guinea, line('Knight was startled.', P('lamb-startled')), line('Mia and Grandma laughed.', P('mia-grandma-laugh'))),
+        ask('What came running out of the raspberry bush?', P('guinea-pig'), ['guinea pig', 'guinea', 'pig'], 'A tiny guinea pig came running out of the bush.', MIA.guinea.say),
       ],
     },
     {
       id: 'hw-story', icon: '#puppy-lost', title: 'Tell a story',
       steps: [
-        // Mithu tells the story, one picture per page ...
-        page('#puppy-lost', 'Listen to my story about a lost puppy. A story has a beginning, a middle and an end.', PUPPY.begin),
-        page('#friend-helps', PUPPY.middle),
-        page('#happy-ending', PUPPY.end),
-        // ... then she tells it back, one picture at a time.
-        tell('beginning', 'Now it is your turn! Tell me the story in your own words. What happens at the beginning?', '#puppy-lost', PUPPY.begin),
-        tell('middle', 'What happens in the middle? Who helps the puppy?', '#friend-helps', PUPPY.middle),
-        tell('end', 'How does the story end?', '#happy-ending', PUPPY.end),
+        // Part by part: Mithu tells a part, then she tells that part back.
+        page(line('Listen to my story about a lost puppy. A story has a beginning, a middle and an end.', P('puppy-play')),
+          line('The beginning. One day, a little puppy was playing in the park.', P('puppy-play')),
+          line('He ran after a red ball, far, far away.', P('puppy-chase'), ['far, far away', P('puppy-far')]),
+          line('He looked around. Where was his home?', P('puppy-look')),
+          line('The puppy was lost. He sat under a big tree and cried.', '#puppy-lost')),
+        tell('beginning', 'Now you tell me! What happened at the beginning?', '#puppy-lost', 'The puppy ran after his ball and got lost. He sat under a tree and cried.'),
+
+        page(line('The middle. A kind girl called Riya saw the puppy.', P('riya-sees')),
+          line('She sat down and patted him gently.', '#friend-helps', ['patted him', P('riya-pat')]),
+          line('She gave him some water.', P('riya-water')),
+          line('Then she looked at his collar. The tag showed where he lived!', P('collar-tag'))),
+        tell('middle', 'Your turn! What happened in the middle? Who helped the puppy?', '#friend-helps', 'Riya found the puppy. She patted him, gave him water and looked at his tag.'),
+
+        page(line('The end. Riya carried the puppy back to his home.', P('riya-carry')),
+          line('His family ran out to meet him.', P('puppy-family')),
+          line("The puppy wagged his tail and licked Riya's face.", P('puppy-wag'), ['licked', P('puppy-lick')]),
+          line('Everyone was happy! That night, he slept in his little red house.', '#happy-ending', ['That night', P('puppy-sleep')])),
+        tell('end', 'Your turn! How did the story end?', '#happy-ending', 'Riya took the puppy home. His family was so happy!'),
         {
           type: 'story', title: 'The lost puppy', say: 'Here is your story! Papa and Mummy can read it too.',
           parts: [{ key: 'beginning', label: 'Beginning:', pic: '#puppy-lost' }, { key: 'middle', label: 'Middle:', pic: '#friend-helps' }, { key: 'end', label: 'End:', pic: '#happy-ending' }],

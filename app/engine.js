@@ -109,6 +109,9 @@ document.addEventListener('pointerdown', () => {
 }, true);
 
 let current = null; // { finish } of the sentence now playing
+// When the sentence being said began to sound, and how long its recording is (0: not known), so
+// pictures can change in step with it. null until it sounds (a recording may still be on its way).
+let sounding = null;
 export function stopSpeech() {
   letterNo++; // letter sounds still waiting are dropped too
   hush();
@@ -151,7 +154,12 @@ function playFile(file) {
     };
     current = me;
     let started = false;
-    player.onplaying = () => { if (!started) { started = true; me.startedAt = performance.now(); } };
+    player.onplaying = () => {
+      if (started) return;
+      started = true;
+      me.startedAt = performance.now();
+      sounding = { at: me.startedAt, ms: Number.isFinite(player.duration) && player.duration > 0 ? player.duration * 1000 : 0 };
+    };
     player.onended = () => me.finish(true);
     player.onerror = () => {
       vlog({ ev: 'audio-error', file, code: player.error?.code });
@@ -201,6 +209,7 @@ export async function say(text, isLetter = false) {
   if (window.__fast) return;
   if (!isLetter) letterNo++;
   hush();
+  sounding = null;
   const no = ++sayNo;
   const t0 = performance.now();
   let file = voiceMap?.[key];
@@ -244,6 +253,7 @@ function browserSay(text) {
     const finish = () => { if (!done) { done = true; resolve(); } };
     u.onend = finish;
     u.onerror = finish;
+    u.onstart = () => { sounding = { at: performance.now(), ms: 0 }; };
     setTimeout(finish, 1500 + text.length * 80);
     speechSynthesis.speak(u);
   });
@@ -750,6 +760,27 @@ export async function playUnit(root, unit, ctx) {
     });
   }
 
+  // A story sentence can change the main picture ('pic') several times while it is spoken: beat.pics
+  // lists '#name' (shown from the start) or [words, '#name'] (shown when the voice reaches those words).
+  // The moment is guessed from where the words sit in the sentence and how long the recording is,
+  // counted from when the voice really starts (not while a recording is still on its way).
+  function picsAlong(beat, gone) {
+    const text = beat.say;
+    const cues = beat.pics.map((p) => (Array.isArray(p) ? { at: Math.max(0, text.indexOf(p[0])) / text.length, e: p[1] } : { at: 0, e: p }));
+    let k = 0;
+    let stop = false;
+    const show = (f) => { while (k < cues.length && f >= cues[k].at) update('pic', { e: cues[k++].e }); };
+    const tick = () => {
+      if (stop || gone()) return;
+      const s = sounding;
+      if (s) show((performance.now() - s.at) / (s.ms || text.length * 75));
+      if (k < cues.length) requestAnimationFrame(tick);
+    };
+    show(0);
+    requestAnimationFrame(tick);
+    return { done: () => { stop = true; if (!gone()) show(1); } };
+  }
+
   // ----- step types -----
   async function teach(step) {
     const g = me.gen;
@@ -768,7 +799,9 @@ export async function playUnit(root, unit, ctx) {
           if (beat.set) setTimeout(() => !me.stopped && no === `${sceneNo}:${labelNo}` && label(beat.label), 900);
           else label(beat.label);
         }
+        const along = beat.pics ? picsAlong(beat, gone) : null;
         await waitFor(talk(beat.say));
+        along?.done();
         await waitFor(sleep(beat.wait ?? 450));
       }
       if (gone() || step.auto) return;

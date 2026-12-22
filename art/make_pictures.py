@@ -42,6 +42,10 @@ SHEETS = {
     23: "library door-narrow floor-clean clown snake snowman rocket snail kid-happy",
     24: "kid-sad night arrow-up arrow-down rain dry-land dog-muddy grass-short book-closed",
     25: "grandma-songs gift-note spaghetti garlic-bread puppy-lost friend-helps happy-ending girl-lamb book-open",
+    26: "mia-grandma mia-lamb lamb-fleece grandma-teach mia-guitar garden-sing grandma-knit grandma-birthday mia-write-note",
+    27: "mia-wrap-gift mia-give-gift grandma-tired grandma-sore-hand guitar-down lay-table garden-lunch lamb-crumbs mia-shh",
+    28: "whistle-bush guinea-pig-run guinea-pig lamb-startled mia-grandma-laugh puppy-play puppy-chase puppy-far puppy-look",
+    29: "riya-sees riya-pat riya-water collar-tag riya-carry puppy-family puppy-wag puppy-lick puppy-sleep",
 }
 SIZE = 360  # pictures are traced at this size (longest side)
 CONFIG = vtracer.Config(filter_speckle=6, color_precision=6, layer_difference=24, corner_threshold=60,

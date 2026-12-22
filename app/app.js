@@ -264,7 +264,8 @@ function extraRef(i, id) {
   if (!isl || !(EXTRAS[isl.subject] || []).some((x) => x.id === id)) return null;
   return { isl, key: lessonKey(isl.subject, id), home: `#/x/${i}/${id}`, play: (u) => `#/xplay/${i}/${id}/${u}` };
 }
-const unitOpen = (lesson, key, u) => u === 0 || !!lessonStars[key]?.[lesson.units[u - 1].id];
+// Children open the adventures one after another; the parent (admin) can open every one to check it.
+const unitOpen = (lesson, key, u) => profile?.role === 'admin' || u === 0 || !!lessonStars[key]?.[lesson.units[u - 1].id];
 
 async function renderChapter(ref) {
   const lesson = ref && await loadLesson(ref.key);

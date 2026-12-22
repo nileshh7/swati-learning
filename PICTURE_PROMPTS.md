@@ -132,3 +132,32 @@ Same chat and the same style text as before. Save as `art\incoming\sheet-22.png`
 
 **Sheet 25: Mia's story and the lost puppy**
 1 an Indian grandmother with glasses holding an open songbook, a girl beside her playing a small guitar, music notes in the air · 2 a pink gift box with a green ribbon and a small white card with a red heart tucked on top · 3 a plate of spaghetti with red tomato sauce · 4 two slices of garlic bread on a small plate · 5 a small sad lost puppy sitting alone under a tree, looking around · 6 a kind girl kneeling and gently holding out her hand to a small puppy · 7 a girl hugging a happy puppy in front of a red dog house, little hearts above them · 8 a girl hugging a fluffy white lamb · 9 an open book
+
+# Round 4: the two stories, in small pieces
+
+Mithu now tells each story in small pieces, and the picture changes with almost every piece. These 36 drawings are for "Mia's Little Lamb" (from the English book *Ride to Read 1B*, chapter 7) and the lost-puppy story. Use the same chat as before. Save the sheets as `art\incoming\sheet-26.png` … `sheet-29.png`.
+
+For these four sheets, paste the **style text** and then this **character text**, then the lines for the sheet. If a character starts to look different, paste the character text again.
+
+```
+For these sheets, each cell is one small scene (not one object), with only the characters named in it.
+The same characters appear in many cells. Draw them exactly the same way every time:
+- Mia: an Indian girl about 7 years old, shoulder-length straight black hair, a pink dress.
+- Grandma: an Indian grandmother, grey hair in a bun, round glasses, a purple dress and a light blue shawl.
+- Knight: a small fluffy white lamb.
+- Riya: an Indian girl, two long black plaits tied with red ribbons, a yellow T-shirt and a pink skirt.
+- The puppy: a small brown and white puppy with floppy brown ears, a red collar and a round gold tag.
+No speech bubbles, no text.
+```
+
+**Sheet 26: Mia's Little Lamb (1)**
+1 Mia and Grandma standing side by side, smiling and waving · 2 Mia hugging Knight · 3 close up of a hand gently stroking Knight's thick curly white fleece · 4 Grandma sitting with an open songbook, teaching Mia, who stands beside her singing · 5 Mia sitting on a stool playing a brown guitar · 6 Mia and Grandma sitting together in a garden, Mia playing the guitar and both singing, music notes in the air · 7 Grandma sitting on a garden chair knitting a yellow scarf with two knitting needles and a ball of wool · 8 Grandma smiling behind a birthday cake with candles · 9 Mia sitting at a small table writing on a card with a pencil
+
+**Sheet 27: Mia's Little Lamb (2)**
+1 Mia wrapping a box in pink gift paper, a roll of green ribbon beside her · 2 Mia giving a wrapped gift to Grandma, Grandma delighted · 3 Grandma yawning on her garden chair, tired, the knitting on her lap · 4 Grandma rubbing the knuckles and thumb of one hand, they hurt a little · 5 Mia leaning her guitar against a chair · 6 Mia and Grandma laying a garden table with plates and forks · 7 Mia and Grandma eating lunch at a table in the garden, plates of spaghetti · 8 Knight eating crumbs on the grass under a table · 9 Mia with one finger on her lips and the other hand behind her ear, listening
+
+**Sheet 28: Mia's Little Lamb (3) and the lost puppy (1)**
+1 a raspberry bush with red berries and three small music notes floating out of it · 2 a tiny brown guinea pig running out of a raspberry bush · 3 a tiny brown and white guinea pig sitting · 4 Knight jumping back, startled, eyes wide · 5 Mia and Grandma laughing together · 6 the puppy playing on the grass with a red ball · 7 the puppy running fast after a rolling red ball · 8 the puppy very small and far away on a long path in a big park with trees · 9 the puppy standing and looking around, worried, ears down
+
+**Sheet 29: the lost puppy (2)**
+1 Riya walking in a park, pointing ahead, surprised · 2 Riya kneeling and gently patting the puppy's head · 3 Riya holding a bowl of water, the puppy drinking from it · 4 close up of the puppy's red collar and round gold tag, with a tiny house drawn on the tag · 5 Riya carrying the puppy in her arms, walking · 6 an Indian family (mother, father and a boy) at the open door of their house, arms open wide · 7 the puppy wagging his tail happily, little motion lines by the tail · 8 the puppy licking Riya's face, Riya giggling · 9 the puppy sleeping happily inside a red dog house

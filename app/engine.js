@@ -140,7 +140,9 @@ export function sayLetter(text, onStart) {
   }).catch(() => {});
   return letterQ;
 }
-function playFile(file) {
+// Story sentences are played a little slower (the pitch stays the same), so a small child can follow.
+export const STORY_RATE = 0.85;
+function playFile(file, rate = 1) {
   return new Promise((resolve, reject) => {
     let done = false;
     const me = {
@@ -158,7 +160,7 @@ function playFile(file) {
       if (started) return;
       started = true;
       me.startedAt = performance.now();
-      sounding = { at: me.startedAt, ms: Number.isFinite(player.duration) && player.duration > 0 ? player.duration * 1000 : 0 };
+      sounding = { at: me.startedAt, ms: Number.isFinite(player.duration) && player.duration > 0 ? (player.duration * 1000) / rate : 0, rate };
     };
     player.onended = () => me.finish(true);
     player.onerror = () => {
@@ -166,9 +168,13 @@ function playFile(file) {
       loadVoices(); // finds out whether the login has ended
       me.finish(false);
     };
+    // A new src puts playbackRate back to defaultPlaybackRate, so both are set, around it.
+    player.defaultPlaybackRate = rate;
     player.src = `voice/${file}`;
+    player.playbackRate = rate;
+    player.preservesPitch = player.webkitPreservesPitch = player.mozPreservesPitch = true;
     setTimeout(() => { if (!started && !done) { vlog({ ev: 'no-start', file }); me.finish(false); } }, 4000);
-    setTimeout(() => me.finish(true), 20000);
+    setTimeout(() => me.finish(true), 20000 / rate);
     player.play().catch((e) => {
       if (e?.name === 'AbortError') return; // replaced by the next sentence
       vlog({ ev: 'play-refused', file, err: e?.name });
@@ -202,7 +208,7 @@ function tapToHear() {
 }
 
 let sayNo = 0;
-export async function say(text, isLetter = false) {
+export async function say(text, isLetter = false, rate = 1) {
   if (!text) return;
   const key = forCloud(text);
   if (window.__collect) { window.__said.add(key); return; }
@@ -223,9 +229,9 @@ export async function say(text, isLetter = false) {
   if (file) {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const info = await playFile(file);
+        const info = await playFile(file, rate);
         const startMs = info.startedAt ? Math.round(info.startedAt - t0) : null;
-        vlog({ ev: 'played', src: source, delayMs: startMs, lengthMs: info.startedAt ? Math.round(performance.now() - info.startedAt) : null, text: key.slice(0, 60) });
+        vlog({ ev: 'played', src: source, delayMs: startMs, lengthMs: info.startedAt ? Math.round(performance.now() - info.startedAt) : null, ...(rate !== 1 ? { rate } : {}), text: key.slice(0, 60) });
         return;
       } catch (why) {
         if (no !== sayNo) return;
@@ -236,16 +242,16 @@ export async function say(text, isLetter = false) {
     }
   }
   vlog({ ev: 'robot', delayMs: Math.round(performance.now() - t0), text: key.slice(0, 60) });
-  await browserSay(text);
+  await browserSay(text, rate);
 }
 
-function browserSay(text) {
+function browserSay(text, rate = 1) {
   if (!('speechSynthesis' in window)) return Promise.resolve();
   return new Promise((resolve) => {
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'en-IN';
-    u.rate = 0.88;
+    u.rate = 0.88 * rate;
     u.pitch = 1.15;
     const v = findVoice();
     if (v) u.voice = v;
@@ -253,8 +259,8 @@ function browserSay(text) {
     const finish = () => { if (!done) { done = true; resolve(); } };
     u.onend = finish;
     u.onerror = finish;
-    u.onstart = () => { sounding = { at: performance.now(), ms: 0 }; };
-    setTimeout(finish, 1500 + text.length * 80);
+    u.onstart = () => { sounding = { at: performance.now(), ms: 0, rate }; };
+    setTimeout(finish, 1500 + (text.length * 80) / rate);
     speechSynthesis.speak(u);
   });
 }
@@ -518,19 +524,22 @@ export async function playUnit(root, unit, ctx) {
     const im = $('.buddy img');
     if (im && im.dataset.pose !== pose) { im.src = `pictures/${MASCOT[pose]}.svg`; im.dataset.pose = pose; }
   };
-  const talk = async (text, withPic) => {
+  // rate: STORY_RATE for a story sentence (the replay button says it again at the same pace).
+  let promptRate = 1;
+  const talk = async (text, withPic, rate = 1) => {
     prompt = text;
+    promptRate = rate;
     const shown = hidden && text === hidden.say ? hidden.show : text;
     $('.prompt').innerHTML = (withPic ? pic(withPic, 'pic hint-pic') : '') + shown.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]).replace(/\s*🔊\s*$/, ` ${ic('speaker', 'hint')}`);
     $('.buddy').classList.add('speaking');
     speaking = true;
     showPose();
-    await say(text);
+    await say(text, false, rate);
     speaking = false;
     showPose();
     $('.buddy').classList.remove('speaking');
   };
-  $('.replay').onclick = () => talk(prompt);
+  $('.replay').onclick = () => talk(prompt, null, promptRate);
   // The buddy jumps for a right answer and tilts its head for a wrong one.
   const buddyDo = (cls) => {
     reactPose = cls === 'cheer' ? 'cheer' : 'oops';
@@ -773,7 +782,7 @@ export async function playUnit(root, unit, ctx) {
     const tick = () => {
       if (stop || gone()) return;
       const s = sounding;
-      if (s) show((performance.now() - s.at) / (s.ms || text.length * 75));
+      if (s) show((performance.now() - s.at) / (s.ms || (text.length * 75) / (s.rate || 1)));
       if (k < cues.length) requestAnimationFrame(tick);
     };
     show(0);
@@ -782,9 +791,12 @@ export async function playUnit(root, unit, ctx) {
   }
 
   // ----- step types -----
+  // A story page (step.story) is read slower, with a longer quiet moment after each sentence.
   async function teach(step) {
     const g = me.gen;
     const gone = () => me.stopped || g !== me.gen;
+    const rate = step.story ? STORY_RATE : 1;
+    const pause = step.story ? 1000 : 450;
     for (;;) {
       scene(step.scene, step.bg);
       actions.innerHTML = '';
@@ -800,9 +812,9 @@ export async function playUnit(root, unit, ctx) {
           else label(beat.label);
         }
         const along = beat.pics ? picsAlong(beat, gone) : null;
-        await waitFor(talk(beat.say));
+        await waitFor(talk(beat.say, null, rate));
         along?.done();
-        await waitFor(sleep(beat.wait ?? 450));
+        await waitFor(sleep(beat.wait ?? pause));
       }
       if (gone() || step.auto) return;
       const choice = await waitFor(buttons([[`${ic('again')} Again`, 'again', 'btn-soft'], [`Next ${ic('play')}`, 'next']]));
@@ -1002,6 +1014,7 @@ export async function playUnit(root, unit, ctx) {
             b.classList.add('right');
             buddyDo('cheer');
             burstAt(b, 10);
+            if (step.after?.say) await talk(step.after.say);
             await talk(praise());
             resolve();
             return;
@@ -1874,7 +1887,7 @@ export async function playUnit(root, unit, ctx) {
         }
         // She may press again at once; Mithu's help stops when she does.
         // A story question, or her telling of a story part, with a hint hears that story page again.
-        if (step.kind === 'read') { await talk(SPEAK_SAY.again); if (!gone() && state === 'idle') await talk(step.text); } else if (step.hint) { await talk(SPEAK_SAY.hearAgain); if (!gone() && state === 'idle') await talk(step.hint); } else talk(step.kind === 'answer' ? SPEAK_SAY.againAnswer : SPEAK_SAY.more);
+        if (step.kind === 'read') { await talk(SPEAK_SAY.again); if (!gone() && state === 'idle') await talk(step.text); } else if (step.hint) { await talk(SPEAK_SAY.hearAgain); if (!gone() && state === 'idle') await talk(step.hint, null, step.storyHint ? STORY_RATE : 1); } else talk(step.kind === 'answer' ? SPEAK_SAY.againAnswer : SPEAK_SAY.more);
       };
     });
   }

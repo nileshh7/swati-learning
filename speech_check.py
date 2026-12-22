@@ -122,7 +122,10 @@ def _fits(texts, ask):
     for the other listeners. A loose check: the app compares properly afterwards."""
     said = " ".join(texts).lower()
     words = re.findall(r"[a-z']+", said)
-    near = lambda w: w in words or any(difflib.SequenceMatcher(None, w, x).ratio() >= 0.75 for x in words)
+    # Close spelling alone is not enough: "gold" is 75% like "cold" but starts with another sound, and
+    # returning it at once (before a listener that heard "cold") turned her right answer wrong.
+    start = lambda w: re.sub(r"^(?:k(?=n)|w(?=r)|g(?=n))", "", w)[:1]
+    near = lambda w: w in words or any(start(w) == start(x) and difflib.SequenceMatcher(None, w, x).ratio() >= 0.75 for x in words)
     if ask.get("kind") == "read" and ask.get("text"):
         return all(near(w) for w in re.findall(r"[a-z']+", str(ask["text"]).lower()))
     if ask.get("kind") == "answer" and isinstance(ask.get("keys"), list):

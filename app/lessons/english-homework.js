@@ -45,10 +45,18 @@ const opposite = (word, pic, keys) => ({
 });
 
 // ---------- Q4: Mia's story ----------
-const ask = (q, pic, keys, answer) => ({
-  type: 'speak', kind: 'answer', skill: 'speak', rid: `mia-${keys[0]}`, label: q, want: answer, keys, answer,
+// Every story is told one picture at a time, never all at once: a page shows one picture and Mithu
+// tells what happens in it (Again tells it again, Next turns the page). The question about that
+// picture comes straight after its page, and a wrong first answer hears that page again as the hint.
+const page = (pic, ...lines) => ({
+  type: 'teach', bg: 'paper', scene: [E('pic', pic, 50, 46, 44, { p: 1 })], beats: lines.map((say) => ({ say })),
+});
+const ask = (q, pic, keys, answer, hint) => ({
+  type: 'speak', kind: 'answer', skill: 'speak', rid: `mia-${keys[0]}`, label: q, want: answer, keys, answer, hint,
   say: q, bg: 'paper', scene: [E('pic', pic, 50, 45, 40, { p: 1 })],
 });
+// One picture of the story: its page, then the question about it.
+const storyPage = (pic, line, q, keys, answer) => [page(pic, line), ask(q, pic, keys, answer, line)];
 
 // ---------- Q5: telling a story ----------
 const tell = (part, say, pic) => ({
@@ -140,24 +148,16 @@ const worksheet = [
     {
       id: 'hw-mia', icon: '#castle', title: "Mia's story",
       steps: [
-        {
-          type: 'teach', bg: 'paper',
-          scene: [E('pic', '#castle', 50, 46, 44, { p: 1 })],
-          beats: [
-            { say: 'Listen to the story of Mia and her grandmother.' },
-            { say: 'Mia and her grandmother lived in a huge castle.' },
-            { set: { pic: { e: '#girl-lamb' } }, say: 'Mia had a little lamb called Knight. He had a beautiful white fleece.' },
-            { set: { pic: { e: '#grandma-songs' } }, say: 'Every day, Grandma taught Mia hymns and songs, and Mia played the guitar.' },
-            { set: { pic: { e: '#gift-note' } }, say: "On Grandma's birthday, Mia wrote her a beautiful note, wrapped a gift, and tucked the note on the gift." },
-            { set: { pic: { e: '#spaghetti' } }, say: 'Then they had spaghetti and garlic bread for lunch, in the garden.' },
-            { say: 'Now answer my questions! Tap the microphone and tell me.' },
-          ],
-        },
-        ask('Where did Mia and her grandmother live?', '#castle', ['castle', 'palace'], 'They lived in a huge castle.'),
-        ask("What was the name of Mia's little lamb?", '#girl-lamb', ['knight', 'night', 'nite'], "The lamb's name was Knight."),
-        ask('What did Grandma teach Mia every day?', '#grandma-songs', ['song', 'songs', 'hymn', 'hymns', 'sing', 'singing', 'music', 'guitar'], 'Grandma taught Mia hymns and songs.'),
-        ask("What did Mia do for Grandma's birthday?", '#gift-note', ['note', 'gift', 'card', 'present', 'letter', 'wrote', 'wrapped'], 'Mia wrote Grandma a note and gave her a gift.'),
-        ask('What did Mia and Grandma have for lunch?', '#spaghetti', ['spaghetti', 'pasta', 'noodles', 'garlic bread', 'bread'], 'They had spaghetti and garlic bread.'),
+        page('#castle', 'Listen to the story of Mia and her grandmother.', 'Mia and her grandmother lived in a huge castle.'),
+        ask('Where did Mia and her grandmother live?', '#castle', ['castle', 'palace'], 'They lived in a huge castle.', 'Mia and her grandmother lived in a huge castle.'),
+        ...storyPage('#girl-lamb', 'Mia had a little lamb called Knight. He had a beautiful white fleece.',
+          "What was the name of Mia's little lamb?", ['knight', 'night', 'nite'], "The lamb's name was Knight."),
+        ...storyPage('#grandma-songs', 'Every day, Grandma taught Mia hymns and songs, and Mia played the guitar.',
+          'What did Grandma teach Mia every day?', ['song', 'songs', 'hymn', 'hymns', 'sing', 'singing', 'music', 'guitar'], 'Grandma taught Mia hymns and songs.'),
+        ...storyPage('#gift-note', "On Grandma's birthday, Mia wrote her a beautiful note, wrapped a gift, and tucked the note on the gift.",
+          "What did Mia do for Grandma's birthday?", ['note', 'gift', 'card', 'present', 'letter', 'wrote', 'wrapped'], 'Mia wrote Grandma a note and gave her a gift.'),
+        ...storyPage('#spaghetti', 'Then they had spaghetti and garlic bread for lunch, in the garden.',
+          'What did Mia and Grandma have for lunch?', ['spaghetti', 'pasta', 'noodles', 'garlic bread', 'bread'], 'They had spaghetti and garlic bread.'),
       ],
     },
     {
@@ -168,9 +168,9 @@ const worksheet = [
           scene: [E('pic', '#puppy-lost', 50, 46, 44, { p: 1 })],
           beats: [
             { say: 'Let us make a story together! A story has a beginning, a middle and an end.' },
-            { say: 'Our story is about a lost puppy,' },
-            { set: { pic: { e: '#friend-helps' } }, say: 'a helpful friend,' },
-            { set: { pic: { e: '#happy-ending' } }, say: 'and a happy ending!' },
+            { say: 'Our story is about a lost puppy,', wait: 900 },
+            { set: { pic: { e: '#friend-helps' } }, say: 'a helpful friend,', wait: 900 },
+            { set: { pic: { e: '#happy-ending' } }, say: 'and a happy ending!', wait: 900 },
           ],
         },
         tell('beginning', 'How does your story begin? Tell me about the lost puppy!', '#puppy-lost'),
@@ -178,8 +178,7 @@ const worksheet = [
         tell('end', 'How does your story end? Make it happy!', '#happy-ending'),
         {
           type: 'story', title: 'The lost puppy', say: 'Here is your story! Papa and Mummy can read it too.',
-          scene: [E('pic', '#happy-ending', 50, 45, 40, { p: 1 })],
-          parts: [{ key: 'beginning', label: 'Beginning:' }, { key: 'middle', label: 'Middle:' }, { key: 'end', label: 'End:' }],
+          parts: [{ key: 'beginning', label: 'Beginning:', pic: '#puppy-lost' }, { key: 'middle', label: 'Middle:', pic: '#friend-helps' }, { key: 'end', label: 'End:', pic: '#happy-ending' }],
         },
         { type: 'mission', emoji: '📝', say: 'Mission! Write the first sentence of your story in your notebook.' },
       ],

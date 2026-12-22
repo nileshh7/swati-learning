@@ -409,6 +409,7 @@ const SPEAK_SAY = {
   offline: 'I cannot listen right now. Let us go on!',
   again: 'Almost! Listen, then say it again.',
   againAnswer: 'Good try! Think about the story and try again.',
+  hearAgain: 'Good try! Listen to that part again.',
   listen: 'Listen!',
   goOn: 'Good try! Let us go on.',
   idea: 'What a lovely idea!',
@@ -601,7 +602,14 @@ export async function playUnit(root, unit, ctx) {
   const update = (id, change) => {
     const entry = items[id];
     if (!entry) return;
+    const newPic = entry.it.e && change.e && change.e !== entry.it.e;
     Object.assign(entry.it, change);
+    if (newPic) { // a new picture (a story turning its page) pops in like a new thing
+      entry.el.innerHTML = pic(entry.it.e);
+      entry.el.classList.remove('enter');
+      void entry.el.offsetWidth;
+      entry.el.classList.add('enter');
+    }
     if (!entry.it.e && RERENDER_KEYS.some((k) => k in change)) entry.el.innerHTML = SHAPES[entry.it.shape]?.(entry.it) ?? '';
     place(id);
   };
@@ -1808,22 +1816,30 @@ export async function playUnit(root, unit, ctx) {
           return;
         }
         // She may press again at once; Mithu's help stops when she does.
-        if (step.kind === 'read') { await talk(SPEAK_SAY.again); if (!gone() && state === 'idle') await talk(step.text); } else talk(step.kind === 'answer' ? SPEAK_SAY.againAnswer : SPEAK_SAY.more);
+        // An answer with a hint (a story question) hears its story page again.
+        if (step.kind === 'read') { await talk(SPEAK_SAY.again); if (!gone() && state === 'idle') await talk(step.text); } else if (step.kind === 'answer' && step.hint) { await talk(SPEAK_SAY.hearAgain); if (!gone() && state === 'idle') await talk(step.hint); } else talk(step.kind === 'answer' ? SPEAK_SAY.againAnswer : SPEAK_SAY.more);
       };
     });
   }
 
-  // Her story, as she told it in the 'tell' steps before (step.parts: [{ key, label }]).
+  // Her story, as she told it in the 'tell' steps before (step.parts: [{ key, label, pic }]), written
+  // on the big page picture by picture: each part she told sits next to its picture. A long story
+  // scrolls inside the page, so the Next button always stays in view.
   function story(step) {
     return new Promise((resolve) => {
-      scene(step.scene || [], step.bg || 'paper');
+      scene([], step.bg || 'paper');
       const html = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
       const told = step.parts.map((p) => ({ ...p, text: me.story?.[p.key] || '' })).filter((p) => p.text);
-      actions.innerHTML = `<div class="story-card"><h3>${html(step.title || 'My story')}</h3>${told.map((p) => `<p><b>${html(p.label)}</b> ${html(p.text)}</p>`).join('') || '<p>…</p>'}</div>`;
+      const part = (p) => `<p class="story-part">${p.pic ? `<span class="story-pic">${pic(p.pic)}</span>` : ''}<span><b>${html(p.label)}</b> ${html(p.text)}</span></p>`;
+      const book = document.createElement('div');
+      book.className = 'story-book';
+      book.innerHTML = `<h3>${html(step.title || 'My story')}</h3>${told.map(part).join('') || '<p>…</p>'}`;
+      stage.appendChild(book);
+      actions.innerHTML = '';
       me.first = told.map((p) => p.text).join(' ');
       vlog({ ev: 'story', unit: unit.id, text: me.first.slice(0, 600) });
       sfx.win();
-      burstAt(actions.querySelector('.story-card'), 16);
+      burstAt(book.querySelector('.story-pic') || book, 16);
       talk(step.say).then(() => {
         const b = document.createElement('button');
         b.className = 'btn btn-go';
@@ -1870,7 +1886,7 @@ export async function playUnit(root, unit, ctx) {
     while (prev >= 0 && !usable(prev)) prev--;
     backBtn.disabled = prev < 0;
     skipBtn.hidden = !isTeach;
-    const reserve = step.type === 'sentence' ? (step.letters ? 230 : 260) : step.type === 'speak' ? 250 : step.type === 'story' ? 300 : 90;
+    const reserve = step.type === 'sentence' ? (step.letters ? 230 : 260) : step.type === 'speak' ? 250 : 90;
     if (reserve !== me.reserve) { me.reserve = reserve; me.fit(); }
     me.gen++;
     closeMic(); // the microphone is only on during a speaking question

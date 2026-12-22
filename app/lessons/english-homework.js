@@ -59,10 +59,21 @@ const ask = (q, pic, keys, answer, hint) => ({
 const storyPage = (pic, line, q, keys, answer) => [page(pic, line), ask(q, pic, keys, answer, line)];
 
 // ---------- Q5: telling a story ----------
-const tell = (part, say, pic) => ({
-  type: 'speak', kind: 'tell', skill: 'story', rid: `story-${part}`, label: `story: ${part}`, part,
+// Mithu first tells the whole story picture by picture (pages), then she tells it back one picture at a
+// time in her own words. Her part counts when it is about the story (one of PUPPY_WORDS); otherwise she
+// hears that page again and tries once more, and the second try always counts.
+const PUPPY_WORDS = ['puppy', 'dog', 'doggy', 'pup', 'lost', 'cry', 'cried', 'crying', 'sad', 'park', 'tree', 'alone',
+  'home', 'house', 'mia', 'girl', 'friend', 'help', 'helped', 'found', 'find', 'happy', 'hug', 'hugged', 'family',
+  'tail', 'collar', 'took', 'mother', 'mummy'];
+const tell = (part, say, pic, hint) => ({
+  type: 'speak', kind: 'tell', skill: 'story', rid: `story-${part}`, label: `story: ${part}`, part, keys: PUPPY_WORDS, hint,
   say, bg: 'paper', scene: [E('pic', pic, 50, 45, 42, { p: 1 })],
 });
+const PUPPY = {
+  begin: 'The beginning. One day, a little puppy got lost in the park. He sat under a big tree and cried.',
+  middle: 'The middle. A kind girl called Mia saw the puppy. She patted him and read his collar. It said where he lived!',
+  end: 'The end. Mia took the puppy back to his home. He wagged his tail and licked her face. Everyone was happy!',
+};
 
 // Speaking practice with pictures the game already has; it can be played before the worksheet's own
 // pictures (sheets 22-25) are made.
@@ -163,19 +174,14 @@ const worksheet = [
     {
       id: 'hw-story', icon: '#puppy-lost', title: 'Tell a story',
       steps: [
-        {
-          type: 'teach', bg: 'paper',
-          scene: [E('pic', '#puppy-lost', 50, 46, 44, { p: 1 })],
-          beats: [
-            { say: 'Let us make a story together! A story has a beginning, a middle and an end.' },
-            { say: 'Our story is about a lost puppy,', wait: 900 },
-            { set: { pic: { e: '#friend-helps' } }, say: 'a helpful friend,', wait: 900 },
-            { set: { pic: { e: '#happy-ending' } }, say: 'and a happy ending!', wait: 900 },
-          ],
-        },
-        tell('beginning', 'How does your story begin? Tell me about the lost puppy!', '#puppy-lost'),
-        tell('middle', 'Who helps the puppy? What does the friend do?', '#friend-helps'),
-        tell('end', 'How does your story end? Make it happy!', '#happy-ending'),
+        // Mithu tells the story, one picture per page ...
+        page('#puppy-lost', 'Listen to my story about a lost puppy. A story has a beginning, a middle and an end.', PUPPY.begin),
+        page('#friend-helps', PUPPY.middle),
+        page('#happy-ending', PUPPY.end),
+        // ... then she tells it back, one picture at a time.
+        tell('beginning', 'Now it is your turn! Tell me the story in your own words. What happens at the beginning?', '#puppy-lost', PUPPY.begin),
+        tell('middle', 'What happens in the middle? Who helps the puppy?', '#friend-helps', PUPPY.middle),
+        tell('end', 'How does the story end?', '#happy-ending', PUPPY.end),
         {
           type: 'story', title: 'The lost puppy', say: 'Here is your story! Papa and Mummy can read it too.',
           parts: [{ key: 'beginning', label: 'Beginning:', pic: '#puppy-lost' }, { key: 'middle', label: 'Middle:', pic: '#friend-helps' }, { key: 'end', label: 'End:', pic: '#happy-ending' }],

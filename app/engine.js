@@ -1785,9 +1785,9 @@ export async function playUnit(root, unit, ctx) {
           box.querySelectorAll('.say-line .w').forEach((el, k) => { el.classList.toggle('ok', r.words[k].ok); el.classList.toggle('no', !r.words[k].ok); });
         } else if (step.kind === 'answer') {
           ({ ok, heard } = hasAny(step.keys, texts));
-        } else {
+        } else { // tell: a few words about the story (one of step.keys when given); the second try always counts
           heard = texts[0];
-          ok = tries >= 2 || heard.split(/\s+/).length >= 2;
+          ok = tries >= 2 || (heard.split(/\s+/).length >= 2 && (!step.keys || hasAny(step.keys, texts).ok));
         }
         showHeard(heard, ok ? 'good' : 'try');
         me.first ??= heard;
@@ -1816,8 +1816,8 @@ export async function playUnit(root, unit, ctx) {
           return;
         }
         // She may press again at once; Mithu's help stops when she does.
-        // An answer with a hint (a story question) hears its story page again.
-        if (step.kind === 'read') { await talk(SPEAK_SAY.again); if (!gone() && state === 'idle') await talk(step.text); } else if (step.kind === 'answer' && step.hint) { await talk(SPEAK_SAY.hearAgain); if (!gone() && state === 'idle') await talk(step.hint); } else talk(step.kind === 'answer' ? SPEAK_SAY.againAnswer : SPEAK_SAY.more);
+        // A story question, or her telling of a story part, with a hint hears that story page again.
+        if (step.kind === 'read') { await talk(SPEAK_SAY.again); if (!gone() && state === 'idle') await talk(step.text); } else if (step.hint) { await talk(SPEAK_SAY.hearAgain); if (!gone() && state === 'idle') await talk(step.hint); } else talk(step.kind === 'answer' ? SPEAK_SAY.againAnswer : SPEAK_SAY.more);
       };
     });
   }

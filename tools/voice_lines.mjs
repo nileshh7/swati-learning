@@ -1,6 +1,6 @@
 // Every line the homework parts and the engine's fixed lines can say, to queue on a server (docs/voice.md).
 //   node tools/voice_lines.mjs <project folder> lines.txt
-// Covers each unit of english-homework.js and math-homework.js, the chapter-screen line
+// Covers each unit of english-homework.js (math-homework.js too, when it loads without a browser), the chapter-screen line
 // "<lesson>. Let's play: <unit>!", and the engine's SPEAK_SAY / ECHO_SAY / RECAP lines.
 import { pathToFileURL } from 'node:url';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -11,7 +11,8 @@ const add = (t) => { if (t && typeof t === 'string') lines.add(t); };
 for (const file of ['english-homework.js', 'math-homework.js']) {
   const path = `${app}/app/lessons/${file}`;
   if (!existsSync(path)) continue;
-  const mod = (await import(pathToFileURL(path).href)).default;
+  let mod;
+  try { mod = (await import(pathToFileURL(path).href)).default; } catch (e) { console.log(`skipped ${file} (needs the browser: ${e.message})`); continue; }
   for (const u of mod.units) {
     add(`${mod.title}. Let's play: ${u.title}!`);
     for (const st of u.steps) {

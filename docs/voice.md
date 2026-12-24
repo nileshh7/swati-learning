@@ -17,7 +17,7 @@ The diary logs every line as `played` with `src` saved, live or browser, `delayM
 
 ## Queue new lines on the live server
 
-1. List the lines on the PC: `node tools/voice_lines.mjs . lines.txt`. It covers every story and homework unit, the chapter-screen lines ("Homework. Let's play: <title>!") and the engine's fixed lines.
+1. List the lines on the PC: `node tools/voice_lines.mjs . lines.txt`. It covers every English homework unit (the maths homework needs the browser and is skipped), the chapter-screen lines ("Homework. Let's play: <title>!") and the engine's fixed lines.
 2. Send them and queue the missing ones. Lines already recorded are skipped:
    ```sh
    scp -i ~/.ssh/krushiflow_studio_setup_ed25519 -o IdentitiesOnly=yes lines.txt root@187.127.163.210:/tmp/lines.txt

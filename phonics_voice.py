@@ -93,7 +93,7 @@ def sounds_in_app():
 
 async def record(letter, key):
     word, how, text = LETTERS[letter]
-    async with websockets.connect(vm.URL, additional_headers={"x-goog-api-key": key}, max_size=None, open_timeout=20) as ws:
+    async with websockets.connect(vm.URL, additional_headers={"x-goog-api-key": key}, max_size=None, open_timeout=20, happy_eyeballs_delay=vm.HAPPY) as ws:
         await ws.send(json.dumps({"setup": {
             "model": f"models/{vm.MODEL}",
             "generationConfig": {"responseModalities": ["AUDIO"],

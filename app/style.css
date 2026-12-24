@@ -759,3 +759,27 @@ svg.ic.good { color: #2fb86b; } svg.ic.dim { color: #b9c0d0; }
 .r-clip .a-btn { font-size: 13px; padding: 3px 10px; }
 .r-clip .r-mark.on { background: #ffe3e3; color: #c92a2a; }
 .r-gone { color: #98a2b8; }
+
+/* Hindi bridge word cards: the Hindi under the English word, big enough to read */
+.shape.card .hi-line { display: block; font-size: .58em; font-weight: 700; color: #8a5a00; margin-top: .12em; line-height: 1.15; }
+
+/* The new way of teaching (PLAN_teaching_method.html) */
+/* The Hindi help button sits under "say again"; both stay within the talk row's height. */
+.talk-btns { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; }
+.play-main.side .talk-btns { flex-direction: row; justify-content: center; gap: 10px; }
+.hindi-btn { width: 54px; height: 40px; border-radius: 20px; font-size: 15px; font-weight: 800; color: #8a5a00; background: #fff4d6; box-shadow: 0 4px 0 #f0d999; }
+.hindi-btn[hidden] { display: none; }
+.talk-btns:has(.hindi-btn:not([hidden])) .replay { width: 50px; height: 50px; }
+.play-main.side .talk-btns .hindi-btn { height: 50px; width: 64px; border-radius: 25px; font-size: 17px; }
+/* The question word with its Hindi (Where = कहाँ), at the start of the question */
+.qw-chip { display: inline-block; background: #fff4d6; color: #8a5a00; border-radius: 10px; padding: 0 .4em; margin-right: .25em; font-size: .78em; font-weight: 800; white-space: nowrap; }
+/* Answers wake up when the question has been said */
+.stage.asleep .item:not(.main) { opacity: .5; filter: saturate(.5); }
+.stage .item { transition: opacity .35s, filter .35s; }
+.btn-choice:disabled { opacity: .45; filter: saturate(.5); cursor: default; }
+/* Picture buttons when she taps instead of speaking */
+.pic-choice { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 24px; padding: 8px 22px 10px; }
+.pic-choice img.pic { width: 84px; height: 84px; }
+@media (max-width: 480px) { .pic-choice { font-size: 19px; padding: 6px 14px 8px; } .pic-choice img.pic { width: 64px; height: 64px; } }
+/* "Say it with me" */
+.speak-box.echo .say-line { background: #ffe3ef; box-shadow: 0 4px 0 #f6c3d8; }

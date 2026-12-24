@@ -19,6 +19,7 @@ import re
 import subprocess
 import threading
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 
@@ -39,8 +40,20 @@ PROMPT = ("Transcribe this audio exactly: a 6-year-old child in India speaking E
           'other way of hearing the whole thing in "also". '
           'Reply with JSON only: {"heard": "...", "also": ""}; use "" for heard when no words are spoken.')
 
+# A question that may be answered in Hindi (the Hindi bridge, stage 1): English and Hindi both kept.
+PROMPT_HINDI = ("Transcribe this audio exactly: a 6-year-old child in India answering in English or Hindi, or mixing "
+                "both. Write English words in English letters and Hindi words in Devanagari (महल, गाने). Write only the "
+                "words actually said. Do not guess, complete or translate anything. When you are not sure, put the other "
+                'way of hearing the whole thing in "also". Reply with JSON only: {"heard": "...", "also": ""}; '
+                'use "" for heard when no words are spoken.')
 _count = {}
 _lock = threading.Lock()
+
+
+def _latin(text):
+    """Written in Latin letters? Gemini Live sometimes writes a child's English in Korean or Hindi
+    ("휴지 가져와." for "huge castle"): that is kept for the review (heard_by), never used as what she said."""
+    return all(not ch.isalpha() or "LATIN" in unicodedata.name(ch, "") for ch in text)
 
 
 def allowed(user_id):
@@ -64,13 +77,13 @@ def loudest(mp3):
     return float(m.group(1)) if m else -99.0
 
 
-def _ask(model, thinking, mp3):
+def _ask(model, thinking, mp3, prompt=PROMPT):
     """One model's words for the clip: [heard, also] (empty strings left out)."""
     config = {"responseMimeType": "application/json", "temperature": 0}
     if thinking:
         config["thinkingConfig"] = thinking
     body = {"contents": [{"parts": [{"inlineData": {"mimeType": "audio/mp3", "data": base64.b64encode(mp3).decode()}},
-                                    {"text": PROMPT}]}], "generationConfig": config}
+                                    {"text": prompt}]}], "generationConfig": config}
     req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
                                  data=json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json", "x-goog-api-key": vm.load_key()})
@@ -82,7 +95,7 @@ def _ask(model, thinking, mp3):
 
 
 async def _live_words(pcm):
-    async with websockets.connect(vm.URL, additional_headers={"x-goog-api-key": vm.load_key()}, max_size=None, open_timeout=5) as ws:
+    async with websockets.connect(vm.URL, additional_headers={"x-goog-api-key": vm.load_key()}, max_size=None, open_timeout=5, happy_eyeballs_delay=vm.HAPPY) as ws:
         await ws.send(json.dumps({"setup": {
             "model": f"models/{vm.MODEL}", "generationConfig": {"responseModalities": ["AUDIO"]},
             "systemInstruction": {"parts": [{"text": "Stay silent. Do not answer."}]},
@@ -149,7 +162,9 @@ def transcribe(audio_b64, ask=None):
     finished = [0]
     returned = [False]
 
-    listeners = [(m, lambda m=m: _ask(*m, mp3)) for m in MODELS] + [(("gemini-live", None), lambda: _live(mp3))]
+    hindi = bool(ask.get("hindi"))
+    prompt = PROMPT_HINDI if hindi else PROMPT
+    listeners = [(m, lambda m=m: _ask(*m, mp3, prompt)) for m in MODELS] + [(("gemini-live", None), lambda: _live(mp3))]
 
     def listen(name, ask_one):
         try:
@@ -170,15 +185,15 @@ def transcribe(audio_b64, ask=None):
 
     for item in listeners:
         threading.Thread(target=listen, args=item, daemon=True).start()
-    heard = lambda: [t for found in answers for t in found]
+    heard = lambda: [t for found in answers for t in found if hindi or _latin(t)]
     with cond:
-        cond.wait_for(lambda: answers or finished[0] == len(listeners), timeout=8)
+        cond.wait_for(lambda: heard() or finished[0] == len(listeners), timeout=8)
         # The first answer does not look right: give the others a little longer.
-        while answers and finished[0] < len(listeners) and not _fits(heard(), ask) and time.time() < t0 + WAIT_MORE:
+        while finished[0] < len(listeners) and not (heard() and _fits(heard(), ask)) and time.time() < t0 + WAIT_MORE:
             cond.wait(timeout=max(0.05, t0 + WAIT_MORE - time.time()))
     if not answers:  # all busy: one more model, then the fast one once more
         for model in (SPARE, MODELS[0]):
-            listen(model, lambda m=model: _ask(*m, mp3))
+            listen(model, lambda m=model: _ask(*m, mp3, prompt))
             if answers:
                 break
     with cond:

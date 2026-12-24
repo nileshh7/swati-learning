@@ -28,9 +28,17 @@ MODEL = "gemini-4-live"
 VOICE = "Sulafat"
 WORKERS = 3
 URL = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
+# Try IPv6 and IPv4 side by side and use whichever answers first: on 2026-12-24 the home Wi-Fi's IPv6
+# route to Google hung, and with IPv6 tried alone first every recording timed out.
+HAPPY = 0.25
 SYSTEM = ("You are the voice of a children's learning app, not a chatbot. Read the user's text aloud EXACTLY as written, "
           "word for word, and say nothing else: no greeting, no reply, no extra words. Warm, happy, encouraging teacher "
           "voice with an Indian English accent, lively normal pace.")
+HINDI_SYSTEM = ("You are the voice of a children's learning app, not a chatbot. The user's text is simple spoken Hindi "
+                "(with a few English words) for a 6-year-old girl in India. Read it aloud EXACTLY as written, word for word, "
+                "in natural, clear Hindi, and say the English words in Indian English. Say nothing else: no greeting, no reply, "
+                "no translation. Warm, happy, gentle teacher voice, calm clear pace.")
+DEVANAGARI = re.compile("[\u0900-\u097F]")
 SOUND_SYSTEM = ("You are the voice of a children's phonics app. The user's text is one short letter sound. Say only that "
                 "sound, short and clear, the way a teacher shows a letter sound to a child. Say nothing else.")
 PHONICS = {"aa", "buh", "kuh", "duh", "eh", "fuh", "guh", "huh", "ih", "juh", "luh", "muh", "nuh", "aw", "puh",
@@ -148,7 +156,8 @@ def speak_now(text, timeout=12):
 
 
 def _words(t):
-    return re.findall(r"[a-z0-9']+", t.lower().replace("’", "'"))
+    # Hindi words count too (Devanagari letters and their vowel signs); the danda "।" does not.
+    return re.findall(r"[a-z0-9'\u0900-\u0963\u0966-\u097F]+", t.lower().replace("’", "'"))
 
 
 def matches(text, said, seconds):
@@ -162,17 +171,19 @@ def matches(text, said, seconds):
     if len(want) <= 2:
         return len(got) <= len(want) + 2
     hit = sum(1 for w in want if w in got)
+    if DEVANAGARI.search(text):  # Hindi: spellings vary (बड़े / बडे) and English words may come back in Hindi letters
+        return hit / len(want) >= 0.5 and len(got) <= len(want) + 6
     return hit / len(want) >= 0.85 and len(got) <= len(want) + 3
 
 
 async def _live(text, key):
     sound = text.lower() in PHONICS
-    async with websockets.connect(URL, additional_headers={"x-goog-api-key": key}, max_size=None, open_timeout=20) as ws:
+    async with websockets.connect(URL, additional_headers={"x-goog-api-key": key}, max_size=None, open_timeout=20, happy_eyeballs_delay=HAPPY) as ws:
         await ws.send(json.dumps({"setup": {
             "model": f"models/{MODEL}",
             "generationConfig": {"responseModalities": ["AUDIO"],
                                  "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": VOICE}}}},
-            "systemInstruction": {"parts": [{"text": SOUND_SYSTEM if sound else SYSTEM}]},
+            "systemInstruction": {"parts": [{"text": SOUND_SYSTEM if sound else HINDI_SYSTEM if DEVANAGARI.search(text) else SYSTEM}]},
             "outputAudioTranscription": {},
         }}))
         first = json.loads(await asyncio.wait_for(ws.recv(), 20))

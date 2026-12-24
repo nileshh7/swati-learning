@@ -2,7 +2,7 @@
 
 data/profiles.json            [{"id", "name", "avatar", "role", "salt", "hash", "disabled"}]
                               role: "admin" (parent), "child" or "guest"; id is the username
-data/progress/<id>.json       {"finished", "lessonStars", "reports", "review"}
+data/progress/<id>.json       {"finished", "lessonStars", "reports", "review", "words", "resume"}
 """
 import hashlib
 import json
@@ -133,6 +133,6 @@ def get_progress(uid):
 def put_progress(uid, data):
     if not isinstance(data, dict):
         raise ValueError("progress must be an object")
-    keep = {k: data[k] for k in ("finished", "lessonStars", "reports", "review") if k in data}
+    keep = {k: data[k] for k in ("finished", "lessonStars", "reports", "review", "words", "resume") if k in data}
     with _lock:
         _write(os.path.join(PROGRESS, f"{uid}.json"), keep)

@@ -1,4 +1,4 @@
-import { say, playUnit, stopUnit, loadVoices, setPrivateWords, setWho, sessionLost } from './engine.js';
+import { say, playUnit, stopUnit, loadVoices, setPrivateWords, setWho, sessionLost, prefetch } from './engine.js';
 import { LESSONS, EXTRAS } from './lessons/index.js';
 import { pic, face, mascot } from './pictures.js';
 import { ic, starRow } from './icons.js';
@@ -28,13 +28,34 @@ let finished = new Set();
 let lessonStars = {};
 let reports = {};
 let review = {};
-const progressData = () => ({ finished: [...finished], lessonStars, reports, review });
+// The words she has met in the new way of teaching: { word: { ok: [days answered right in English], tip: first day, again: day } }.
+// Two right days and the word is known: Mithu leaves out its Hindi. resume: where a left adventure starts again.
+let words = {};
+let resume = {};
+const progressData = () => ({ finished: [...finished], lessonStars, reports, review, words, resume });
 function setProgress(p = {}) {
   finished = new Set(p.finished || []);
   lessonStars = p.lessonStars || {};
   reports = p.reports || {};
   review = p.review || {};
+  words = p.words || {};
+  resume = p.resume || {};
 }
+const today = () => new Date().toLocaleDateString('en-CA');
+const memory = {
+  known: (w) => (words[w]?.ok?.length || 0) >= 2,
+  seenBefore: (w) => [words[w]?.tip, ...(words[w]?.ok || [])].some((d) => d && d !== today()),
+  tipHeard: (w) => !!words[w]?.tip,
+  markTip: (w) => { (words[w] ||= {}).tip ||= today(); saveProgress(); },
+  right: (list) => {
+    for (const w of list) { const e = (words[w] ||= {}); e.ok = [...new Set([...(e.ok || []), today()])].slice(-4); }
+    if (list.length) saveProgress();
+  },
+  wrong: (list) => {
+    for (const w of list) { const e = (words[w] ||= {}); e.ok = []; e.again = today(); }
+    if (list.length) saveProgress();
+  },
+};
 async function api(path, method = 'GET', body) {
   const r = await fetch(`/api/${path}`, {
     method,
@@ -295,6 +316,8 @@ async function renderChapter(ref) {
     list.appendChild(el);
   });
   show('chapter');
+  // Every line this screen can say gets recorded ahead, so the next adventure's name never waits.
+  prefetch([...lesson.units.map((un) => `${lesson.title}. Let's play: ${un.title}!`), `${lesson.title}. You finished every adventure! Play again for more stars.`]);
   speak(next === null ? `${lesson.title}. You finished every adventure! Play again for more stars.` : `${lesson.title}. Let's play: ${lesson.units[next].title}!`);
   list.querySelector('.next')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
@@ -353,22 +376,37 @@ async function renderPlay(ref, u) {
   if (!unit || !unitOpen(lesson, ref.key, u)) { location.replace(ref ? ref.home : '#/'); return; }
   show('play');
   const played = withReview(ref.key, lesson, unit);
+  const keepRun = (log, more) => {
+    const run = { date: new Date().toISOString(), unit: unit.title, log, ...more };
+    reports[ref.key] = [...(reports[ref.key] || []), run].slice(lesson.track ? -40 : -10);
+  };
+  const resumeKey = `${ref.key}|${unit.id}`;
   const result = await playUnit($('#play'), played, {
     name: profile.name,
     avatar: face(profile.avatar),
     hasNext: u + 1 < lesson.units.length,
     onExit: () => history.back(),
+    memory,
+    startAt: resume[resumeKey] || 0,
+    // Stars and the report are kept the moment the adventure ends (before Map / Next), so closing the
+    // lesson on the "Adventure complete" screen does not lose them.
+    onDone: ({ stars, log, tooHard, hiShare, hiPress }) => {
+      lessonStars[ref.key] ??= {};
+      lessonStars[ref.key][unit.id] = Math.max(stars, lessonStars[ref.key][unit.id] || 0);
+      if (lesson.track) updateReview(ref.key, played, log);
+      if ((lesson.levels || lesson.track || lesson.log) && log.length) keepRun(log, { tooHard, ...(hiShare && { hiShare, hiPress }) });
+      delete resume[resumeKey];
+      saveProgress();
+    },
+    // A homework left half-way: what she answered still shows in the report (no stars), and next time
+    // it starts again at the sentence where she stopped.
+    onQuit: (log, { resumeAt = 0, hiShare = 0, hiPress = 0 } = {}) => {
+      if (lesson.log && log.length) keepRun(log, { quit: true, ...(hiShare && { hiShare, hiPress }) });
+      if (lesson.log && resumeAt > 0) resume[resumeKey] = resumeAt; else delete resume[resumeKey];
+      saveProgress();
+    },
   });
   if (!result) return;
-  lessonStars[ref.key] ??= {};
-  lessonStars[ref.key][unit.id] = Math.max(result.stars, lessonStars[ref.key][unit.id] || 0);
-  saveProgress();
-  if (lesson.track) updateReview(ref.key, played, result.log);
-  if ((lesson.levels || lesson.track || lesson.log) && result.log.length) {
-    const run = { date: new Date().toISOString(), unit: unit.title, log: result.log, tooHard: result.tooHard };
-    reports[ref.key] = [...(reports[ref.key] || []), run].slice(lesson.track ? -40 : -10);
-    saveProgress();
-  }
   location.replace(result.choice === 'next' ? ref.play(u + 1) : ref.home);
 }
 
@@ -425,12 +463,21 @@ function homeworkCard(key, lesson, d) {
     ${x.clip ? `<span class="r-clip" data-clip="${esc(x.clip)}"><button class="a-btn r-play">${ic('play')} Listen</button><button class="a-btn r-mark">${ic('x')} Heard wrong</button></span>` : ''}</li>`).join('');
   const stories = runs.map((r) => r.log.filter((x) => x.skill === 'story' && x.first)).filter((l) => l.length).slice(-3).reverse()
     .map((l) => `<blockquote class="r-story">${l.map((x) => esc(x.first)).join(' ')}</blockquote>`).join('');
+  // The new way of teaching: how much of Mithu's talk was Hindi (it should go down), and her words.
+  const hindi = runs.filter((r) => r.hiShare !== undefined).slice(-5).reverse().map((r) => `<li>${esc(r.unit)}, ${new Date(r.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}:
+    <b>${r.hiShare}% Hindi</b>${r.hiPress ? ` · Hindi button ${r.hiPress} time${r.hiPress > 1 ? 's' : ''}` : ''}${r.quit ? ' · left early' : ''}</li>`).join('');
+  const w = d.words || {};
+  const knownWords = Object.keys(w).filter((k) => (w[k].ok || []).length >= 2);
+  const againWords = Object.keys(w).filter((k) => w[k].again && !(w[k].ok || []).length);
   return `<div class="r-card">
     <h2>${pic('📝')} ${esc(lesson.title)}</h2>
     <ul class="r-days">${units}</ul>
     ${skills ? `<h3>Right first time</h3><table class="r-table"><tr><th>Skill</th><th>First try right</th></tr>${skills}</table>` : ''}
     ${said ? `<h3>What she said</h3><ul class="r-miss">${said}</ul>` : ''}
     ${stories ? `<h3>Her stories</h3>${stories}` : ''}
+    ${hindi ? `<h3>Mithu's Hindi (should go down)</h3><ul class="r-miss">${hindi}</ul>` : ''}
+    ${knownWords.length ? `<h3>English words she knows (no Hindi needed)</h3><p>${knownWords.map(esc).join(', ')}</p>` : ''}
+    ${againWords.length ? `<h3>Words to practise</h3><p>${againWords.map(esc).join(', ')}</p>` : ''}
   </div>`;
 }
 

@@ -10,15 +10,19 @@
 export const canListen = () => !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
 
 // The microphone is opened when a speaking question appears, so her first sound is not cut off when
-// she presses, and closed when the question ends. Rejects Error('mic') when it is not allowed.
+// she presses, and closed when the question ends. Rejects Error('mic') when it is not allowed; its
+// .why says why for the diary: not-secure (a plain http address, where the browser has no microphone
+// at all), NotAllowedError (said no, or closed the question), NotFoundError, NotReadableError (busy)...
 let mic = null;
 export async function openMic() {
   if (mic) return mic;
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-  } catch {
-    throw new Error('mic');
+  } catch (e) {
+    const err = new Error('mic');
+    err.why = window.isSecureContext ? (e?.name || 'unknown') : 'not-secure';
+    throw err;
   }
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
   const an = ctx.createAnalyser();
@@ -84,7 +88,8 @@ export function tellVerdict(clip, verdict) {
 }
 
 // ---------- comparing words ----------
-const norm = (s) => String(s).toLowerCase().replace(/[’']/g, "'").replace(/[^a-z' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+// Hindi letters are kept (a Hindi-bridge answer like महल); the danda (।) is not.
+const norm = (s) => String(s).toLowerCase().replace(/[’']/g, "'").replace(/[^a-z'\u0900-\u0963\u0966-\u097F ]+/g, ' ').replace(/\s+/g, ' ').trim();
 // Words a listener often writes another way for the same sound.
 const SAME = {
   comb: ['come', 'combe', 'coom'], knight: ['night'], write: ['right', 'rite'], lamb: ['lam'], knot: ['not'],
@@ -122,13 +127,20 @@ const bones = (w) => { const s = sound(w); return s[0] + s.slice(1).replace(/[ae
 const sameWord = (want, got, reading = false) => want === got || SAME[want]?.includes(got) || sound(want) === sound(got)
   || (want.length >= 6 && lev(want, got) <= 1) || (sound(want).length >= 5 && lev(sound(want), sound(got)) <= 1)
   || (!!got && bones(want) === bones(got))
-  || (!!got && bones(want)[0] === bones(got)[0] && lev(bones(want), bones(got)) <= 1 && (reading || bones(want).length >= 3));
+  || (!!got && bones(want)[0] === bones(got)[0] && lev(bones(want), bones(got)) <= 1 && (reading || bones(want).length >= 3)
+    && got.length >= 0.6 * want.length); // a much shorter word is another word: "said" is not spaghetti
+
+// A listener sometimes writes a child's English in another script (Korean, Hindi): that can never be
+// her answer, so only writing in Latin letters is compared or shown.
+const OTHER_SCRIPT = /(?=\p{L})\P{Script=Latin}/u;
+export const latin = (texts) => texts.filter((t) => t && !OTHER_SCRIPT.test(t));
 
 // Did she read `text`? Uses whichever guess of the listener fits best.
 // Returns { words: [{ word, ok }], ok, heard }.
 export function readCheck(text, texts) {
   const shown = String(text).split(/\s+/).filter(Boolean);
   const want = shown.map(norm);
+  texts = latin(texts);
   let best = { marks: want.map(() => false), score: -1, heard: texts[0] || '' };
   for (const t of texts) {
     const got = norm(t).split(' ').filter(Boolean);
@@ -140,8 +152,14 @@ export function readCheck(text, texts) {
 }
 
 // Does her answer contain one of the key words (or key phrases)?
-export function hasAny(keys, texts) {
-  const said = texts.map((t) => ` ${norm(t)} `);
-  const key = keys.map(norm).find((k) => said.some((s) => s.includes(` ${k} `) || (!k.includes(' ') && s.split(' ').some((w) => sameWord(k, w)))));
-  return { ok: !!key, heard: texts[0] || '' };
+// `heard` is the way of hearing it that has the key word (else the first), as the report shows it;
+// `key` is the key word found. `hindi`: the question may be answered in Hindi, so Hindi writing counts.
+export function hasAny(keys, texts, hindi = false) {
+  texts = hindi ? texts.filter(Boolean) : latin(texts);
+  const fits = (t, k) => { const s = ` ${norm(t)} `; return s.includes(` ${k} `) || (!k.includes(' ') && s.split(' ').some((w) => sameWord(k, w))); };
+  for (const k of keys.map(norm)) {
+    const t = texts.find((x) => fits(x, k));
+    if (t) return { ok: true, heard: t, key: k };
+  }
+  return { ok: false, heard: texts[0] || '' };
 }

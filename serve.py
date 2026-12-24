@@ -12,7 +12,10 @@ import json
 import os
 import posixpath
 import re
+import shutil
 import socket
+import ssl
+import subprocess
 import threading
 import time
 import urllib.parse
@@ -27,6 +30,10 @@ import voice_report
 
 HOST = os.environ.get("LEARN_HOST", "0.0.0.0")
 PORT = int(os.environ.get("LEARN_PORT", "8000"))
+# At home a phone's browser lets the app use the microphone only on a secure (https) address: plain
+# http works for localhost alone. So the home PC also opens an https door with a home-made
+# certificate (the phone warns once: Advanced, then Proceed). 0 turns it off; the VPS never opens it.
+HTTPS_PORT = int(os.environ.get("LEARN_HTTPS_PORT", "8443"))
 ROOT = os.path.dirname(os.path.abspath(__file__))
 ALLOWED = ("/app/",)
 # The login page may show the font and the drawings before anyone signs in.
@@ -234,7 +241,23 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return self._json(404, {"error": "not found"})
 
     # ---------- requests ----------
+    def _to_https(self):
+        """At home, a phone that opens the plain http address is sent on to the https door: on plain
+        http its browser never lets the app use the microphone. The PC itself (localhost) stays on http,
+        and calls from a page that is already open are left alone."""
+        door = getattr(self.server, "https_door", None)
+        host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
+        if not door or host in ("", "localhost", "127.0.0.1", "[::1]") or self.path.startswith("/api/"):
+            return False
+        self.send_response(302)
+        self.send_header("Location", f"https://{host}:{door}{self.path}")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+        return True
+
     def do_GET(self):
+        if self._to_https():
+            return
         self.cache = None
         versioned = self._unversion()
         if self._path() == "/login":
@@ -324,7 +347,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             try:
                 d = self._body(1_500_000)
                 ask = d.get("ask") if isinstance(d.get("ask"), dict) else {}
-                ask = {k: ask.get(k) for k in ("unit", "rid", "kind", "text", "keys", "label") if ask.get(k) is not None}
+                ask = {k: ask.get(k) for k in ("unit", "rid", "kind", "text", "keys", "label", "hindi") if ask.get(k) is not None}
                 t0 = time.time()
                 try:
                     result, mp3, heard_by = speech_check.transcribe(str(d.get("audio", "")), ask)
@@ -420,8 +443,58 @@ class Server(http.server.ThreadingHTTPServer):
     request_queue_size = 64
 
 
+def home_cert():
+    """The home-made certificate for the https door: made with openssl the first time, kept in data/."""
+    folder = os.path.join(ROOT, "data", "home_https")
+    cert, key = os.path.join(folder, "cert.pem"), os.path.join(folder, "key.pem")
+    if os.path.exists(cert) and os.path.exists(key):
+        return cert, key
+    git = (r"C:\Program Files\Git\mingw64\bin\openssl.exe", r"C:\Program Files\Git\usr\bin\openssl.exe")
+    tool = shutil.which("openssl") or next((t for t in git if os.path.exists(t)), None)
+    if not tool:
+        return None
+    os.makedirs(folder, exist_ok=True)
+    names = f"DNS:localhost,IP:127.0.0.1,IP:{lan_ip()}"
+    subprocess.run([tool, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "825",
+                    "-subj", "/CN=Swati Learning home PC", "-addext", f"subjectAltName={names}",
+                    "-keyout", key, "-out", cert], check=True, capture_output=True)
+    return cert, key
+
+
+class HttpsServer(Server):
+    """The same app behind https. Each connection is wrapped in its own worker thread, so one slow
+    or refused handshake never holds up the others."""
+
+    def __init__(self, address, handler, cert, key):
+        super().__init__(address, handler)
+        self.tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        self.tls.load_cert_chain(cert, key)
+
+    def finish_request(self, request, client_address):
+        request.settimeout(20)
+        try:
+            conn = self.tls.wrap_socket(request, server_side=True)
+        except (ssl.SSLError, OSError):
+            return   # the browser turned the home-made certificate down, or went away
+        conn.settimeout(None)
+        try:
+            super().finish_request(conn, client_address)
+        finally:
+            conn.close()
+
+
 if __name__ == "__main__":
     server = Server((HOST, PORT), Handler)
+    secure = None
+    if HOST != "127.0.0.1" and HTTPS_PORT:
+        try:
+            made = home_cert()
+            if made:
+                secure = HttpsServer((HOST, HTTPS_PORT), Handler, *made)
+                threading.Thread(target=secure.serve_forever, daemon=True).start()
+                server.https_door = HTTPS_PORT
+        except (OSError, ssl.SSLError, subprocess.CalledProcessError) as e:
+            print(f" (No https door for the phone's microphone: {e})")
     voice_maker.start()
     ready, waiting = voice_maker.counts()
     print("=" * 50)
@@ -429,6 +502,8 @@ if __name__ == "__main__":
     print(f" On this PC:        http://localhost:{PORT}/")
     if HOST != "127.0.0.1":
         print(f" On tablet / phone: http://{lan_ip()}:{PORT}/  (same Wi-Fi)")
+        if secure:
+            print(f" Phone + microphone: https://{lan_ip()}:{HTTPS_PORT}/  (warns once: Advanced, then Proceed)")
     if not auth.has_admin():
         print(" No admin yet: run  python auth.py create-admin")
     print(f" Gemini voice: {ready} sentences ready, {waiting} waiting (keep this window open to make more)")

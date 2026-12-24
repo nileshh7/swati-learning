@@ -1,6 +1,6 @@
 import { pic, picsIn, mascot, MASCOT } from './pictures.js';
 import { ic, starRow } from './icons.js';
-import { openMic, closeMic, startRecording, check, tellVerdict, readCheck, hasAny } from './listen.js';
+import { openMic, closeMic, startRecording, check, tellVerdict, readCheck, hasAny, latin } from './listen.js';
 // Lesson engine: plays one "adventure" (unit) made of steps: teach, tap, drag, order, mission.
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -140,6 +140,7 @@ export function sayLetter(text, onStart) {
   }).catch(() => {});
   return letterQ;
 }
+const DEVA = /[\u0900-\u097F]/; // Hindi (Devanagari) text
 // Story sentences are played a little slower (the pitch stays the same), so a small child can follow.
 export const STORY_RATE = 0.85;
 function playFile(file, rate = 1) {
@@ -420,7 +421,7 @@ const TRACE_SAY = {
 export const TRACE_LEVELS = ['full', 'full', 'dotted', 'dotted', 'thin'];
 // What Mithu says while she speaks (recorded ahead, like all fixed lines).
 const SPEAK_SAY = {
-  nothing: 'I could not hear you. Tap the microphone and speak loudly!',
+  nothing: 'I could not hear you. Hold the red button and talk louder!',
   mic: 'Ask a grown-up to allow the microphone.',
   offline: 'I cannot listen right now. Let us go on!',
   again: 'Almost! Listen, then say it again.',
@@ -430,7 +431,19 @@ const SPEAK_SAY = {
   goOn: 'Good try! Let us go on.',
   idea: 'What a lovely idea!',
   more: 'Tell me a little more!',
+  stuck: 'Here is a little help. Listen.',
+  holdMic: 'Hold the red button and tell me!',
+  tapIt: 'Tap the right picture!',
+  thisOne: 'Look! This one. Tap it!',
+  okay: "That's okay!",
 };
+// "Say it with me" (a speak step of kind 'echo'): practice, not a test. Two tries at most, and it
+// always ends happily (PLAN_teaching_method.html, part 4e).
+const ECHO_SAY = { super: 'Super!', some: 'Good! Listen.', again: 'One more time!', english: 'In English!', listen: 'Listen.', turn: 'Your turn!', done: 'Well done!', goOn: 'Let us go on!' };
+// "I don't know" is not a wrong answer: Mithu shows the answer and she says it after him.
+const DONT_KNOW = ["don't know", 'dont know', 'do not know', 'no idea', 'i forgot', 'पता नहीं', 'नहीं पता', 'मालूम नहीं', 'pata nahi', 'nahi pata', 'pata nahin'];
+// An adventure left half-way starts again at the sentence where she stopped, with this line first.
+const RECAP = 'Last time we stopped here. Let us go on!';
 const traceLines = (st) => {
   const t = TRACE[st.letter];
   return [`Let's write ${st.letter}! Watch me first.`, t.how, TRACE_SAY.full, TRACE_SAY.dotted, TRACE_SAY.thin, TRACE_SAY.dot, TRACE_SAY.resume, TRACE_SAY.slide, TRACE_SAY.watch];
@@ -448,11 +461,17 @@ export function stopUnit() {
 
 export async function playUnit(root, unit, ctx) {
   stopUnit();
-  const me = { stopped: false, mistakes: 0 };
+  // free: mistakes that cost no star ("I don't know"). talkMs: how long Mithu spoke English and Hindi
+  // (the report shows the Hindi share). easy / hard: the adventure got easier or harder (see the main loop).
+  const me = { stopped: false, mistakes: 0, free: 0, talkMs: { en: 0, hi: 0 }, hiPress: 0, wrongRow: 0, rightRow: 0, easy: false, hard: false };
   run = me;
+  // Which words she already knows in English (ctx.memory, kept with her progress): their Hindi is left out.
+  const mem = ctx.memory || null;
   prefetch([
     ...PRAISE, ...OOPS,
-    ...unit.steps.flatMap((st) => [st.say, st.hint, ...(st.beats || []).map((b) => b.say), ...(st.answer && st.letters ? st.answer.map((l) => SOUNDS[l]) : []), ...(st.type === 'blend' ? [...st.word].map((l) => SOUNDS[l]) : []), ...(st.type === 'speak' ? [st.text, st.answer, ...Object.values(SPEAK_SAY)] : []), ...(st.type === 'trace' ? traceLines(st) : []), st.fill && `${st.fill.word}!`, st.after?.say]).filter(Boolean),
+    ...unit.steps.flatMap((st) => [st.say, st.sayHi, ...[].concat(st.hiReply || []), ...[].concat(st.hint || []), ...(st.beats || []).map((b) => b.say), ...(st.answer && st.letters ? st.answer.map((l) => SOUNDS[l]) : []), ...(st.type === 'blend' ? [...st.word].map((l) => SOUNDS[l]) : []), ...(st.type === 'speak' ? [st.text, st.answer, ...Object.values(SPEAK_SAY)] : []), ...(st.type === 'trace' ? traceLines(st) : []), st.fill && `${st.fill.word}!`, st.after?.say,
+      st.enHint, ...[].concat(st.hiHint || []), st.recast, st.recastWord, st.tellAnswer, ...(st.kind === 'echo' ? Object.values(ECHO_SAY) : [])]).filter(Boolean),
+    ...(ctx.startAt ? [RECAP] : []),
   ]);
 
   root.innerHTML = `
@@ -468,7 +487,10 @@ export async function playUnit(root, unit, ctx) {
         <div class="talk">
           <div class="buddy">${mascot('idle')}</div>
           <div class="bubble"><span class="prompt"></span></div>
-          <button class="btn-round replay" aria-label="Say again">${ic('speaker')}</button>
+          <div class="talk-btns">
+            <button class="btn-round replay" aria-label="Say again">${ic('speaker')}</button>
+            <button class="btn-round hindi-btn" aria-label="Hindi help" hidden>हिंदी</button>
+          </div>
         </div>
         <div class="actions"></div>
       </div>
@@ -526,20 +548,55 @@ export async function playUnit(root, unit, ctx) {
   };
   // rate: STORY_RATE for a story sentence (the replay button says it again at the same pace).
   let promptRate = 1;
-  const talk = async (text, withPic, rate = 1) => {
+  // A question shows its question word with the Hindi (Where = कहाँ), so the English question is
+  // understood without a whole Hindi sentence (step.qw).
+  let chip = null;
+  const talk = async (text, withPic, rate = 1, shownText = null) => {
     prompt = text;
     promptRate = rate;
-    const shown = hidden && text === hidden.say ? hidden.show : text;
-    $('.prompt').innerHTML = (withPic ? pic(withPic, 'pic hint-pic') : '') + shown.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]).replace(/\s*🔊\s*$/, ` ${ic('speaker', 'hint')}`);
+    const shown = shownText ?? (hidden && text === hidden.say ? hidden.show : text);
+    $('.prompt').innerHTML = (withPic ? pic(withPic, 'pic hint-pic') : '') + (chip && text === chip.say ? `<span class="qw-chip">${chip.html}</span> ` : '') + shown.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]).replace(/\n/g, '<br>').replace(/\s*🔊\s*$/, ` ${ic('speaker', 'hint')}`);
     $('.buddy').classList.add('speaking');
     speaking = true;
     showPose();
+    const t0 = performance.now();
     await say(text, false, rate);
+    me.talkMs[DEVA.test(text) ? 'hi' : 'en'] += performance.now() - t0;
     speaking = false;
     showPose();
     $('.buddy').classList.remove('speaking');
   };
-  $('.replay').onclick = () => talk(prompt, null, promptRate);
+  // A question is asked in English. Its Hindi (step.sayHi) is help: after a second wrong answer, when
+  // she stays quiet, or from the Hindi button. With step.alsoHi the Hindi follows at once, both shown
+  // together; it is skipped when something else has started talking meanwhile.
+  let pair = null;
+  const sayStep = async (step) => {
+    await talk(step.say);
+    if (!step.sayHi || !step.alsoHi || run !== me || me.stopped || prompt !== step.say) return;
+    pair = [step.say, step.sayHi];
+    await talk(step.sayHi, null, 1, `${step.say}\n${step.sayHi}`);
+  };
+  // The Hindi button (हिंदी): the Hindi of what is happening now, then the English once more. A story
+  // page waits for it (hold) instead of going on underneath.
+  let hiNow = null;
+  let hold = null;
+  const setHi = (h) => { hiNow = h || null; $('.hindi-btn').hidden = !hiNow; };
+  $('.hindi-btn').onclick = () => {
+    if (!hiNow) return;
+    const h = hiNow;
+    me.hiPress++;
+    vlog({ ev: 'hindi-button', unit: unit.id, text: h.hi.slice(0, 60) });
+    const p = (async () => {
+      await talk(h.hi);
+      if (h.en && prompt === h.hi && !me.stopped) await talk(h.en, null, h.story ? STORY_RATE : 1);
+    })();
+    hold = p;
+    p.finally(() => { if (hold === p) hold = null; });
+  };
+  $('.replay').onclick = async () => {
+    if (pair && prompt === pair[1]) { const [en, hi] = pair; await talk(en); if (prompt === en) talk(hi, null, 1, `${en}\n${hi}`); return; }
+    talk(prompt, null, promptRate);
+  };
   // The buddy jumps for a right answer and tilts its head for a wrong one.
   const buddyDo = (cls) => {
     reactPose = cls === 'cheer' ? 'cheer' : 'oops';
@@ -661,7 +718,10 @@ export async function playUnit(root, unit, ctx) {
     el.classList.remove(cls);
     void el.offsetWidth;
     el.classList.add(cls);
-    setTimeout(() => el.classList.remove(cls), ms);
+    // An earlier flash must not end this one early (the right answer's long pulse after a short one).
+    el.flashT ||= {};
+    clearTimeout(el.flashT[cls]);
+    el.flashT[cls] = setTimeout(() => el.classList.remove(cls), ms);
   }
   function badge(id, text, cls = '') {
     const b = document.createElement('span');
@@ -790,6 +850,27 @@ export async function playUnit(root, unit, ctx) {
     return { done: () => { stop = true; if (!gone()) show(1); } };
   }
 
+  // ----- the new way of teaching (PLAN_teaching_method.html) -----
+  // Hindi for a bite is left out when she knows all its words (two right English answers on two days);
+  // in an adventure going well (me.hard) also when she met them on an earlier day; never when it got easier.
+  const hiSkip = (words) => !me.easy && words.length > 0 && words.every((w) => mem?.known(w) || (me.hard && mem?.seenBefore(w)));
+  const flashPics = () => Object.keys(items).filter((id) => id === 'pic' || !isProp(items[id].it)).slice(0, 4).forEach((id) => flash(id, 'pulse', 1600));
+  // A tap question (step.ladder): wrong once, an English hint with the picture; twice, the question in
+  // Hindi; three times, Mithu shows the right one.
+  const ladderWrong = (step, wrong, showRight) => {
+    if (wrong === 1) { flashPics(); talk(step.hint || oops()); } else if (wrong === 2 && step.sayHi && !step.noHi) talk(step.sayHi); else { showRight(); talk(SPEAK_SAY.thisOne); }
+  };
+  // Nothing tapped for a while: the question again, slower, the pictures pulse; then in Hindi.
+  const idleHelp = (step, still) => {
+    const gap = window.__fast ? 600 : 8000;
+    setTimeout(async () => {
+      if (!still()) return;
+      flashPics();
+      await talk(step.say, null, STORY_RATE);
+      if (still() && step.sayHi && !step.noHi) setTimeout(() => { if (still()) talk(step.sayHi); }, gap);
+    }, gap);
+  };
+
   // ----- step types -----
   // A story page (step.story) is read slower, with a longer quiet moment after each sentence.
   async function teach(step) {
@@ -800,8 +881,14 @@ export async function playUnit(root, unit, ctx) {
     for (;;) {
       scene(step.scene, step.bg);
       actions.innerHTML = '';
+      let lastHi = false;
       for (const beat of step.beats) {
         if (gone()) return;
+        // A bite's Hindi meaning (hiFor: its hard words) is left out once she knows those words; the
+        // English said again after it (withHi) only comes with it. A tip is said the first time only.
+        if (beat.hiFor) { lastHi = !hiSkip(beat.hiFor); if (!lastHi) continue; } else if (beat.withHi && !lastHi) continue;
+        if (beat.tip && mem?.tipHeard(beat.tip)) continue;
+        if ('hiBtn' in beat) setHi(beat.hiBtn);
         if (beat.scene) scene(beat.scene, beat.bg ?? step.bg);
         if (beat.clear) clearLabels();
         if (beat.set) Object.entries(beat.set).forEach(([id, ch]) => update(id, ch));
@@ -812,9 +899,12 @@ export async function playUnit(root, unit, ctx) {
           else label(beat.label);
         }
         const along = beat.pics ? picsAlong(beat, gone) : null;
-        await waitFor(talk(beat.say, null, rate));
+        const hindi = DEVA.test(beat.say || ''); // the Hindi bridge: her own language, at normal speed
+        await waitFor(talk(beat.say, null, hindi ? 1 : rate));
+        while (hold && !gone()) await waitFor(hold);
+        if (beat.tip) mem?.markTip(beat.tip);
         along?.done();
-        await waitFor(sleep(beat.wait ?? pause));
+        await waitFor(sleep(beat.wait ?? (hindi ? 700 : pause)));
       }
       if (gone() || step.auto) return;
       const choice = await waitFor(buttons([[`${ic('again')} Again`, 'again', 'btn-soft'], [`Next ${ic('play')}`, 'next']]));
@@ -824,10 +914,22 @@ export async function playUnit(root, unit, ctx) {
 
   function tap(step) {
     return new Promise((resolve) => {
+      const g = me.gen;
+      const gone = () => me.stopped || g !== me.gen;
       scene(step.scene, step.bg);
       calmProps();
       actions.innerHTML = '';
-      talk(step.say);
+      // A ladder question's pictures wake up when the question has been said: no tapping before listening.
+      let awake = !step.ladder;
+      let touched = false;
+      const wake = () => {
+        if (awake || gone()) return;
+        awake = true;
+        stage.classList.remove('asleep');
+        idleHelp(step, () => !touched && !gone());
+      };
+      if (!awake) { stage.classList.add('asleep'); setTimeout(wake, 9000); }
+      sayStep(step).then(wake);
       const answers = new Set([].concat(step.answer));
       const need = step.all ? answers.size : 1;
       const got = new Set();
@@ -836,7 +938,8 @@ export async function playUnit(root, unit, ctx) {
         if (isProp(it)) continue;
         el.classList.add('tappable');
         el.onclick = async () => {
-          if (got.has(it.id) || got.size >= need) return;
+          if (!awake || got.has(it.id) || got.size >= need) return;
+          touched = true;
           me.first ??= String(it.text ?? it.e ?? it.id).replace(/<[^>]+>/g, '');
           if (answers.has(it.id)) {
             got.add(it.id);
@@ -865,8 +968,9 @@ export async function playUnit(root, unit, ctx) {
             flash(it.id, 'shake', 600);
             me.mistakes++;
             wrong++;
-            if (wrong >= 2) {
-              const left = [...answers].find((a) => !got.has(a));
+            const left = [...answers].find((a) => !got.has(a));
+            if (step.ladder) ladderWrong(step, wrong, () => flash(left, 'pulse', 2400));
+            else if (wrong >= 2) {
               flash(left, 'pulse', 2400);
               talk(step.hint || `Look here! ${step.say}`, step.hintPic);
             } else {
@@ -882,7 +986,7 @@ export async function playUnit(root, unit, ctx) {
     return new Promise((resolve) => {
       scene(step.scene, step.bg);
       actions.innerHTML = '';
-      talk(step.say);
+      sayStep(step);
       const { it, el } = items[step.item];
       const start = { x: it.x, y: it.y };
       const z = step.zone;
@@ -948,7 +1052,7 @@ export async function playUnit(root, unit, ctx) {
       scene(step.scene, step.bg);
       calmProps();
       actions.innerHTML = '';
-      talk(step.say);
+      sayStep(step);
       let idx = 0;
       let wrong = 0;
       for (const { it, el } of Object.values(items)) {
@@ -985,28 +1089,37 @@ export async function playUnit(root, unit, ctx) {
   async function mission(step) {
     scene(step.scene || [{ id: 'm', e: step.emoji || '🏠', x: 50, y: 50, s: 40, p: 1 }], step.bg || 'mission');
     label({ text: 'MISSION', x: 50, y: 10, c: '#ff8a3d' });
-    talk(step.say);
+    sayStep(step);
     const r = await waitFor(buttons([[`Later ${ic('skip')}`, 'later', 'btn-soft'], [`I did it! ${ic('check')}`, 'done']]));
     if (r === 'done') { sfx.win(); confetti(root); await waitFor(talk(`Wow ${ctx.name}! Mission complete!`)); }
   }
 
   // Big answer buttons under the picture. Resolves when the right one is tapped.
-  function askChoice(step) {
+  function askChoice(step, spoken = null) {
     return new Promise((resolve) => {
+      const g = me.gen;
+      const gone = () => me.stopped || g !== me.gen;
       actions.innerHTML = '';
-      // Sentences are stacked, mixed up each time (so the place of the right one is no clue), and their
-      // full stops and question marks are drawn bigger: on a small button a full stop is easy to miss.
+      let awake = !step.ladder || !spoken;
+      let touched = false;
+      // The answers are mixed up each time, so the place of the right one is no clue (she found that
+      // the right word was always the first button). Only Yes / No keeps its order.
+      // Sentences are stacked, and their full stops and question marks are drawn bigger: on a small
+      // button a full stop is easy to miss.
       const sentences = step.options.some((o) => String(o).length > 12);
       actions.classList.toggle('stack', sentences);
       let wrong = 0;
       let done = false;
-      const btns = (sentences ? shuffle(step.options) : step.options).map((opt) => {
+      const fixed = step.keepOrder || step.options.map(String).join() === 'Yes,No';
+      const btns = (fixed ? step.options : shuffle(step.options)).map((opt) => {
         const b = document.createElement('button');
         b.className = 'btn btn-choice';
         b.textContent = opt;
         if (sentences) b.innerHTML = `<span>${b.innerHTML.replace(/[.?!,]/g, '<span class="punct">$&</span>')}</span>`;
+        b.disabled = !awake;
         b.onclick = async () => {
-          if (done) return;
+          if (done || !awake) return;
+          touched = true;
           me.first ??= String(opt);
           if (String(opt) === String(step.answer)) {
             done = true;
@@ -1025,8 +1138,10 @@ export async function playUnit(root, unit, ctx) {
           b.classList.add('shake');
           me.mistakes++;
           wrong++;
-          if (wrong >= 2) {
-            btns.find((x) => x.textContent === String(step.answer))?.classList.add('pulse');
+          const showRight = () => btns.find((x) => x.textContent === String(step.answer))?.classList.add('pulse');
+          if (step.ladder) ladderWrong(step, wrong, showRight);
+          else if (wrong >= 2) {
+            showRight();
             talk(step.hint || oops());
           } else {
             talk(oops());
@@ -1035,14 +1150,24 @@ export async function playUnit(root, unit, ctx) {
         actions.appendChild(b);
         return b;
       });
+      if (!awake) {
+        const wake = () => {
+          if (awake || gone()) return;
+          awake = true;
+          btns.forEach((b) => { b.disabled = false; });
+          idleHelp(step, () => !touched && !done && !gone());
+        };
+        spoken.then(wake);
+        setTimeout(wake, 9000);
+      }
     });
   }
 
   async function choose(step) {
     scene(step.scene, step.bg);
     calmProps();
-    talk(step.say);
-    await askChoice(step);
+    const spoken = sayStep(step);
+    await askChoice(step, spoken);
   }
 
   // Tap every object to count it (each one gets its number), then pick how many.
@@ -1051,7 +1176,7 @@ export async function playUnit(root, unit, ctx) {
       scene(step.scene, step.bg);
       calmProps();
       actions.innerHTML = '';
-      talk(step.say);
+      sayStep(step);
       const all = Object.values(items).filter(({ it }) => !isProp(it));
       let n = 0;
       for (const { it, el } of all) {
@@ -1165,7 +1290,7 @@ export async function playUnit(root, unit, ctx) {
       scene([...tiles, { id: 'frog', e: '🐸', s: 15, ...frogAt(cur) }], step.bg || 'park');
       update(`n${cur}`, { color: '#ffd23f' });
       actions.innerHTML = '';
-      talk(step.say);
+      sayStep(step);
       const dir = step.dir || 1;
       let hops = 0;
       let busy = false;
@@ -1329,7 +1454,7 @@ export async function playUnit(root, unit, ctx) {
       scene(step.scene || [], step.bg || 'paper');
       calmProps();
       actions.innerHTML = '';
-      talk(step.say);
+      sayStep(step);
       const letters = !!step.letters;
       const join = letters ? '' : ' ';
       const unitName = letters ? 'letter' : 'word';
@@ -1747,9 +1872,15 @@ export async function playUnit(root, unit, ctx) {
       const gone = () => me.stopped || g !== me.gen;
       scene(step.scene || [], step.bg || 'paper');
       actions.innerHTML = '';
+      // echo: "Say it with me!" (practice). ladder: a question with the full help ladder of
+      // PLAN_teaching_method.html (4b-4d): English hint, Hindi hint, then the answer to say after Mithu;
+      // a Hindi answer is right, and she then says the English word; when she stays quiet or the
+      // microphone cannot be used, picture buttons instead (step.tapBackup: the right one first).
+      const echo = step.kind === 'echo';
+      const ladder = !!step.ladder && step.kind === 'answer';
       const box = document.createElement('div');
       box.className = `speak-box ${step.kind}`;
-      const shown = step.kind === 'read' ? step.text.split(/\s+/) : [];
+      const shown = step.kind === 'read' || echo ? step.text.split(/\s+/) : [];
       const html = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
       const HOLD = 'Hold the button and talk';
       box.innerHTML = `${shown.length ? `<div class="say-line">${shown.map((w) => `<span class="w">${html(w)}</span>`).join(' ')}</div>` : ''}
@@ -1761,9 +1892,57 @@ export async function playUnit(root, unit, ctx) {
       const label = box.querySelector('.mic-label');
       const heardEl = box.querySelector('.heard');
       const showHeard = (t, cls = '') => { heardEl.hidden = !t; heardEl.className = `heard ${cls}`; heardEl.textContent = t; };
-      talk(step.say);
+      // No try at all for a while (she is stuck, or does not know what to do): once, Mithu helps: the
+      // story sentence again for a story question, then the question and how to answer.
+      let pressed = false;
+      const idle = () => !gone() && !pressed && state === 'idle';
+      // step.hint may be a list: the story sentence (slow, for a story question), then its Hindi meaning.
+      const sayHint = async (still) => {
+        for (const h of [].concat(step.hint)) {
+          if (!still()) return;
+          await talk(h, null, step.storyHint && !DEVA.test(h) ? STORY_RATE : 1);
+        }
+      };
+      // Quiet for a while: a ladder question is asked again slower, then in Hindi, then becomes picture
+      // buttons; "say it with me" is said once more, then it goes on.
+      const gap = window.__fast ? 600 : 10000;
+      let nudges = 0;
+      const nudge = async () => {
+        if (!idle()) return;
+        if (!ladder && !echo) {
+          if (step.hint && step.storyHint) { await talk(SPEAK_SAY.stuck); if (idle()) await sayHint(idle); }
+          if (idle()) await sayStep(step);
+          if (idle()) talk(SPEAK_SAY.holdMic);
+          return;
+        }
+        nudges++;
+        if (echo) {
+          if (nudges > 1) { endWith([[ECHO_SAY.goOn]]); return; }
+          await talk(ECHO_SAY.listen);
+          if (idle()) await talk(step.text, null, STORY_RATE);
+          if (idle()) await talk(ECHO_SAY.turn);
+        } else if (nudges === 1) {
+          flashPics();
+          await talk(step.say, null, STORY_RATE);
+        } else if (nudges === 2 && step.sayHi) {
+          await talk(step.sayHi);
+        } else {
+          if (step.tapBackup) { miss(); tapInstead('silent'); } else talk(SPEAK_SAY.holdMic);
+          return;
+        }
+        if (idle()) setTimeout(nudge, gap);
+      };
+      const intro = async () => {
+        await sayStep(step);
+        if (echo && !gone() && state === 'idle') await talk(step.text, null, STORY_RATE, `${step.say}\n${step.text}`);
+      };
+      intro().then(() => {
+        if (gone()) return;
+        if (ladder && me.easy && step.tapBackup) { tapInstead('easy'); return; }
+        setTimeout(nudge, ladder || echo ? gap : window.__fast ? 50 : 12000);
+      });
       const fake = window.__listenFake; // tests: no microphone, a made-up answer
-      const ready = fake ? Promise.resolve() : openMic();
+      let ready = fake ? Promise.resolve() : openMic();
       ready.catch(() => {});
       const maxMs = step.kind === 'tell' ? 40000 : 15000;
       let tries = 0;
@@ -1773,12 +1952,27 @@ export async function playUnit(root, unit, ctx) {
       let pressAt = 0;
       let checkNo = 0;
       const finish = () => { state = 'done'; if (!fake) closeMic(); resolve(); };
-      const stuck = (why) => {
+      // Ends the step after Mithu's lines ([text, rate]).
+      const endWith = async (lines) => {
+        state = 'done';
+        box.classList.remove('on', 'wait');
+        if (!fake) closeMic();
+        for (const [text, rate] of lines) if (!gone() && text) await talk(text, null, rate || 1);
+        resolve();
+      };
+      let counted = false; // one mistake at most per question
+      const miss = () => { if (!counted) { counted = true; me.mistakes++; } };
+      let mode = 'answer'; // answer | recast (she answered in Hindi: now the English word) | tell (Mithu told the answer)
+      let wrongs = 0;
+      let quiet = 0;
+      const stuck = (why, detail) => {
+        vlog({ ev: 'speak', unit: unit.id, kind: step.kind, err: why, ...(detail && { detail }), secure: window.isSecureContext, page: location.origin });
+        if (echo) { endWith([[step.text, STORY_RATE], [ECHO_SAY.goOn]]); return; }
+        if (ladder && step.tapBackup) { tapInstead(why); return; }
         state = 'stuck';
         box.classList.remove('on', 'wait');
         label.textContent = '';
         if (!fake) closeMic();
-        vlog({ ev: 'speak', unit: unit.id, kind: step.kind, err: why });
         talk(why === 'mic' ? SPEAK_SAY.mic : SPEAK_SAY.offline);
         const b = document.createElement('button');
         b.className = 'btn btn-go';
@@ -1791,7 +1985,11 @@ export async function playUnit(root, unit, ctx) {
         checkNo++; // a check still running no longer counts
         box.classList.remove('wait');
         showHeard('');
-        try { await ready; } catch { stuck('mic'); return; }
+        try { await ready; } catch {
+          // The browser asked "allow the microphone?" when the question came; if that was closed or
+          // missed, her press asks once more before giving up.
+          try { ready = openMic(); await ready; } catch (e) { stuck('mic', e?.why); return; }
+        }
         if (gone() || state !== 'rec') return;
         rec = fake ? { stop: async () => ({ spoke: true }) } : startRecording({ onLevel: (v) => box.style.setProperty('--lvl', v.toFixed(2)), maxMs });
         box.classList.add('on');
@@ -1807,12 +2005,12 @@ export async function playUnit(root, unit, ctx) {
         const my = ++checkNo;
         const { blob, spoke } = await r.stop();
         if (gone() || my !== checkNo) return;
-        if (!spoke) { talk(SPEAK_SAY.nothing); return; }
+        if (!spoke) { heardNothing(); return; }
         box.classList.add('wait');
         label.textContent = 'Mithu is listening';
         let got;
         try {
-          got = fake ? await fake() : await check(blob, { unit: unit.id, rid: step.rid, kind: step.kind, text: step.text, keys: step.keys, label: step.label });
+          got = fake ? await fake() : await check(blob, { unit: unit.id, rid: step.rid, kind: step.kind, text: step.text, keys: step.keys, label: step.label, hindi: !!step.hindi });
         } catch (e) {
           if (gone() || my !== checkNo) return;
           stuck(e?.message || 'offline');
@@ -1821,13 +2019,14 @@ export async function playUnit(root, unit, ctx) {
         if (gone() || my !== checkNo) return;
         box.classList.remove('wait');
         label.textContent = HOLD;
-        if (!got.spoke || !got.texts.length) { tellVerdict(got.clip, { ok: false, heard: '', try: tries }); talk(SPEAK_SAY.nothing); return; }
+        if (!got.spoke || !got.texts.length) { tellVerdict(got.clip, { ok: false, heard: '', try: tries }); heardNothing(); return; }
         judge(got.texts, got.clip);
       };
       mic.onpointerdown = (e) => {
         e.preventDefault();
         mic.setPointerCapture?.(e.pointerId);
-        if (state === 'done' || state === 'stuck') return;
+        if (state === 'done' || state === 'stuck' || state === 'tap') return;
+        pressed = true;
         if (state === 'rec') { if (toggle) end(); return; }
         state = 'rec';
         toggle = false;
@@ -1845,25 +2044,143 @@ export async function playUnit(root, unit, ctx) {
       };
       mic.oncontextmenu = (e) => e.preventDefault();
 
+      // Nothing heard (a press without talking, or too much noise). Twice in a ladder question: picture buttons.
+      const heardNothing = async () => {
+        if (echo) {
+          tries++;
+          if (tries >= 2) { endWith([[ECHO_SAY.done]]); return; }
+          await talk(ECHO_SAY.listen);
+          if (!gone() && state === 'idle') await talk(step.text, null, STORY_RATE);
+          if (!gone() && state === 'idle') await talk(ECHO_SAY.turn);
+          return;
+        }
+        if (ladder && mode !== 'answer') { ladderJudge(false); return; }
+        quiet++;
+        if (ladder && step.tapBackup && quiet >= 2) { miss(); tapInstead('quiet'); return; }
+        talk(SPEAK_SAY.nothing);
+      };
+      const toMode = (m) => {
+        mode = m;
+        tries = 0;
+        label.textContent = HOLD;
+        showHeard('');
+        const my = checkNo;
+        // No try for a while: Mithu says the word himself and goes on (tests: a little longer than a robot's press).
+        setTimeout(() => { if (!gone() && state === 'idle' && mode === m && my === checkNo) ladderJudge(false); }, window.__fast ? 3000 : 10000);
+      };
+      const tellNow = async () => { await talk(step.tellAnswer || step.answer); if (!gone() && state === 'idle') toMode('tell'); };
+      const ladderJudge = async (ok, key = null, dk = false) => {
+        if (mode !== 'answer') { // one try at the English word; it ends happily either way
+          if (ok) { sfx.good(); buddyDo('cheer'); burstAt(mic, 12); }
+          const full = mode === 'recast' ? [[step.answer]] : [];
+          endWith(ok ? [[ECHO_SAY.super], ...full] : [[step.recastWord || step.answer], ...full]);
+          return;
+        }
+        if (ok) {
+          const inHindi = key && (step.hiKeys || []).some((k) => k.toLowerCase() === key);
+          sfx.good();
+          buddyDo('cheer');
+          burstAt(mic, 12);
+          if (inHindi) me.inHindi = true; // right, but not yet in English
+          if (inHindi && step.recast) { await talk(step.recast); if (!gone() && state === 'idle') toMode('recast'); return; }
+          endWith([[praise()], [step.answer]]);
+          return;
+        }
+        wrongs++;
+        buddyDo('hmm');
+        if (dk && !counted) me.free++; // asking for help costs no star
+        miss();
+        if (dk) { await talk(SPEAK_SAY.okay); if (!gone() && state === 'idle') await tellNow(); return; }
+        if (wrongs === 1) { flashPics(); await talk(step.enHint || SPEAK_SAY.againAnswer); } else if (wrongs === 2) await talk(step.hiHint || step.sayHi || SPEAK_SAY.againAnswer); else await tellNow();
+      };
+      // "Say it with me": all words, super; some, Mithu says it again; Hindi, "In English!"; the second try always ends it.
+      const echoJudge = async (ok, texts, r) => {
+        if (ok) {
+          sfx.good();
+          buddyDo('cheer');
+          burstAt(mic, 12);
+          if (tries === 1) mem?.right(step.words || []);
+          endWith([[ECHO_SAY.super]]);
+          return;
+        }
+        if (tries >= 2) { buddyDo('cheer'); endWith([[ECHO_SAY.done]]); return; }
+        const inHindi = !latin(texts).length;
+        const some = r.words.some((w) => w.ok);
+        const still = () => !gone() && state === 'idle';
+        await talk(inHindi ? ECHO_SAY.english : some ? ECHO_SAY.some : ECHO_SAY.listen);
+        if (still()) await talk(step.text, null, STORY_RATE);
+        if (still()) await talk(some ? ECHO_SAY.again : ECHO_SAY.turn);
+      };
+      // Picture buttons instead of speaking (step.tapBackup: [word, picture], the right one first).
+      const tapInstead = async (why) => {
+        if (state === 'tap' || state === 'done' || gone()) return;
+        state = 'tap';
+        if (!fake) closeMic();
+        vlog({ ev: 'speak-tap', unit: unit.id, label: step.label, why });
+        actions.innerHTML = '';
+        const right = step.tapBackup[0][0];
+        let wrongTaps = 0;
+        const btns = shuffle([...step.tapBackup]).map(([word, picture]) => {
+          const b = document.createElement('button');
+          b.className = 'btn btn-choice pic-choice';
+          b.dataset.word = word;
+          b.innerHTML = `${pic(picture)}<span>${html(word)}</span>`;
+          b.onclick = async () => {
+            if (state !== 'tap') return;
+            me.first ??= word;
+            if (word === right) {
+              state = 'done';
+              sfx.good();
+              b.classList.add('right');
+              buddyDo('cheer');
+              burstAt(b, 10);
+              for (const line of [praise(), step.answer]) if (!gone()) await talk(line);
+              resolve();
+              return;
+            }
+            sfx.bad();
+            b.classList.remove('shake');
+            void b.offsetWidth;
+            b.classList.add('shake');
+            buddyDo('hmm');
+            miss();
+            wrongTaps++;
+            if (wrongTaps === 1) talk(step.enHint || oops());
+            else { btns.find((x) => x.dataset.word === right)?.classList.add('pulse'); talk(SPEAK_SAY.thisOne); }
+          };
+          actions.appendChild(b);
+          return b;
+        });
+        await talk(SPEAK_SAY.tapIt);
+        if (!gone() && state === 'tap') talk(step.say);
+      };
+
       const judge = async (texts, clip) => {
         tries++;
         let ok;
         let heard;
-        if (step.kind === 'read') {
-          const r = readCheck(step.text, texts);
+        let key = null; // the key word found (a Hindi one gets the bridge reply)
+        let r = null;
+        const dk = ladder && mode === 'answer' && hasAny(DONT_KNOW, texts, true).ok;
+        if (step.kind === 'read' || echo) {
+          r = readCheck(step.text, texts);
           ({ ok, heard } = r);
           box.querySelectorAll('.say-line .w').forEach((el, k) => { el.classList.toggle('ok', r.words[k].ok); el.classList.toggle('no', !r.words[k].ok); });
         } else if (step.kind === 'answer') {
-          ({ ok, heard } = hasAny(step.keys, texts));
+          ({ ok, heard, key } = mode === 'answer' ? hasAny(step.keys, texts, !!step.hindi) : hasAny(step.recastKeys || step.keys, texts));
+          if (dk) { ok = false; heard = hasAny(DONT_KNOW, texts, true).heard; }
         } else { // tell: a few words about the story (one of step.keys when given); the second try always counts
-          heard = texts[0];
-          ok = tries >= 2 || (heard.split(/\s+/).length >= 2 && (!step.keys || hasAny(step.keys, texts).ok));
+          const about = step.keys ? hasAny(step.keys, texts, !!step.hindi) : null; // the way of hearing it that is about the story
+          heard = about?.ok ? about.heard : latin(texts)[0] || texts[0];
+          ok = tries >= 2 || (heard.split(/\s+/).length >= 2 && (!step.keys || about.ok));
         }
         showHeard(heard, ok ? 'good' : 'try');
         me.first ??= heard;
         if (me.clip === undefined) me.clip = clip ?? null;
         tellVerdict(clip, { ok, heard, try: tries });
-        vlog({ ev: 'speak', unit: unit.id, kind: step.kind, label: step.label, heard, ok, try: tries });
+        vlog({ ev: 'speak', unit: unit.id, kind: step.kind, label: step.label, heard, ok, try: tries, ...(mode !== 'answer' && { mode }), ...(dk && { dontKnow: true }) });
+        if (echo) { echoJudge(ok, texts, r); return; }
+        if (ladder) { ladderJudge(ok, key, dk); return; }
         if (ok) {
           state = 'done';
           if (!fake) closeMic();
@@ -1871,7 +2188,9 @@ export async function playUnit(root, unit, ctx) {
           sfx.good();
           buddyDo('cheer');
           burstAt(mic, 12);
-          await talk(step.kind === 'tell' ? SPEAK_SAY.idea : praise());
+          const inHindi = step.hiReply && key && (step.hiKeys || []).some((k) => k.toLowerCase() === key);
+          if (inHindi) { for (const line of [].concat(step.hiReply)) if (!gone()) await talk(line); } // in Hindi, then the English
+          else await talk(step.kind === 'tell' ? SPEAK_SAY.idea : praise());
           resolve();
           return;
         }
@@ -1887,7 +2206,7 @@ export async function playUnit(root, unit, ctx) {
         }
         // She may press again at once; Mithu's help stops when she does.
         // A story question, or her telling of a story part, with a hint hears that story page again.
-        if (step.kind === 'read') { await talk(SPEAK_SAY.again); if (!gone() && state === 'idle') await talk(step.text); } else if (step.hint) { await talk(SPEAK_SAY.hearAgain); if (!gone() && state === 'idle') await talk(step.hint, null, step.storyHint ? STORY_RATE : 1); } else talk(step.kind === 'answer' ? SPEAK_SAY.againAnswer : SPEAK_SAY.more);
+        if (step.kind === 'read') { await talk(SPEAK_SAY.again); if (!gone() && state === 'idle') await talk(step.text); } else if (step.hint) { await talk(SPEAK_SAY.hearAgain); await sayHint(() => !gone() && state === 'idle'); } else talk(step.kind === 'answer' ? SPEAK_SAY.againAnswer : SPEAK_SAY.more);
       };
     });
   }
@@ -1910,7 +2229,7 @@ export async function playUnit(root, unit, ctx) {
       vlog({ ev: 'story', unit: unit.id, text: me.first.slice(0, 600) });
       sfx.win();
       burstAt(book.querySelector('.story-pic') || book, 16);
-      talk(step.say).then(() => {
+      sayStep(step).then(() => {
         const b = document.createElement('button');
         b.className = 'btn btn-go';
         b.innerHTML = `Next ${ic('play')}`;
@@ -1943,15 +2262,26 @@ export async function playUnit(root, unit, ctx) {
   // ◀ goes back one step, ⏭ skips an explanation she already knows. Questions can't be skipped.
   // A question answered again after going back keeps its first result, so the report stays honest.
   const results = [];
+  // Left before the end: what she did so far still goes to the parent report (ctx.onQuit).
+  const hiShare = () => { const { en, hi } = me.talkMs; return en + hi > 0 ? Math.round((100 * hi) / (en + hi)) : 0; };
+  // Where to start again next time: the first page of the sentence she was on (step.startHere).
+  const quitEarly = (at) => {
+    let back = at;
+    while (back > 0 && !unit.steps[back].startHere) back--;
+    ctx.onQuit?.(results.filter(Boolean), { resumeAt: back, hiShare: hiShare(), hiPress: me.hiPress });
+    return null;
+  };
   const fails = {};
   const tooHard = [];
   const usable = (j) => !tooHard.includes(unit.steps[j].level);
   me.gen = 0;
-  for (let i = 0; i < unit.steps.length;) {
+  const startAt = Math.min(Math.max(0, ctx.startAt | 0), unit.steps.length - 1);
+  if (startAt > 0) await waitFor(talk(RECAP));
+  for (let i = startAt; i < unit.steps.length;) {
     progress(i / unit.steps.length);
     const step = unit.steps[i];
     if (!usable(i)) { i++; continue; }
-    const isTeach = step.type === 'teach' || step.type === 'mission' || step.type === 'story';
+    const isTeach = step.type === 'teach' || step.type === 'mission' || step.type === 'story' || (step.type === 'speak' && step.kind === 'echo');
     let prev = i - 1;
     while (prev >= 0 && !usable(prev)) prev--;
     backBtn.disabled = prev < 0;
@@ -1968,6 +2298,9 @@ export async function playUnit(root, unit, ctx) {
     me.first = undefined;
     me.clip = undefined;
     hidden = step.show ? { say: step.say, show: step.show } : null;
+    chip = step.qw ? { say: step.say, html: step.qw.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]) } : null;
+    setHi(step.noHi ? null : step.sayHi ? { hi: step.sayHi, en: step.say } : step.hiHelp || null);
+    me.inHindi = false;
     const stepStart = performance.now();
     const nav = new Promise((res) => { me.nav = res; });
     const r = await waitFor(Promise.race([RUN[step.type](step), nav]));
@@ -1977,7 +2310,7 @@ export async function playUnit(root, unit, ctx) {
     vlog({ ev: 'step', unit: unit.id, n: i + 1, of: unit.steps.length, type: step.type, label: step.label || (step.say || '').slice(0, 40),
       seconds: Math.round((performance.now() - stepStart) / 100) / 10, tries: me.mistakes - before, quit: r === 'stop' || me.stopped,
       ...(moved && { nav: moved }), ...(again && { again: true }) });
-    if (r === 'stop' || me.stopped) return null;
+    if (r === 'stop' || me.stopped) return quitEarly(i);
     if (moved) {
       me.gen++;
       stopSpeech();
@@ -1990,6 +2323,13 @@ export async function playUnit(root, unit, ctx) {
       results[i] = { level: step.level, skill: step.skill, rid: step.rid, label: step.label, review: !!step.review,
         prompt: step.say, ok: tries === 0, tries, first: me.first ?? null, ...(me.clip && { clip: me.clip }),
         want: step.want ?? (step.answer == null ? null : [].concat(step.answer).join(step.letters ? '' : ' ')) };
+      // The new way: right in English first time marks the question's words; three wrong in a row makes
+      // the adventure easier (picture buttons for speaking, Hindi for every bite), four right in a row harder.
+      if (step.ladder) {
+        if (tries === 0) { me.rightRow++; me.wrongRow = 0; if (!me.inHindi) mem?.right(step.words || []); } else { me.wrongRow++; me.rightRow = 0; mem?.wrong(step.words || []); }
+        if (me.wrongRow >= 3 && !me.easy) { me.easy = true; me.hard = false; vlog({ ev: 'easier', unit: unit.id }); }
+        if (me.rightRow >= 4 && !me.hard) { me.hard = true; me.easy = false; vlog({ ev: 'harder', unit: unit.id }); }
+      }
       if (unit.adaptive && tries > 0) {
         fails[step.level] = (fails[step.level] || 0) + 1;
         if (fails[step.level] >= unit.adaptive.maxFails) {
@@ -2001,17 +2341,19 @@ export async function playUnit(root, unit, ctx) {
     if (isTeach) results[i] = results[i] || null;
     i++;
     await waitFor(sleep(300));
-    if (me.stopped) return null;
+    if (me.stopped) return quitEarly(Math.min(i, unit.steps.length - 1));
   }
   backBtn.disabled = true;
   skipBtn.hidden = true;
   const log = results.filter(Boolean);
-  const mistakes = log.reduce((n, e) => n + e.tries, 0);
+  const mistakes = Math.max(0, log.reduce((n, e) => n + e.tries, 0) - me.free);
   progress(1);
 
   // ----- celebration -----
   const stars = unit.adaptive ? 3 : mistakes === 0 ? 3 : mistakes <= 3 ? 2 : 1;
-  vlog({ ev: 'unit-done', unit: unit.id, stars, mistakes });
+  vlog({ ev: 'unit-done', unit: unit.id, stars, mistakes, hiShare: hiShare(), hiPress: me.hiPress });
+  // Saved now, not after Map / Next: closing the lesson on this screen must not lose the stars.
+  ctx.onDone?.({ stars, log, tooHard, hiShare: hiShare(), hiPress: me.hiPress });
   const over = document.createElement('div');
   over.className = 'overlay done';
   over.innerHTML = `<div class="done-card">

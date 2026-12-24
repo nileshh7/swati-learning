@@ -23,3 +23,11 @@ art/cut/
 
 # School homework and worksheets the parent adds (source material only, never published)
 homeworks/
+# Android app: build output and this PC's SDK path
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+# Plans written for the parent about Swati
+PLAN_*.html

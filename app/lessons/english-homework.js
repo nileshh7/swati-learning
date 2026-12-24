@@ -161,7 +161,8 @@ const sentence = ({ text, bites, echo, echoSay = 'Say it with me!', question }) 
   ];
 };
 // A speaking question with the whole help ladder (engine: speak, step.ladder). tapBackup: the picture
-// buttons used instead of speaking, the right one first.
+// buttons used instead of speaking, the right one first. (The voice maker reads "Say: songs!" as an order
+// and records only "songs!"; "Can you say songs?" is read in full.)
 const askQ = (o) => ({
   type: 'speak', kind: 'answer', skill: 'speak', ladder: true, rid: o.rid, label: o.q, want: o.answer, answer: o.answer,
   say: o.q, qw: qwOf(o.q), sayHi: o.hi, hindi: true, keys: [...o.keys, ...(o.hiKeys || [])], hiKeys: o.hiKeys || [],
@@ -208,7 +209,7 @@ const miaUnits = [
         question: askQ({ rid: 'mia-knight', q: "What was the name of Mia's little lamb?", pic: P('mia-lamb'), keys: ['knight', 'night', 'nite'],
           hi: 'मिया के little lamb का नाम क्या था?', hiKeys: ['नाइट'], answer: "The lamb's name was Knight.",
           enHint: 'Listen again: They had a little lamb and they called him Knight.', hiHint: 'याद करो, उन्होंने मेमने का नाम Knight रखा था। अब English में बोलो!',
-          recastWord: 'Knight!', tellAnswer: 'His name was Knight. Say: Knight!', tapBackup: [['Knight', '#lamb'], ['Max', '#dog']], words: ['called'] }),
+          recastWord: 'Knight!', tellAnswer: 'His name was Knight. Can you say Knight?', tapBackup: [['Knight', '#lamb'], ['Max', '#dog']], words: ['called'] }),
       }),
       ...sentence({
         text: 'Knight had a beautiful white fleece.',
@@ -231,7 +232,7 @@ const miaUnits = [
         question: askQ({ rid: 'mia-song', q: 'What did Grandma teach Mia every day?', pic: P('grandma-teach'), keys: ['song', 'songs', 'hymn', 'hymns', 'sing', 'singing', 'music'],
           hi: 'दादी मिया को रोज़ क्या सिखाती थीं?', hiKeys: ['गाने', 'गाना', 'भजन', 'गीत', 'gaane', 'gane', 'bhajan'], answer: 'Grandma taught Mia hymns and songs.',
           enHint: 'Look at the picture! Grandma and Mia are singing.', hiHint: 'याद करो, दादी रोज़ मिया को भजन और गाने सिखाती थीं। अब English में बोलो!',
-          recast: 'Right! In English we say songs. Say: songs!', recastKeys: ['song', 'songs', 'hymn', 'hymns'], recastWord: 'Songs!', tellAnswer: 'Grandma taught Mia songs. Say: songs!',
+          recast: 'Right! In English we say songs. Say: songs!', recastKeys: ['song', 'songs', 'hymn', 'hymns'], recastWord: 'Songs!', tellAnswer: 'Grandma taught Mia songs. Can you say songs?',
           tapBackup: [['songs', P('grandma-teach')], ['cake', '#cake']], words: ['songs', 'hymns', 'taught'] }),
       }),
       tapQ(yesNo('review-castle', 'Did Mia live in a castle?', 'Yes', 'Yes! Mia lived in a huge castle.', '#castle'), { hint: 'Look at the picture! Is it a castle?', noHi: true }),
@@ -290,7 +291,7 @@ const miaUnits = [
         question: askQ({ rid: 'mia-note', q: "What did Mia do for Grandma's birthday?", pic: P('mia-give-gift'), keys: ['note', 'gift', 'card', 'present', 'letter', 'wrote', 'wrapped'],
           hi: 'दादी के birthday पर मिया ने क्या किया?', hiKeys: ['चिट्ठी', 'तोहफ़ा', 'तोहफा', 'उपहार', 'लिखा', 'chitthi', 'tohfa'], answer: 'Mia wrote Grandma a note and gave her a gift.',
           enHint: "Look at the picture! What is in Mia's hands?", hiHint: 'याद करो, मिया ने एक note लिखा और एक gift पैक किया। अब English में बोलो!',
-          recast: 'Right! In English we say gift. Say: gift!', recastKeys: ['gift', 'note', 'present'], recastWord: 'Gift!', tellAnswer: 'Mia gave Grandma a gift. Say: gift!',
+          recast: 'Right! In English we say gift. Say: gift!', recastKeys: ['gift', 'note', 'present'], recastWord: 'Gift!', tellAnswer: 'Mia gave Grandma a gift. Can you say gift?',
           tapBackup: [['a gift', '#gift'], ['a ball', '#ball-red']], words: ['gift', 'note', 'wrote'] }),
       }),
       tapQ(yesNo('review-guitar', 'Did Mia play the guitar?', 'Yes', 'Yes! Mia played the guitar.', P('mia-guitar')), { hint: 'Think! What did Mia play?', noHi: true }),

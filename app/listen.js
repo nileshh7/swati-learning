@@ -18,7 +18,9 @@ export async function openMic() {
   if (mic) return mic;
   let stream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    // No echo cancelling: Mithu is always quiet while she records (pressing stops him), and on Android
+    // it puts the phone in "phone call" sound mode, which held up Mithu's next line by 2-2.5 s (24 Dec).
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } });
   } catch (e) {
     const err = new Error('mic');
     err.why = window.isSecureContext ? (e?.name || 'unknown') : 'not-secure';
@@ -67,16 +69,17 @@ export function startRecording({ onLevel = () => {}, maxMs = 15000 } = {}) {
 }
 
 // What she said in the clip. `ask` (what she was asked) is kept with the clip for the review.
-// Resolves { texts: [ways of hearing it], spoke, clip (its id) }; rejects Error('offline').
+// Resolves { texts: [ways of hearing it], spoke, clip (its id) }; rejects Error('offline') with .why:
+// 'network' (no answer at all) or 'http <status>' (the server or Nginx refused it; 24 Dec: http 500).
 export async function check(blob, ask = {}) {
   const audio = await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1] || ''); fr.readAsDataURL(blob); });
   let r;
   try {
     r = await fetch('/api/listen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ audio, ask }) });
   } catch {
-    throw new Error('offline');
+    throw Object.assign(new Error('offline'), { why: 'network' });
   }
-  if (!r.ok) throw new Error('offline');
+  if (!r.ok) throw Object.assign(new Error('offline'), { why: `http ${r.status}` });
   const d = await r.json();
   return { texts: d.texts || [], spoke: !d.silence, clip: d.clip };
 }

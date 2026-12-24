@@ -185,8 +185,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 if method == "GET":
                     return self._json(200, accounts.get_progress(parts[1]))
                 if method == "PUT":
-                    accounts.put_progress(parts[1], self._body())
-                    return self._json(200, {"ok": True})
+                    saves = accounts.put_progress(parts[1], self._body())
+                    return self._json(200, {"ok": True, "saves": saves})
             if parts == ["activity"] and method == "GET":
                 who = self._query("who")
                 if not self._is_admin():

@@ -171,7 +171,7 @@ export default {
         findAll('b', 'bdbbdb', true),
         endLetter('web', '🕸️', true), endLetter('red', '🟥', true),
         startLetter('book', '📖', true), startLetter('drum', '🥁', true),
-        mission('✏️', 'Mission! Write b and d five times each in your notebook. Say: bat, ball for b. Drum, stick for d!'),
+        mission('✏️', 'Mission! Write b and d five times each in your notebook. For b, say bat and ball. For d, say drum and stick!'),
       ],
     },
     {

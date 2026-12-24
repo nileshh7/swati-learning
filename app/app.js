@@ -1,4 +1,4 @@
-import { say, playUnit, stopUnit, loadVoices, setPrivateWords, setWho, sessionLost, prefetch } from './engine.js';
+import { say, playUnit, stopUnit, loadVoices, setPrivateWords, setWho, sessionLost, prefetch, vlog } from './engine.js';
 import { LESSONS, EXTRAS } from './lessons/index.js';
 import { pic, face, mascot } from './pictures.js';
 import { ic, starRow } from './icons.js';
@@ -67,13 +67,45 @@ async function api(path, method = 'GET', body) {
   if (!r.ok) throw Object.assign(new Error(data.error || `${path}: ${r.status}`), { status: r.status });
   return data;
 }
+// Her progress is kept on this device first, then sent to the server. A save that does not get
+// through stays marked "unsent" here and is sent again (5 s, 10 s, 20 s ... then every minute) until
+// it does: on 24 Dec Nginx refused 13 of her saves in a row and only the last one got through.
+// base: the server's save count this copy was built on (see init: an unsent copy wins only when
+// nobody saved on the server since, e.g. from another device).
 let saveTimer = null;
+let retryTimer = null;
+let retryMs = 5000;
+let saveNo = 0;
+let base = 0;
+let failing = false;
+const unsentKey = () => `unsent:${profile.id}`;
 function saveProgress() {
   if (!profile) return;
+  saveNo++;
   store.set(`progress:${profile.id}`, progressData());
+  store.set(unsentKey(), { base });
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => api(`progress/${profile.id}`, 'PUT', progressData()).catch(() => {}), 400);
+  saveTimer = setTimeout(sendProgress, 400);
 }
+async function sendProgress() {
+  if (!profile) return;
+  clearTimeout(retryTimer);
+  const n = saveNo;
+  try {
+    const r = await api(`progress/${profile.id}`, 'PUT', progressData());
+    if (typeof r.saves === 'number') base = r.saves;
+    store.set(unsentKey(), n === saveNo ? null : { base });
+    retryMs = 5000;
+    if (failing) { failing = false; vlog({ ev: 'save-ok-again' }); }
+  } catch (e) {
+    if (e.status === 401) return; // logged out: the login page takes over
+    store.set(unsentKey(), { base });
+    if (!failing) { failing = true; vlog({ ev: 'save-failed', status: e.status || 'network' }); }
+    retryTimer = setTimeout(sendProgress, retryMs);
+    retryMs = Math.min(retryMs * 2, 60000);
+  }
+}
+window.addEventListener('online', () => { if (profile && store.get(unsentKey(), null)) sendProgress(); });
 async function logout() {
   if (!confirm('Log out on this device? The username and PIN are needed to log in again.')) return;
   await api('logout', 'POST').catch(() => {});
@@ -640,8 +672,23 @@ async function init() {
   await Promise.all(Object.keys(LESSONS).map(loadLesson));
   try { profile = await api('me'); } catch { location.href = '/login'; return; }
   let data;
-  try { data = await api(`progress/${profile.id}`); } catch { data = store.get(`progress:${profile.id}`, {}); }
+  const local = store.get(`progress:${profile.id}`, null);
+  const unsent = store.get(unsentKey(), null);
+  let resend = false;
+  try {
+    data = await api(`progress/${profile.id}`);
+    base = data.saves || 0;
+    if (unsent && local) {
+      // Saves that never got through last time: kept, unless another device saved since.
+      if ((unsent.base || 0) === base) { data = local; resend = true; } else { store.set(unsentKey(), null); vlog({ ev: 'save-unsent-dropped', base: unsent.base, server: base }); }
+    }
+  } catch {
+    data = local || {};
+    base = unsent?.base || 0;
+    resend = !!unsent;
+  }
   setProgress(data);
+  if (resend) sendProgress();
   setWho(profile.id);
   setPrivateWords([profile.name]);
   $('#adminBtn').classList.toggle('hidden', profile.role !== 'admin');

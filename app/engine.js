@@ -1883,6 +1883,7 @@ export async function playUnit(root, unit, ctx) {
       const shown = step.kind === 'read' || echo ? step.text.split(/\s+/) : [];
       const html = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
       const HOLD = 'Hold the button and talk';
+      const LISTEN = 'Listen to Mithu first';
       box.innerHTML = `${shown.length ? `<div class="say-line">${shown.map((w) => `<span class="w">${html(w)}</span>`).join(' ')}</div>` : ''}
         <div class="heard" hidden></div>
         <button class="mic-btn" aria-label="Hold and talk">${ic('mic')}</button>
@@ -1892,6 +1893,26 @@ export async function playUnit(root, unit, ctx) {
       const label = box.querySelector('.mic-label');
       const heardEl = box.querySelector('.heard');
       const showHeard = (t, cls = '') => { heardEl.hidden = !t; heardEl.className = `heard ${cls}`; heardEl.textContent = t; };
+      // The button sleeps while Mithu says the question or the words to say (at most 9 s): on 24 Dec she
+      // pressed at once and cut him off after 0.1 s, so she never heard what to say. Same as the pictures.
+      let awake = true;
+      let sleepT = 0;
+      const wake = () => {
+        clearTimeout(sleepT);
+        if (awake || gone()) return;
+        awake = true;
+        box.classList.remove('asleep');
+        if (state === 'idle') label.textContent = HOLD;
+      };
+      const hush = async (p) => {
+        if (awake) {
+          awake = false;
+          box.classList.add('asleep');
+          label.textContent = LISTEN;
+          sleepT = setTimeout(wake, 9000);
+        }
+        try { return await p; } finally { wake(); }
+      };
       // No try at all for a while (she is stuck, or does not know what to do): once, Mithu helps: the
       // story sentence again for a story question, then the question and how to answer.
       let pressed = false;
@@ -1919,7 +1940,7 @@ export async function playUnit(root, unit, ctx) {
         if (echo) {
           if (nudges > 1) { endWith([[ECHO_SAY.goOn]]); return; }
           await talk(ECHO_SAY.listen);
-          if (idle()) await talk(step.text, null, STORY_RATE);
+          if (idle()) await hush(talk(step.text, null, STORY_RATE));
           if (idle()) await talk(ECHO_SAY.turn);
         } else if (nudges === 1) {
           flashPics();
@@ -1936,7 +1957,7 @@ export async function playUnit(root, unit, ctx) {
         await sayStep(step);
         if (echo && !gone() && state === 'idle') await talk(step.text, null, STORY_RATE, `${step.say}\n${step.text}`);
       };
-      intro().then(() => {
+      hush(intro()).then(() => {
         if (gone()) return;
         if (ladder && me.easy && step.tapBackup) { tapInstead('easy'); return; }
         setTimeout(nudge, ladder || echo ? gap : window.__fast ? 50 : 12000);
@@ -1953,10 +1974,11 @@ export async function playUnit(root, unit, ctx) {
       let checkNo = 0;
       const finish = () => { state = 'done'; if (!fake) closeMic(); resolve(); };
       // Ends the step after Mithu's lines ([text, rate]).
+      // The microphone stays open until the next step: closing it first held up Mithu's reply on
+      // Android phones by 2-2.5 s (24 Dec diary).
       const endWith = async (lines) => {
         state = 'done';
         box.classList.remove('on', 'wait');
-        if (!fake) closeMic();
         for (const [text, rate] of lines) if (!gone() && text) await talk(text, null, rate || 1);
         resolve();
       };
@@ -2013,7 +2035,7 @@ export async function playUnit(root, unit, ctx) {
           got = fake ? await fake() : await check(blob, { unit: unit.id, rid: step.rid, kind: step.kind, text: step.text, keys: step.keys, label: step.label, hindi: !!step.hindi });
         } catch (e) {
           if (gone() || my !== checkNo) return;
-          stuck(e?.message || 'offline');
+          stuck(e?.message || 'offline', e?.why);
           return;
         }
         if (gone() || my !== checkNo) return;
@@ -2026,6 +2048,7 @@ export async function playUnit(root, unit, ctx) {
         e.preventDefault();
         mic.setPointerCapture?.(e.pointerId);
         if (state === 'done' || state === 'stuck' || state === 'tap') return;
+        if (!awake) { box.classList.remove('wait-first'); void box.offsetWidth; box.classList.add('wait-first'); return; }
         pressed = true;
         if (state === 'rec') { if (toggle) end(); return; }
         state = 'rec';
@@ -2050,7 +2073,7 @@ export async function playUnit(root, unit, ctx) {
           tries++;
           if (tries >= 2) { endWith([[ECHO_SAY.done]]); return; }
           await talk(ECHO_SAY.listen);
-          if (!gone() && state === 'idle') await talk(step.text, null, STORY_RATE);
+          if (!gone() && state === 'idle') await hush(talk(step.text, null, STORY_RATE));
           if (!gone() && state === 'idle') await talk(ECHO_SAY.turn);
           return;
         }
@@ -2068,7 +2091,7 @@ export async function playUnit(root, unit, ctx) {
         // No try for a while: Mithu says the word himself and goes on (tests: a little longer than a robot's press).
         setTimeout(() => { if (!gone() && state === 'idle' && mode === m && my === checkNo) ladderJudge(false); }, window.__fast ? 3000 : 10000);
       };
-      const tellNow = async () => { await talk(step.tellAnswer || step.answer); if (!gone() && state === 'idle') toMode('tell'); };
+      const tellNow = async () => { await hush(talk(step.tellAnswer || step.answer)); if (!gone() && state === 'idle') toMode('tell'); };
       const ladderJudge = async (ok, key = null, dk = false) => {
         if (mode !== 'answer') { // one try at the English word; it ends happily either way
           if (ok) { sfx.good(); buddyDo('cheer'); burstAt(mic, 12); }
@@ -2082,7 +2105,7 @@ export async function playUnit(root, unit, ctx) {
           buddyDo('cheer');
           burstAt(mic, 12);
           if (inHindi) me.inHindi = true; // right, but not yet in English
-          if (inHindi && step.recast) { await talk(step.recast); if (!gone() && state === 'idle') toMode('recast'); return; }
+          if (inHindi && step.recast) { await hush(talk(step.recast)); if (!gone() && state === 'idle') toMode('recast'); return; }
           endWith([[praise()], [step.answer]]);
           return;
         }
@@ -2108,14 +2131,15 @@ export async function playUnit(root, unit, ctx) {
         const some = r.words.some((w) => w.ok);
         const still = () => !gone() && state === 'idle';
         await talk(inHindi ? ECHO_SAY.english : some ? ECHO_SAY.some : ECHO_SAY.listen);
-        if (still()) await talk(step.text, null, STORY_RATE);
+        if (still()) await hush(talk(step.text, null, STORY_RATE));
         if (still()) await talk(some ? ECHO_SAY.again : ECHO_SAY.turn);
       };
       // Picture buttons instead of speaking (step.tapBackup: [word, picture], the right one first).
       const tapInstead = async (why) => {
         if (state === 'tap' || state === 'done' || gone()) return;
         state = 'tap';
-        if (!fake) closeMic();
+        me.tapped = true; // a right picture is not "she knows the English word" (main loop)
+        wake();
         vlog({ ev: 'speak-tap', unit: unit.id, label: step.label, why });
         actions.innerHTML = '';
         const right = step.tapBackup[0][0];
@@ -2183,7 +2207,6 @@ export async function playUnit(root, unit, ctx) {
         if (ladder) { ladderJudge(ok, key, dk); return; }
         if (ok) {
           state = 'done';
-          if (!fake) closeMic();
           if (step.kind === 'tell') (me.story ||= {})[step.part || 'story'] = heard;
           sfx.good();
           buddyDo('cheer');
@@ -2198,7 +2221,6 @@ export async function playUnit(root, unit, ctx) {
         buddyDo('hmm');
         if (tries >= 2) {
           state = 'done';
-          if (!fake) closeMic();
           if (step.kind === 'answer') { showHeard(step.answer, 'good'); await talk(step.answer); } else { await talk(SPEAK_SAY.listen); await talk(step.text); }
           if (!gone()) await talk(SPEAK_SAY.goOn);
           resolve();
@@ -2301,6 +2323,7 @@ export async function playUnit(root, unit, ctx) {
     chip = step.qw ? { say: step.say, html: step.qw.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]) } : null;
     setHi(step.noHi ? null : step.sayHi ? { hi: step.sayHi, en: step.say } : step.hiHelp || null);
     me.inHindi = false;
+    me.tapped = false;
     const stepStart = performance.now();
     const nav = new Promise((res) => { me.nav = res; });
     const r = await waitFor(Promise.race([RUN[step.type](step), nav]));
@@ -2325,8 +2348,10 @@ export async function playUnit(root, unit, ctx) {
         want: step.want ?? (step.answer == null ? null : [].concat(step.answer).join(step.letters ? '' : ' ')) };
       // The new way: right in English first time marks the question's words; three wrong in a row makes
       // the adventure easier (picture buttons for speaking, Hindi for every bite), four right in a row harder.
+      // A right picture tapped instead of speaking (no microphone, quiet, or the easy way) counts for
+      // neither: on 24 Dec the server lost her voice and six words were marked known from taps alone.
       if (step.ladder) {
-        if (tries === 0) { me.rightRow++; me.wrongRow = 0; if (!me.inHindi) mem?.right(step.words || []); } else { me.wrongRow++; me.rightRow = 0; mem?.wrong(step.words || []); }
+        if (tries === 0) { if (!me.tapped) { me.rightRow++; me.wrongRow = 0; if (!me.inHindi) mem?.right(step.words || []); } } else { me.wrongRow++; me.rightRow = 0; mem?.wrong(step.words || []); }
         if (me.wrongRow >= 3 && !me.easy) { me.easy = true; me.hard = false; vlog({ ev: 'easier', unit: unit.id }); }
         if (me.rightRow >= 4 && !me.hard) { me.hard = true; me.easy = false; vlog({ ev: 'harder', unit: unit.id }); }
       }

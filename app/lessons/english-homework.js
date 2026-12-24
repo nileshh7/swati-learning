@@ -91,7 +91,7 @@ const STAND_IN = {
   'lay-table': 'plate', 'garden-lunch': 'spaghetti', 'lamb-crumbs': 'lamb', 'mia-shh': 'library', 'whistle-bush': 'leaf',
   'guinea-pig-run': 'mouse', 'guinea-pig': 'mouse', 'lamb-startled': 'lamb', 'mia-grandma-laugh': 'kid-happy',
   'mona-walk': 'girl', 'mona-hear': 'girl', 'mona-follow': 'girl', 'puppy-tree': 'puppy-lost', 'puppy-scared': 'puppy-lost',
-  'mona-pick-up': 'friend-helps', 'no-collar': 'dog', 'mona-hug-puppy': 'friend-helps', 'mona-carry-home': 'house',
+  'mona-pick-up': 'friend-helps', 'no-collar': 'dog-muddy', 'mona-hug-puppy': 'friend-helps', 'mona-carry-home': 'house',
   'puppy-water': 'bowl', 'puppy-bread': 'bread', 'mona-tell-mom': 'woman', 'mom-smile': 'woman', 'put-poster': 'house',
   'man-door': 'door', 'man-worried': 'man', 'man-happy': 'man', 'man-point': 'man', 'max-run': 'dog', 'man-thank': 'man',
   'mona-wave-bye': 'girl', 'max-home': 'happy-ending',
@@ -128,7 +128,7 @@ const bite = (en, pic, more = {}) => ({ en, pic, ...more });
 const clean = (t) => ((t.match(/"/g) || []).length % 2 ? t.replace(/"/g, '') : t);
 const cardFs = ([en, hi]) => Math.min(9, Math.floor(100 / Math.max(en.length, hi.length * 0.62, 6)));
 const QW = { who: 'Who = कौन', where: 'Where = कहाँ', what: 'What = क्या', why: 'Why = क्यों', how: 'How = कैसे', did: 'Did…? = क्या…?', was: 'Was…? = क्या…?', is: 'Is…? = क्या…?' };
-const qwOf = (q) => QW[q.split(/[^A-Za-z]/)[0].toLowerCase()];
+const qwOf = (q) => (/^how many\b/i.test(q) ? 'How many = कितने' : QW[q.split(/[^A-Za-z]/)[0].toLowerCase()]);
 const firstPic = (b) => [].concat(b.pic)[0];
 // One book sentence (text: its sentences, word for word; the bites joined give exactly this) as four
 // pages: the bites, "say it with me", the whole sentence, the question. An adventure left on one of
@@ -194,7 +194,7 @@ const miaUnits = [
         question: askQ({ rid: 'mia-castle', q: 'Where did Mia and her grandmother live?', pic: '#castle', keys: ['castle', 'palace'],
           hi: 'मिया और दादी कहाँ रहती थीं?', hiKeys: ['महल', 'किला', 'mahal', 'mahel', 'kila'], answer: 'They lived in a huge castle.',
           enHint: 'Look at the picture! A very big house for a king.', hiHint: 'याद करो, वो एक बहुत बड़े महल में रहती थीं। अब English में बोलो!',
-          recast: 'Right! In English we say castle. Say: castle!', recastKeys: ['castle'], recastWord: 'Castle!', tellAnswer: 'They lived in a castle. Say: castle!',
+          recast: 'Right! In English we say castle. Can you say castle?', recastKeys: ['castle'], recastWord: 'Castle!', tellAnswer: 'They lived in a castle. Can you say castle?',
           tapBackup: [['castle', '#castle'], ['small house', '#house']], words: ['castle', 'lived'] }),
       }),
       ...sentence({
@@ -232,7 +232,7 @@ const miaUnits = [
         question: askQ({ rid: 'mia-song', q: 'What did Grandma teach Mia every day?', pic: P('grandma-teach'), keys: ['song', 'songs', 'hymn', 'hymns', 'sing', 'singing', 'music'],
           hi: 'दादी मिया को रोज़ क्या सिखाती थीं?', hiKeys: ['गाने', 'गाना', 'भजन', 'गीत', 'gaane', 'gane', 'bhajan'], answer: 'Grandma taught Mia hymns and songs.',
           enHint: 'Look at the picture! Grandma and Mia are singing.', hiHint: 'याद करो, दादी रोज़ मिया को भजन और गाने सिखाती थीं। अब English में बोलो!',
-          recast: 'Right! In English we say songs. Say: songs!', recastKeys: ['song', 'songs', 'hymn', 'hymns'], recastWord: 'Songs!', tellAnswer: 'Grandma taught Mia songs. Can you say songs?',
+          recast: 'Right! In English we say songs. Can you say songs?', recastKeys: ['song', 'songs', 'hymn', 'hymns'], recastWord: 'Songs!', tellAnswer: 'Grandma taught Mia songs. Can you say songs?',
           tapBackup: [['songs', P('grandma-teach')], ['cake', '#cake']], words: ['songs', 'hymns', 'taught'] }),
       }),
       tapQ(yesNo('review-castle', 'Did Mia live in a castle?', 'Yes', 'Yes! Mia lived in a huge castle.', '#castle'), { hint: 'Look at the picture! Is it a castle?', noHi: true }),
@@ -291,7 +291,7 @@ const miaUnits = [
         question: askQ({ rid: 'mia-note', q: "What did Mia do for Grandma's birthday?", pic: P('mia-give-gift'), keys: ['note', 'gift', 'card', 'present', 'letter', 'wrote', 'wrapped'],
           hi: 'दादी के birthday पर मिया ने क्या किया?', hiKeys: ['चिट्ठी', 'तोहफ़ा', 'तोहफा', 'उपहार', 'लिखा', 'chitthi', 'tohfa'], answer: 'Mia wrote Grandma a note and gave her a gift.',
           enHint: "Look at the picture! What is in Mia's hands?", hiHint: 'याद करो, मिया ने एक note लिखा और एक gift पैक किया। अब English में बोलो!',
-          recast: 'Right! In English we say gift. Say: gift!', recastKeys: ['gift', 'note', 'present'], recastWord: 'Gift!', tellAnswer: 'Mia gave Grandma a gift. Can you say gift?',
+          recast: 'Right! In English we say gift. Can you say gift?', recastKeys: ['gift', 'note', 'present'], recastWord: 'Gift!', tellAnswer: 'Mia gave Grandma a gift. Can you say gift?',
           tapBackup: [['a gift', '#gift'], ['a ball', '#ball-red']], words: ['gift', 'note', 'wrote'] }),
       }),
       tapQ(yesNo('review-guitar', 'Did Mia play the guitar?', 'Yes', 'Yes! Mia played the guitar.', P('mia-guitar')), { hint: 'Think! What did Mia play?', noHi: true }),
@@ -332,7 +332,7 @@ const miaUnits = [
           keys: ['tired', 'sore', 'knuckles', 'knuckle', 'thumb', 'hurt', 'hurting', 'pain', 'paining', 'lunch'],
           hi: 'दादी ने बुनाई क्यों रोक दी?', hiKeys: ['दुख', 'दुखना', 'दुख रहे', 'दर्द', 'थक', 'थकी', 'थक गई', 'dard', 'dukh', 'thak'], answer: 'Her knuckles and her thumb were sore.',
           enHint: 'Look at her hand! Does it hurt?', hiHint: 'याद करो, बुनाई करते-करते दादी के हाथ दुख रहे थे। अब English में बोलो!',
-          recast: 'Right! In English we say sore. Say: sore!', recastKeys: ['sore'], recastWord: 'Sore!', tellAnswer: 'Her hand was sore. Say: sore!',
+          recast: 'Right! In English we say sore. Can you say sore?', recastKeys: ['sore'], recastWord: 'Sore!', tellAnswer: 'Her hand was sore. Can you say sore?',
           tapBackup: [['sore hand', '#fist'], ['happy', '#kid-happy']], words: ['sore', 'knuckles', 'thumb'] }),
       }),
       ...sentence({
@@ -361,8 +361,8 @@ const miaUnits = [
         question: askQ({ rid: 'mia-spaghetti', q: 'What did Mia and Grandma have for lunch?', pic: '#spaghetti', keys: ['spaghetti', 'pasta', 'noodles', 'garlic bread', 'bread'],
           hi: 'मिया और दादी ने lunch में क्या खाया?', hiKeys: ['पास्ता', 'नूडल्स', 'ब्रेड'], answer: 'They had spaghetti and garlic bread.',
           enHint: 'Look at the plate! Long, thin noodles.', hiHint: 'याद करो, दोनों ने spaghetti और garlic bread खाया। अब English में बोलो!',
-          recast: 'Right! In English we say spaghetti. Say: spaghetti!', recastKeys: ['spaghetti', 'spagetti', 'bread'], recastWord: 'Spaghetti!',
-          tellAnswer: 'They had spaghetti. Say: spaghetti!', tapBackup: [['spaghetti', '#spaghetti'], ['cake', '#cake']], words: ['spaghetti'] }),
+          recast: 'Right! In English we say spaghetti. Can you say spaghetti?', recastKeys: ['spaghetti', 'spagetti', 'bread'], recastWord: 'Spaghetti!',
+          tellAnswer: 'They had spaghetti. Can you say spaghetti?', tapBackup: [['spaghetti', '#spaghetti'], ['cake', '#cake']], words: ['spaghetti'] }),
       }),
       tapQ(yesNo('review-tired', 'Was Grandma tired?', 'Yes', 'Yes! Grandma was tired.', P('grandma-tired')), { hint: 'Look at Grandma! She wants to sleep.', noHi: true }),
       tapQ(yesNo('review-help', 'Did Mia help Grandma?', 'Yes', 'Yes! Mia helped Grandma.', P('lay-table')), { hint: 'Think! Who laid the table with Grandma?', noHi: true }),
@@ -411,7 +411,7 @@ const miaUnits = [
         question: askQ({ rid: 'mia-guinea pig', q: 'What came running out of the raspberry bush?', pic: P('guinea-pig'), keys: ['guinea pig', 'guinea', 'pig'],
           hi: 'झाड़ी में से दौड़कर क्या बाहर आया?', hiKeys: ['गिनी पिग', 'गिनी'], answer: 'A tiny guinea pig came running out of the bush.',
           enHint: 'Look at the picture! A small, soft animal.', hiHint: 'याद करो, झाड़ी में से एक छोटा सा guinea pig निकला। अब English में बोलो!',
-          recastWord: 'Guinea pig!', tellAnswer: 'A guinea pig. Say: guinea pig!', tapBackup: [['guinea pig', P('guinea-pig')], ['big dog', '#dog']], words: ['guinea pig'] }),
+          recastWord: 'Guinea pig!', tellAnswer: 'A guinea pig. Can you say guinea pig?', tapBackup: [['guinea pig', P('guinea-pig')], ['big dog', '#dog']], words: ['guinea pig'] }),
       }),
       ...sentence({
         text: ['Knight was startled.', 'Mia and Grandma laughed.'],
@@ -436,7 +436,7 @@ const miaUnits = [
 
 // Q5: the worksheet gives only "a lost puppy, a helpful friend, a happy ending". Mithu tells "The Lost
 // Puppy" (Mona and Max, found by the parent online; a Teacher Monalisa Instructional Materials sheet),
-// word for word, part by part, and after each part she tells that part back in her own words.
+// word for word, in four parts (puppyUnits below), and she tells the beginning, middle and end back.
 // Her part counts when it is about the story (one of PUPPY_WORDS); otherwise she hears the part again
 // and tries once more, and the second try always counts.
 const PUPPY_WORDS = ['puppy', 'dog', 'doggy', 'pup', 'max', 'lost', 'mona', 'girl', 'friend', 'park', 'tree', 'sound',
@@ -444,10 +444,247 @@ const PUPPY_WORDS = ['puppy', 'dog', 'doggy', 'pup', 'max', 'lost', 'mona', 'gir
   'worry', 'help', 'helped', 'home', 'house', 'carried', 'carry', 'took', 'water', 'bread', 'food', 'ate', 'eat', 'eaten',
   'mom', 'mother', 'mummy', 'mama', 'poster', 'posters', 'owner', 'man', 'uncle', 'tail', 'wag', 'wagging', 'ran',
   'thank', 'thanked', 'kind', 'kindness', 'goodbye', 'bye', 'happy', 'found', 'find'];
-const tell = (part, say, pic, hint) => ({
+const tell = (part, say, pic, hint, sayHi) => ({
   type: 'speak', kind: 'tell', skill: 'story', rid: `story-${part}`, label: `story: ${part}`, part, keys: PUPPY_WORDS, hint, storyHint: true,
-  say, bg: 'paper', scene: [E('pic', pic, 50, 45, 42, { p: 1 })],
+  say, ...(sayHi && { sayHi }), bg: 'paper', scene: [E('pic', pic, 50, 45, 42, { p: 1 })],
 });
+// ---------- The Lost Puppy in the new way (like Mia's Little Lamb): four short parts ----------
+// The same story, word for word, cut into bites with simple Hindi that fades; each part ends with a
+// short English-only review, and parts 1, 3 and 4 with her telling that part back (the worksheet's Q5:
+// beginning, middle, end). Her told parts are in the report.
+const puppyNext = (n) => ({ type: 'teach', auto: true, bg: 'paper', scene: [E('pic', '#puppy-lost', 50, 46, 40, { p: 1 })], beats: [{ say: `What happens next? Play The Lost Puppy ${n} to find out!` }] });
+const puppyUnits = [
+  {
+    id: 'hw-story', icon: '#puppy-lost', title: 'The Lost Puppy 1',
+    steps: [
+      preview('Let us hear a story. It is called The Lost Puppy.',
+        'आज की कहानी में Mona नाम की एक लड़की है, और एक छोटा सा puppy है, जो खो गया है।', 'ध्यान से English सुनो!'),
+      ...sentence({
+        text: 'A story has a beginning, a middle and an end.',
+        bites: [
+          bite('A story has', '#book-open', { words: ['story'], cards: [['story', 'कहानी']] }),
+          bite('a beginning, a middle and an end.', '#book-open', { hi: 'एक शुरुआत, एक बीच का हिस्सा, और एक अंत।', words: ['beginning', 'middle', 'end'],
+            cards: [['beginning', 'शुरुआत'], ['end', 'अंत']] }),
+        ],
+        echo: 'a beginning, a middle and an end',
+        question: tapQ({
+          type: 'choose', skill: 'listen', rid: 'story-parts', label: 'how many parts a story has', want: '3', bg: 'paper',
+          say: 'How many parts does a story have?', scene: [E('pic', '#book-open', 50, 45, 40, { p: 1 })],
+          options: ['2', '3', '4'], answer: '3', after: { say: 'Yes! A beginning, a middle and an end.' },
+        }, { hint: 'Count them! A beginning, a middle and an end.', hi: 'एक कहानी के कितने हिस्से होते हैं?', words: ['beginning', 'end'] }),
+      }),
+      { type: 'teach', story: true, auto: true, bg: 'paper', scene: [E('pic', P('mona-walk'), 50, 46, 46, { p: 1 })], beats: [{ say: 'Here is the beginning of the story.' }] },
+      ...sentence({
+        text: 'One sunny morning, Mona was walking to the park when she heard a soft whimpering sound.',
+        bites: [
+          bite('One sunny morning,', P('mona-walk'), { hi: 'एक धूप वाली सुबह,', words: ['sunny', 'morning'], cards: [['sunny', 'धूप वाला'], ['morning', 'सुबह']] }),
+          bite('Mona was walking to the park', '#family-park', { hi: 'Mona park की तरफ़ चल रही थी,', words: ['walking', 'park'],
+            cards: [['walking', 'चल रही थी'], ['park', 'पार्क, बगीचा']], tip: ['walking', 'Walk मतलब चलना। Was walking मतलब चल रही थी।'] }),
+          bite('when she heard a soft whimpering sound.', P('mona-hear'), { hi: 'तभी उसे एक धीमी सी रोने की आवाज़ सुनाई दी।', words: ['heard', 'sound', 'whimpering'],
+            cards: [['heard', 'सुना'], ['whimpering', 'धीरे-धीरे रोना']], tip: ['heard', 'Hear मतलब सुनना। पहले की बात: heard।'] }),
+        ],
+        echo: 'walking to the park',
+        question: askQ({ rid: 'puppy-park', q: 'Where was Mona going?', pic: '#family-park', keys: ['park', 'garden', 'पार्क'],
+          hi: 'Mona कहाँ जा रही थी?', hiKeys: ['बगीचा', 'बगीचे', 'bagicha', 'bageecha'], answer: 'Mona was walking to the park.',
+          enHint: 'Look at the picture! It has trees, grass and swings.', hiHint: 'याद करो, Mona park जा रही थी। अब English में बोलो!',
+          recast: 'Right! In English we say park. Can you say park?', recastKeys: ['park'], recastWord: 'Park!', tellAnswer: 'She was going to the park. Can you say park?',
+          tapBackup: [['park', '#family-park'], ['shop', '#shop']], words: ['park', 'walking'] }),
+      }),
+      ...sentence({
+        text: 'She followed the sound and saw a small brown puppy sitting under a tree.',
+        bites: [
+          bite('She followed the sound', P('mona-follow'), { hi: 'वो आवाज़ के पीछे-पीछे गई,', words: ['followed'], cards: [['followed', 'पीछे-पीछे गई']],
+            tip: ['followed', 'Follow मतलब पीछे-पीछे जाना। पहले की बात: followed।'] }),
+          bite('and saw a small brown puppy', P('puppy-tree'), { hi: 'और उसने एक छोटा सा भूरा puppy देखा,', words: ['saw', 'brown', 'puppy'],
+            cards: [['saw', 'देखा'], ['brown', 'भूरा']], tip: ['saw', 'See मतलब देखना। पहले की बात: saw।'] }),
+          bite('sitting under a tree.', '#tree', { hi: 'जो एक पेड़ के नीचे बैठा था।', words: ['under', 'tree'], cards: [['under', 'नीचे'], ['tree', 'पेड़']] }),
+        ],
+        echo: 'a small brown puppy',
+        question: askQ({ rid: 'puppy-saw', q: 'What did Mona see under the tree?', pic: P('puppy-tree'), keys: ['puppy', 'pup', 'dog', 'doggy', 'पपी'],
+          hi: 'Mona ने पेड़ के नीचे क्या देखा?', hiKeys: ['कुत्ता', 'कुत्ते', 'पिल्ला', 'पिल्ले', 'kutta', 'pilla'], answer: 'She saw a small brown puppy.',
+          enHint: 'Look at the picture! A baby dog.', hiHint: 'याद करो, Mona ने एक छोटा सा भूरा puppy देखा। अब English में बोलो!',
+          recast: 'Right! In English we say puppy. Can you say puppy?', recastKeys: ['puppy', 'pup', 'dog'], recastWord: 'Puppy!', tellAnswer: 'She saw a small brown puppy. Can you say puppy?',
+          tapBackup: [['a puppy', P('puppy-tree')], ['a cat', '#cat']], words: ['puppy', 'saw'] }),
+      }),
+      ...sentence({
+        text: 'The puppy looked scared and hungry.',
+        bites: [
+          bite('The puppy looked scared and hungry.', P('puppy-scared'), { hi: 'Puppy डरा हुआ और भूखा लग रहा था।', words: ['scared', 'hungry', 'looked'],
+            cards: [['scared', 'डरा हुआ'], ['hungry', 'भूखा']], tip: ['looked', 'Look मतलब देखना, या लगना। Looked scared मतलब डरा हुआ लग रहा था।'] }),
+        ],
+        echo: 'scared and hungry',
+        question: tapQ(pick('puppy-scared', 'How did the puppy look? Tap it!', [['scared', '#puppy-lost', 'scared'], ['happy', '#dog-ball', 'happy']], 'scared',
+          'Yes! The puppy looked scared and hungry.'), { hint: 'Think! Was the puppy happy, or scared?', hi: 'Puppy कैसा लग रहा था? उस पर tap करो!', words: ['scared'] }),
+      }),
+      tapQ(yesNo('review-park', 'Was Mona walking to the park?', 'Yes', 'Yes! Mona was walking to the park.', '#family-park'), { hint: 'Look at the picture! Where was she going?', noHi: true }),
+      tapQ(pick('review-tree', 'Where was the puppy sitting? Tap it!', [['tree', '#tree', 'tree'], ['car', '#car', 'car'], ['bed', '#bed', 'bed']], 'tree',
+        'Yes! The puppy was sitting under a tree.'), { hint: 'Think! It was big and green.', noHi: true }),
+      tapQ(yesNo('review-happy', 'Was the puppy happy?', 'No', 'No! The puppy looked scared and hungry.', P('puppy-scared')), { hint: 'Look at the puppy! Is it smiling?', noHi: true }),
+      tell('beginning', 'Your turn! Tell me the beginning. What did Mona find?', P('puppy-tree'),
+        'Mona heard a soft sound. She found a small brown puppy under a tree. It was scared and hungry.', 'अब तुम बताओ! कहानी की शुरुआत में Mona को क्या मिला? English में बोलो।'),
+      puppyNext(2),
+    ],
+  },
+  {
+    id: 'hw-story-2', icon: '#friend-helps', title: 'The Lost Puppy 2',
+    steps: [
+      preview('Let us hear more of The Lost Puppy.', 'पिछली बार Mona को पेड़ के नीचे एक डरा हुआ, भूखा puppy मिला।', 'आज सुनो, Mona ने उसकी मदद कैसे की। ध्यान से English सुनो!'),
+      ...sentence({
+        text: 'Mona gently picked it up and saw that it had no collar.',
+        bites: [
+          bite('Mona gently picked it up', P('mona-pick-up'), { hi: 'Mona ने उसे प्यार से, धीरे से उठाया,', words: ['picked up', 'gently'],
+            cards: [['picked up', 'उठाया'], ['gently', 'धीरे से']], tip: ['picked', 'Pick up मतलब उठाना। पहले की बात: picked up।'] }),
+          bite('and saw that it had no collar.', P('no-collar'), { hi: 'और देखा कि उसके गले में कोई collar नहीं था।', words: ['collar'], cards: [['collar', 'गले का पट्टा'], ['no', 'नहीं']] }),
+        ],
+        echo: 'it had no collar',
+        question: tapQ(yesNo('puppy-collar', 'Did the puppy have a collar?', 'No', 'No! The puppy had no collar.', P('no-collar')),
+          { hint: 'Think! Mona saw that it had no collar.', hi: 'क्या puppy के गले में collar था?', words: ['collar'] }),
+      }),
+      ...sentence({
+        text: '"Don\'t worry, little one. I\'ll help you," she said.',
+        bites: [
+          bite('"Don\'t worry, little one.', P('mona-hug-puppy'), { hi: 'डरो मत, छोटू।', words: ['worry'], cards: [["don't worry", 'डरो मत']] }),
+          bite('I\'ll help you," she said.', P('mona-hug-puppy'), { hi: 'मैं तुम्हारी मदद करूँगी, उसने कहा।', words: ['help'],
+            cards: [['help', 'मदद'], ["I'll", 'मैं करूँगी']], tip: ["i'll", "I'll मतलब I will, मैं करूँगी। आगे की बात के लिए will।"] }),
+        ],
+        echo: "I'll help you",
+        echoSay: 'Say it like Mona!',
+        question: tapQ(yesNo('puppy-help', 'Did Mona want to help the puppy?', 'Yes', 'Yes! Mona said, I will help you.', P('mona-hug-puppy')),
+          { hint: 'Think! What did Mona say to the puppy?', hi: 'क्या Mona puppy की मदद करना चाहती थी?', words: ['help'] }),
+      }),
+      ...sentence({
+        text: 'She carried the puppy home and gave it some water and bread.',
+        bites: [
+          bite('She carried the puppy home', P('mona-carry-home'), { hi: 'वो puppy को उठाकर घर ले गई,', words: ['carried', 'home'],
+            cards: [['carried', 'उठाकर ले गई'], ['home', 'घर']], tip: ['carried', 'Carry मतलब उठाकर ले जाना। पहले की बात: carried।'] }),
+          bite('and gave it some water and bread.', [P('puppy-water'), ['bread', P('puppy-bread')]], { hi: 'और उसे थोड़ा पानी और bread दी।', words: ['gave', 'water', 'bread'],
+            cards: [['gave', 'दिया'], ['water', 'पानी']], tip: ['gave', 'Give मतलब देना। पहले की बात: gave।'] }),
+        ],
+        echo: 'some water and bread',
+        question: askQ({ rid: 'puppy-bread', q: 'What did Mona give the puppy?', pic: P('puppy-bread'), keys: ['water', 'bread', 'food', 'ब्रेड'],
+          hi: 'Mona ने puppy को क्या दिया?', hiKeys: ['पानी', 'रोटी', 'खाना', 'pani', 'paani', 'roti', 'khana'], answer: 'She gave it some water and bread.',
+          enHint: 'Look at the picture! Something to drink, and something to eat.', hiHint: 'याद करो, Mona ने puppy को पानी और bread दी। अब English में बोलो!',
+          recast: 'Right! In English we say water and bread. Can you say bread?', recastKeys: ['bread', 'water'], recastWord: 'Bread!', tellAnswer: 'She gave it water and bread. Can you say bread?',
+          tapBackup: [['water and bread', P('puppy-bread')], ['a ball', '#ball-red']], words: ['bread', 'water', 'gave'] }),
+      }),
+      tapQ(yesNo('review-collar', 'Did the puppy have a collar?', 'No', 'No! The puppy had no collar.', P('no-collar')), { hint: 'Look at its neck! Is there a collar?', noHi: true }),
+      tapQ(yesNo('review-carry', 'Did Mona carry the puppy home?', 'Yes', 'Yes! Mona carried the puppy home.', P('mona-carry-home')), { hint: 'Think! Where did Mona take the puppy?', noHi: true }),
+      tapQ(pick('review-bread', 'What did Mona give the puppy to eat? Tap it!', [['bread', '#bread', 'bread'], ['cake', '#cake', 'cake'], ['candy', '#candy', 'sweets']], 'bread',
+        'Yes! Mona gave the puppy water and bread.'), { hint: 'Think! Water and something to eat.', noHi: true }),
+      puppyNext(3),
+    ],
+  },
+  {
+    id: 'hw-story-3', icon: '#woman', title: 'The Lost Puppy 3',
+    steps: [
+      preview('Let us hear more of The Lost Puppy.', 'पिछली बार Mona puppy को घर ले गई, और उसे पानी और bread दी।', 'आज सुनो, Mona की मम्मी ने क्या कहा। ध्यान से English सुनो!'),
+      ...sentence({
+        text: 'After the puppy had eaten, Mona told her mom what happened.',
+        bites: [
+          bite('After the puppy had eaten,', P('puppy-bread'), { hi: 'जब puppy ने खाना खा लिया,', words: ['after', 'eaten'],
+            cards: [['after', 'के बाद'], ['eaten', 'खा लिया']], tip: ['eaten', 'Eat मतलब खाना। Had eaten मतलब खा चुका था।'] }),
+          bite('Mona told her mom what happened.', P('mona-tell-mom'), { hi: 'तब Mona ने अपनी मम्मी को सब बताया, जो हुआ था।', words: ['told', 'mom', 'happened'],
+            cards: [['told', 'बताया'], ['happened', 'हुआ']], tip: ['told', 'Tell मतलब बताना। पहले की बात: told।'] }),
+        ],
+        echo: 'Mona told her mom',
+        question: askQ({ rid: 'puppy-mom', q: 'Who did Mona tell?', pic: P('mona-tell-mom'), keys: ['mom', 'mother', 'mummy', 'mum', 'mama', 'mommy', 'मम्मी', 'मॉम'],
+          hi: 'Mona ने किसको बताया?', hiKeys: ['माँ', 'मां', 'माता', 'maa'], answer: 'Mona told her mom.',
+          enHint: 'Look at the picture! Who is with Mona?', hiHint: 'याद करो, Mona ने अपनी मम्मी को बताया। अब English में बोलो!',
+          recast: 'Right! In English we say mom. Can you say mom?', recastKeys: ['mom', 'mother', 'mummy', 'mum', 'mama', 'mommy'], recastWord: 'Mom!',
+          tellAnswer: 'She told her mom. Can you say mom?', tapBackup: [['her mom', '#woman'], ['a man', '#man']], words: ['told', 'mom'] }),
+      }),
+      ...sentence({
+        text: 'Her mom smiled and said, "Let\'s put up posters in the neighborhood so we can find its owner."',
+        bites: [
+          bite('Her mom smiled and said,', P('mom-smile'), { hi: 'उसकी मम्मी मुस्कुराईं और बोलीं,', words: ['smiled'], cards: [['smiled', 'मुस्कुराई']],
+            tip: ['smiled', 'Smile मतलब मुस्कुराना। पहले की बात: smiled।'] }),
+          bite('"Let\'s put up posters in the neighborhood', P('put-poster'), { hi: 'चलो, आस-पास के मोहल्ले में posters लगाते हैं,', words: ['posters', 'neighborhood'],
+            cards: [['put up', 'लगाना'], ['neighborhood', 'आस-पास']] }),
+          bite('so we can find its owner."', P('put-poster'), { hi: 'ताकि हम इसके मालिक को ढूँढ सकें।', words: ['owner', 'find'], cards: [['owner', 'मालिक'], ['find', 'ढूँढना']] }),
+        ],
+        echo: 'find its owner',
+        question: tapQ(yesNo('puppy-owner', "Did Mom want to find the puppy's owner?", 'Yes', 'Yes! The owner is the person the puppy lives with.', P('put-poster')),
+          { hint: 'Think! Why did they put up posters?', hi: 'क्या मम्मी puppy के मालिक को ढूँढना चाहती थीं?', words: ['owner'] }),
+      }),
+      tapQ(pick('review-mom', 'Who did Mona tell? Tap!', [['mom', '#woman', 'Mom'], ['man', '#man', 'a man'], ['boy', '#boy', 'a boy']], 'mom', 'Yes! Mona told her mom.'),
+        { hint: 'Think! Mona went home. Who was there?', noHi: true }),
+      tapQ(yesNo('review-posters', 'Did Mom want to put up posters?', 'Yes', 'Yes! Posters, to find the owner.', P('put-poster')), { hint: 'Think! What did Mom say?', noHi: true }),
+      tell('middle', 'Your turn! Tell me the middle. How did Mona help the puppy?', P('mona-carry-home'),
+        'Mona took the puppy home. She gave it water and bread. Mom said, let us put up posters.', 'अब तुम बताओ! Mona ने puppy की मदद कैसे की? English में बोलो।'),
+      puppyNext(4),
+    ],
+  },
+  {
+    id: 'hw-story-4', icon: '#happy-ending', title: 'The Lost Puppy 4',
+    steps: [
+      preview('Let us hear the end of The Lost Puppy.', 'पिछली बार Mona और मम्मी ने puppy के मालिक को ढूँढने के लिए posters लगाने की सोची।', 'आज सुनो, कहानी का अंत। ध्यान से English सुनो!'),
+      ...sentence({
+        text: 'The next day, a man came to their house.',
+        bites: [
+          bite('The next day,', P('man-door'), { hi: 'अगले दिन,', words: ['next day'], cards: [['next day', 'अगला दिन']] }),
+          bite('a man came to their house.', P('man-door'), { hi: 'एक आदमी उनके घर आया।', words: ['man', 'came'], cards: [['came', 'आया'], ['man', 'आदमी']],
+            tip: ['came', 'Come मतलब आना। पहले की बात: came।'] }),
+        ],
+        echo: 'a man came to their house',
+        question: askQ({ rid: 'puppy-man', q: 'Who came to the house?', pic: P('man-door'), keys: ['man', 'uncle', 'owner', 'मैन', 'अंकल'],
+          hi: 'घर पर कौन आया?', hiKeys: ['आदमी', 'aadmi', 'admi'], answer: 'A man came to the house.',
+          enHint: 'Look at the picture! Who is at the door?', hiHint: 'याद करो, एक आदमी उनके घर आया। अब English में बोलो!',
+          recast: 'Right! In English we say man. Can you say man?', recastKeys: ['man'], recastWord: 'Man!', tellAnswer: 'A man came. Can you say man?',
+          tapBackup: [['a man', '#man'], ['a clown', '#clown']], words: ['man', 'came'] }),
+      }),
+      ...sentence({
+        text: ['He looked worried but happy.', '"That\'s my puppy, Max!" he said.'],
+        bites: [
+          bite('He looked worried but happy.', [P('man-worried'), ['but happy', P('man-happy')]], { hi: 'वो परेशान भी लग रहा था, और खुश भी।', words: ['worried', 'happy'],
+            cards: [['worried', 'परेशान'], ['happy', 'खुश']] }),
+          bite('"That\'s my puppy, Max!" he said.', P('man-point'), { hi: 'ये तो मेरा puppy है, Max! उसने कहा।', words: ['my'], cards: [["that's", 'ये है']] }),
+        ],
+        echo: "That's my puppy, Max!",
+        echoSay: 'Say it like the man!',
+        question: askQ({ rid: 'puppy-max', q: "What was the puppy's name?", pic: P('man-point'), keys: ['max', 'macs', 'mac', 'maks', 'mex', 'मैक्स'],
+          hi: 'Puppy का नाम क्या था?', answer: "The puppy's name was Max.",
+          enHint: "Listen again: That's my puppy, Max!", hiHint: 'याद करो, आदमी ने कहा, ये मेरा puppy है, Max। अब English में बोलो!',
+          recastWord: 'Max!', tellAnswer: 'His name was Max. Can you say Max?', tapBackup: [['Max', '#dog'], ['Knight', '#lamb']], words: [] }),
+      }),
+      ...sentence({
+        text: 'Max ran to him, wagging his tail.',
+        bites: [
+          bite('Max ran to him,', P('max-run'), { hi: 'Max दौड़कर उसके पास गया,', words: ['ran'], cards: [['ran', 'दौड़ा']], tip: ['ran', 'Run मतलब दौड़ना। पहले की बात: ran।'] }),
+          bite('wagging his tail.', P('max-run'), { hi: 'अपनी पूँछ हिलाते हुए।', words: ['tail', 'wagging'], cards: [['tail', 'पूँछ'], ['wagging', 'हिलाना']] }),
+        ],
+        echo: 'wagging his tail',
+        question: tapQ(pick('puppy-wag', 'How did Max feel? Tap!', [['happy', '#dog-ball', 'happy'], ['sad', '#puppy-lost', 'sad']], 'happy', 'Yes! Max wagged his tail. He was happy.'),
+          { hint: 'Think! Max wagged his tail. Was he happy, or sad?', hi: 'Max को कैसा लगा? Tap करो!', words: ['happy'] }),
+      }),
+      ...sentence({
+        text: ['The man thanked Mona for her kindness.', 'Mona was sad to say goodbye, but she was happy Max was home again.'],
+        bites: [
+          bite('The man thanked Mona for her kindness.', P('man-thank'), { hi: 'उस आदमी ने Mona की भलाई के लिए उसे thank you कहा।', words: ['thanked', 'kindness'],
+            cards: [['thanked', 'धन्यवाद कहा'], ['kindness', 'भलाई']] }),
+          bite('Mona was sad to say goodbye,', P('mona-wave-bye'), { hi: 'Mona को goodbye कहते हुए दुख हुआ,', words: ['sad', 'goodbye'], cards: [['sad', 'दुखी'], ['goodbye', 'अलविदा']] }),
+          bite('but she was happy Max was home again.', P('max-home'), { hi: 'पर वो खुश थी कि Max फिर से अपने घर पहुँच गया।', words: ['again', 'home'],
+            cards: [['again', 'फिर से'], ['home', 'घर']] }),
+        ],
+        echo: 'Max was home again',
+        question: askQ({ rid: 'puppy-home', q: 'Where is Max now?', pic: P('max-home'), keys: ['home', 'house', 'होम', 'हाउस'],
+          hi: 'Max अब कहाँ है?', hiKeys: ['घर', 'ghar'], answer: 'Max is home again.',
+          enHint: 'Think! Max went back with the man. Where?', hiHint: 'याद करो, Max फिर से अपने घर पहुँच गया। अब English में बोलो!',
+          recast: 'Right! In English we say home. Can you say home?', recastKeys: ['home', 'house'], recastWord: 'Home!', tellAnswer: 'Max is home again. Can you say home?',
+          tapBackup: [['home', '#house'], ['tree', '#tree']], words: ['home'] }),
+      }),
+      tapQ(yesNo('review-man', 'Did a man come to the house?', 'Yes', 'Yes! A man came to the house.', P('man-door')), { hint: 'Think! Who came the next day?', noHi: true }),
+      tapQ(pick('review-max', 'Who is Max? Tap him!', [['dog', '#dog', 'puppy'], ['cat', '#cat', 'cat'], ['lamb', '#lamb', 'lamb']], 'dog', 'Yes! Max is the puppy.'),
+        { hint: 'Max wags his tail. Who is it?', noHi: true }),
+      tapQ(yesNo('review-thank', 'Did the man thank Mona?', 'Yes', 'Yes! The man thanked Mona for her kindness.', P('man-thank')), { hint: 'Think! Mona helped his puppy.', noHi: true }),
+      tell('end', 'Your turn! Tell me the end. Who came for Max?', P('max-home'), 'A man came. It was his puppy, Max! Max went home again.',
+        'अब तुम बताओ! कहानी के अंत में Max के लिए कौन आया? English में बोलो।'),
+      { type: 'mission', emoji: '#book-open', say: 'Mission! Tell Papa or Mummy the whole story of The Lost Puppy.',
+        sayHi: 'पापा या मम्मी को पूरी कहानी सुनाओ: शुरुआत, बीच और अंत। पहले Hindi में, फिर English में कोशिश करो!', alsoHi: true },
+      { type: 'mission', emoji: '#girl-write', say: 'Mission! Write the first sentence of your story in your notebook.' },
+    ],
+  },
+];
+
 
 // Speaking practice with pictures the game already has; it can be played before the worksheet's own
 // pictures (sheets 22-25) are made.
@@ -531,73 +768,7 @@ const worksheet = [
       ],
     },
     ...miaUnits,
-    {
-      id: 'hw-story', icon: '#puppy-lost', title: 'Tell a story',
-      steps: [
-        // Mithu tells the story one small piece at a time, with a quick question after almost every
-        // piece; after each part (beginning, middle, end) she tells that part back.
-        page(line('Listen to my story. It is called The Lost Puppy.', '#puppy-lost'), line('A story has a beginning, a middle and an end.', '#puppy-lost')),
-        {
-          type: 'choose', skill: 'listen', rid: 'story-parts', label: 'how many parts a story has', want: '3', bg: 'paper',
-          say: 'How many parts does a story have?', scene: [E('pic', '#puppy-lost', 50, 45, 40, { p: 1 })],
-          options: ['2', '3', '4'], answer: '3', after: { say: 'Yes! A beginning, a middle and an end.' },
-        },
-
-        page(line('Part one: the beginning.', P('mona-walk')),
-          line('One sunny morning, Mona was walking to the park', P('mona-walk')),
-          line('when she heard a soft whimpering sound.', P('mona-hear'))),
-        pick('puppy-park', 'Where was Mona going? Tap it!', [['park', '#family-park', 'park'], ['shop', '#shop', 'shop'], ['home', '#house', 'home']], 'park',
-          'Yes! Mona was walking to the park.'),
-
-        page(line('She followed the sound and saw a small brown puppy sitting under a tree.', P('mona-follow'), ['saw a small brown puppy', P('puppy-tree')])),
-        pick('puppy-tree', 'Where was the puppy sitting? Tap it!', [['tree', '#tree', 'tree'], ['car', '#car', 'car'], ['bed', '#bed', 'bed']], 'tree',
-          'Yes! The puppy was sitting under a tree.'),
-
-        page(line('The puppy looked scared and hungry.', P('puppy-scared'))),
-        pick('puppy-scared', 'How did the puppy look? Tap it!', [['scared', '#puppy-lost', 'scared'], ['happy', '#dog-ball', 'happy']], 'scared',
-          'Yes! The puppy looked scared and hungry.'),
-        tell('beginning', 'Your turn! Tell me the beginning. What did Mona find?', P('puppy-tree'), 'Mona heard a soft sound. She found a small brown puppy under a tree. It was scared and hungry.'),
-
-        page(line('Part two: the middle.', P('mona-pick-up')),
-          line('Mona gently picked it up and saw that it had no collar.', P('mona-pick-up'), ['no collar', P('no-collar')]),
-          line("A collar is a band around a dog's neck.", '#dog')),
-        yesNo('puppy-collar', 'Did the puppy have a collar?', 'No', 'No! The puppy had no collar.', P('no-collar')),
-
-        page(line('"Don\'t worry, little one. I\'ll help you," she said.', P('mona-hug-puppy'))),
-        page(line('She carried the puppy home and gave it some water and bread.', P('mona-carry-home'), ['some water', P('puppy-water')], ['bread', P('puppy-bread')])),
-        pick('puppy-bread', 'What did Mona give the puppy to eat? Tap it!', [['bread', '#bread', 'bread'], ['cake', '#cake', 'cake'], ['candy', '#candy', 'sweets']], 'bread',
-          'Yes! Mona gave the puppy water and bread.'),
-
-        page(line('After the puppy had eaten, Mona told her mom what happened.', P('puppy-bread'), ['Mona told', P('mona-tell-mom')])),
-        pick('puppy-mom', 'Who did Mona tell? Tap!', [['mom', '#woman', 'Mom'], ['man', '#man', 'a man'], ['boy', '#boy', 'a boy']], 'mom', 'Yes! Mona told her mom.'),
-
-        page(line('Her mom smiled and said,', P('mom-smile')),
-          line('"Let\'s put up posters in the neighborhood so we can find its owner."', P('put-poster'))),
-        yesNo('puppy-owner', "Did Mom want to find the puppy's owner?", 'Yes', 'Yes! The owner is the person the puppy lives with.', P('put-poster')),
-        tell('middle', 'Your turn! Tell me the middle. How did Mona help the puppy?', P('mona-carry-home'), 'Mona took the puppy home. She gave it water and bread. Mom said, let us put up posters.'),
-
-        page(line('Part three: the end.', P('man-door')), line('The next day, a man came to their house.', P('man-door'))),
-        pick('puppy-man', 'Who came to the house? Tap!', [['man', '#man', 'a man'], ['boy', '#boy', 'a boy'], ['clown', '#clown', 'a clown']], 'man',
-          'Yes! A man came to the house.'),
-
-        page(line('He looked worried but happy.', P('man-worried'), ['but happy', P('man-happy')]), line('"That\'s my puppy, Max!" he said.', P('man-point'))),
-        ask("What was the puppy's name?", P('man-point'), ['max', 'macs', 'mac', 'maks', 'mex'], "The puppy's name was Max.", '"That\'s my puppy, Max!" he said.', 'puppy-max'),
-
-        page(line('Max ran to him, wagging his tail.', P('max-run'))),
-        pick('puppy-wag', 'How did Max feel? Tap!', [['happy', '#dog-ball', 'happy'], ['sad', '#puppy-lost', 'sad']], 'happy', 'Yes! Max wagged his tail. He was happy.'),
-
-        page(line('The man thanked Mona for her kindness.', P('man-thank'))),
-        page(line('Mona was sad to say goodbye,', P('mona-wave-bye')), line('but she was happy Max was home again.', P('max-home'))),
-        pick('puppy-home', 'Where is Max now? Tap it!', [['home', '#house', 'home'], ['tree', '#tree', 'tree'], ['park', '#family-park', 'park']], 'home',
-          'Yes! Max is home again.'),
-        tell('end', 'Your turn! Tell me the end. Who came for Max?', P('max-home'), 'A man came. It was his puppy, Max! Max went home again.'),
-        {
-          type: 'story', title: 'The lost puppy', say: 'Here is your story! Papa and Mummy can read it too.',
-          parts: [{ key: 'beginning', label: 'Beginning:', pic: P('puppy-tree') }, { key: 'middle', label: 'Middle:', pic: P('mona-carry-home') }, { key: 'end', label: 'End:', pic: P('max-home') }],
-        },
-        { type: 'mission', emoji: '📝', say: 'Mission! Write the first sentence of your story in your notebook.' },
-      ],
-    },
+    ...puppyUnits,
 ];
 
 export default {

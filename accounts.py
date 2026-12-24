@@ -134,5 +134,10 @@ def put_progress(uid, data):
     if not isinstance(data, dict):
         raise ValueError("progress must be an object")
     keep = {k: data[k] for k in ("finished", "lessonStars", "reports", "review", "words", "resume") if k in data}
+    path = os.path.join(PROGRESS, f"{uid}.json")
     with _lock:
-        _write(os.path.join(PROGRESS, f"{uid}.json"), keep)
+        # saves counts the saves, so a device holding an unsent copy can tell whether another device
+        # saved in the meantime (app.js init): the counter is the server's, never taken from the device.
+        keep["saves"] = int(_read(path, {}).get("saves", 0) or 0) + 1
+        _write(path, keep)
+    return keep["saves"]

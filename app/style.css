@@ -783,3 +783,6 @@ svg.ic.good { color: #2fb86b; } svg.ic.dim { color: #b9c0d0; }
 @media (max-width: 480px) { .pic-choice { font-size: 19px; padding: 6px 14px 8px; } .pic-choice img.pic { width: 64px; height: 64px; } }
 /* "Say it with me" */
 .speak-box.echo .say-line { background: #ffe3ef; box-shadow: 0 4px 0 #f6c3d8; }
+/* The mic button sleeps while Mithu says the question or the words to say (engine.js speak: hush). */
+.speak-box.asleep .mic-btn { opacity: .45; filter: saturate(.4); animation: none; }
+.speak-box.wait-first .mic-label { animation: wiggle .45s ease-in-out; }

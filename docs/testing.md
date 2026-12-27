@@ -14,6 +14,12 @@ The tools are in `tools/`. They use Playwright with Microsoft Edge (`pip install
 
   **Which test account:** an admin one, because nothing is locked for it. Only the what-if parts `easier` and `closed-levels` need a child one: the parent's report shows only children. With the wrong kind the test waits and stops with a timeout, though the game is fine.
 
+  **Also needed (learned on 27 Dec):**
+  - `easier` and `closed-levels` open the parent's report as **`tadmin`**: make that admin too, with the same password.
+  - `test_path.py first` needs a child who has not begun the path: `PROGRESS` without `path` in it, or none.
+  - At most 4 or 5 robots at a time, each with its own `LOGIN` and only 1 or 2 long parts (`START`, `COUNT`). `ERR_NO_BUFFER_SPACE` or `Target crashed` means the PC had too much to do: run that part again alone.
+  - `closed-ladder` can say "every question once (1, 11 of 11)" when the random warm-up has the same label as a question of the lesson ("find every b"). Look at the `rid`s: if they are all different, the game is fine. Run it again.
+
 ## The checks
 
 | tool | what it does |

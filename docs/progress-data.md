@@ -51,6 +51,8 @@ It only reads on the live server. On the PC the two copies are joined, and the P
 
 ## Taking stars from the PC preview to the live site
 
+**First the new version, then her stars.** The server keeps only the fields it knows (`put_progress`). When the PC's version has a new field (on 27 Dec: `path` and `stories`), a live site that still has the old version drops it without a word.
+
 What is played on the preview stays on the PC. **Only when the parent asks,** and when nobody is playing on either one (the last lines of both diaries). From the project folder, in Git Bash:
 ```sh
 K=~/.ssh/krushiflow_studio_setup_ed25519; H=root@187.127.163.210

@@ -1,0 +1,21 @@
+// Swati's path: what she plays, day by day (app/path.js has the rules, docs/path.md how to make a new week).
+// One stop is one day, about 10 minutes: English first and longest, then Hindi or EVS, and Maths last (she is quick
+// at it, so she stops with a smile). After five stops a treasure stop: a mix of the week, two sentences of her own
+// for her notebook, and a prize.
+//   id      permanent: her progress is kept under it. A new stop gets a new id and goes anywhere after the stops she
+//           has finished; new homework from school goes first of all.
+//   games   '<lesson>:<part>' (lessons/index.js). A game stands in one stop only: with stars it counts as played.
+//   task    something for her notebook after the stop: story is its name in My book.
+//   prizes  a treasure stop: one of these stickers is in each box.
+export const STOPS = [
+  { id: 'd1', games: ['English|homework:hw-my-story', 'Hindi|homework:hi-ai', 'Math|tricks:mt-check'] },
+  { id: 'd2', games: ['English|reading-ladder:ladder-champ', 'Hindi|homework:hi-o', 'EVS|games:evs-air', 'Math|tricks:mt-sign'] },
+  { id: 'd3', games: ['English|homework:hw-my-story-2', 'Hindi|homework:hi-au', 'Math|tricks:mt-swap'], task: { story: 'puppy', text: 'Write your story on your worksheet!' } },
+  { id: 'd4', games: ['English|reading-ladder:sight-1', 'Hindi|homework:hi-an', 'EVS|games:evs-message', 'Math|tricks:mt-bundle'] },
+  { id: 'd5', games: ['English|homework:hw-my-story-3', 'Hindi|homework:hi-ah', 'Hindi|homework:hi-ginti'] },
+  { id: 't1', games: ['path|mix:t1', 'English|homework:hw-two-lines'], prizes: ['rocket', 'crown', 'teddy'] },
+];
+// The stickers: '#picture', and what Mithu says when she finds it.
+export const STICKERS = {
+  rocket: ['#rocket', 'You got a rocket!'], crown: ['#crown', 'You got a crown!'], teddy: ['#teddy', 'You got a teddy!'],
+};

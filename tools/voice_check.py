@@ -92,11 +92,20 @@ ONES = "zero one two three four five six seven eight nine ten eleven twelve thir
 TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
 DIGITS = {**{w: str(n) for n, w in enumerate(ONES)}, **{w: str(20 + 10 * n) for n, w in enumerate(TENS)}, "ones": "1", "tens": "10", "1s": "1", "10s": "10"}
 # Words that sound the same: a listener cannot know which one is meant.
-SAME = {"to": "2", "too": "2", "b": "bee", "be": "bee", "c": "see", "sea": "see", "d": "dee", "n": "an", "anne": "an"}
+SAME = {"to": "2", "too": "2", "ate": "8", "b": "bee", "be": "bee", "c": "see", "sea": "see", "d": "dee", "n": "an", "anne": "an"}
+
+
+HINDI = "शून्य एक दो तीन चार पाँच छह सात आठ नौ दस ग्यारह बारह तेरह चौदह पंद्रह सोलह सत्रह अठारह उन्नीस बीस".split()
+DIGITS.update({**{w: str(n) for n, w in enumerate(HINDI)}, "पांच": "5", "छः": "6", "पन्द्रह": "15"})
+# A sum may come back in signs: "49 minus 1 is 48" as "49 - 1 = 48".
+SIGNS = (("+", "plus"), ("[-−–]", "minus"), ("[×x*]", "times"), ("=", "is"))
 
 
 def words(text):
-    """The words, numbers always as digits: a listener writes 19 or nineteen, "1 ten" or "1 10"."""
+    """The words, numbers always as digits: a listener writes 19, १९ or nineteen, "1 ten" or "1 10"."""
+    text = text.translate({0x0966 + n: str(n) for n in range(10)})
+    for sign, word in SIGNS:
+        text = re.sub(rf"(?<=\d)\s*{re.escape(sign) if len(sign) == 1 else sign}\s*(?=\d)", f" {word} ", text)
     return [SAME.get(w) or DIGITS.get(w, w) for w in vm._words(text)]
 
 

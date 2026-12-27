@@ -22,6 +22,8 @@ This is why the stories were rebuilt. Look at the newest data before changing th
    - At most 2 word cards pop up when their words are said.
    - A long sentence takes two pages; the second says the rest.
 2. **Her turn, after every page.** She taps a picture, answers Yes or No, or speaks.
+   - **This holds for every game, also Hindi, EVS and Maths:** never two pages of only listening one after the other, and at most about 16 s until she can do something. (Only the short page that tells what a story is about may stand before the first sentence.) `tools/path_check.mjs` warns above 20 s, and `tools/real_time.py` measures it with the real voice. (On 27 Dec it found up to 37 s at the start of 10 games of her first week. Now a small game stands between the pages.)
+   - **Older lessons with one long page:** after about 12 s Mithu stops. He goes on when she taps Next, or by himself after 6 s (`LISTEN` in `teach`, `engine.js`).
 3. **She builds the full answer** (`build`): *Who? Did what? Whom? What? Where?*, one piece at a time, with the full stop last. These are the same questions Mithu explains with. Every full answer the school worksheet wants is built by her in this way.
 4. **"Now you say it!"** (`sayIt`): she says the sentence she has just built.
 
@@ -47,7 +49,28 @@ A part ends with one or two short games: the past tense match (`tenseGame`), pic
 
 ## Her own story
 
-She tells the beginning, the middle and the end of The Lost Puppy with a sentence starter on the screen (*"Mona saw …"*). The last page, **My story**, has those three parts in two lines each, made of the sentences she built. Mithu reads it, and her mission is to write it in her notebook. That is question 5 of the worksheet.
+**When the school asks her to write a story, she makes it.** Until 27 Dec question 5 of her worksheet ("Write a short story using the given prompts: a lost puppy, a helpful friend, a happy ending") was done with a ready story, The Lost Puppy, whose last page had the same six sentences for every child. The parent asked whether that was right. It was not: she listened to somebody else's story.
+
+Now (`ownUnits` in `english-homework.js`):
+1. **She chooses** what happens, six times: where the puppy was lost, how it was, who helped, what the friend gave, what the puppy found, what it did then. Every choice is right (a `pick` page: 3 pictures, one question).
+2. **She builds that sentence** (`build` with *Who? Did what? Where?*), so the whole story is sentences she made. The next pages follow her choices: if she took the grandma, it is "She gave it some milk."
+3. **The finished story is hers.** It has Beginning, Middle and End like the boxes on the worksheet, two short sentences in each. It is kept in **My book**.
+4. **Another day** she puts it in order, writes three of its sentences with the capital letter and the full stop, tells it aloud, and copies it onto the worksheet.
+
+There are 729 different stories in it, and she can make a new one whenever she likes. Two days later the same with new prompts (a little bird, a rainy day, a kind friend): the way of making a story stays, the story is new.
+
+The Lost Puppy is still there as a story to listen to. She tells its beginning, middle and end with a sentence starter on the screen (*"Mona saw …"*).
+
+## Hindi homework
+
+- **Mithu speaks only Hindi there** (`lang: 'hi'` on every page), also his praise and help.
+- **One मात्रा a day**, like in her Hindi book: the letter, the letter with its sign in pink, a word that begins with it. Then she finds the sign herself, and after that she sees it next to the sign she could take it for (के and कै).
+- **She often reads the first letter and guesses the rest** (चूहा → चुहा, सुराही → सूरज). So the wrong answers begin like the right one, and Mithu's help says: read the word to its end.
+- **Numbers in a Hindi line are said in English** ("forty nine में से एक निकालो"), the way she learns them at school. Only गिनती (१६ to २०) is in Hindi.
+
+## Old mistakes come back
+
+What she got wrong in any subject comes back on its own at the start of a stop on her path, a few days later, until she gets it right (`path.md`). A question from inside a story does not: it makes no sense without the story.
 
 ## The help ladders (what-ifs)
 

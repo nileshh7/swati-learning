@@ -59,9 +59,12 @@ For the PC. The live server needs this only when the PC's recordings cannot be c
 
 ## Wording that the voice gets wrong
 
-- **`Say: X!`** is read as an order, and only "X!" is recorded. Use **`Can you say X?`**. `Listen again: X` fails the same way.
+- **`Say: X!`** is read as an order, and only "X!" is recorded. Use **`Can you say X?`**. `Listen again: X` fails the same way, and so did `Make your sentence! The puppy was sad.` (27 Dec: 7 recordings had only the sentence, and the recorder gave up on 3 more). **An order and a sentence are two lines:** a page with `model: true` says the sentence after its question.
 - **An English sentence put before a Hindi one in the same line gets dropped.** Keep English and Hindi as separate lines.
 - **A single letter** like "d" sounds like "the". `forCloud` spells it out.
+- **A very short word alone** can sound like another one: "End!" was heard as "and" by both listeners. "The end!" is clear.
+- **A Hindi syllable alone at the end of a line** ("तो बना टो।") is said too open, almost टौ. Keep it inside the line: "तो टो बन गया!", "एक लाइन हो, तो के से केला।" (The listeners cannot tell के from कै. On 27 Dec it was measured in the sound itself: the first formant is about 400 Hz in के and 700 Hz in कै.)
+- **Numbers in a Hindi line** would be read in Hindi ("उनचास"). `forCloud` writes them in English words ("forty nine में से एक"), so that is what the list and the index show. Hindi digits (१६) stay Hindi.
 - **`…`, emojis and markup:** leave them out of spoken text.
 
 ## When Mithu is silent or late

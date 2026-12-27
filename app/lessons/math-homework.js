@@ -83,7 +83,7 @@ const patternRow = (shapes, filled = []) => SLOT_X.map((x, k) => (k < shapes.len
   : card(`q${k}`, filled[k - shapes.length] ?? '?', x, 30, 11, 17, { p: 1, fs: 11, color: filled[k - shapes.length] ? '#fff' : YELLOW })));
 const choices = (list) => list.map(([id, e], k) => E(id, e, 25 + k * 25, 74, 13));
 const next = (rid, say, shapes, filled, opts, answer, after, hint) => ({
-  type: 'tap', skill: 'pattern', rid, label: say, want: answer, bg: 'paper', say,
+  type: 'tap', skill: 'pattern', rid, label: say, want: answer, bg: 'paper', say, alone: !filled.length, // ("And then?" needs the page before it)
   scene: [...patternRow(shapes, filled), ...choices(opts)], answer, hint,
   after: { set: { [`q${shapes.length + filled.length}`]: { text: opts.find(([id]) => id === answer)[1], color: '#fff' } }, say: after },
 });

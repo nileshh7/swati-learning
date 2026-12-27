@@ -70,6 +70,8 @@ const wordPick = (word, e) => {
     hintPic: helper(word.includes('b') && word.indexOf('b') < (word.indexOf('d') + 1 || 99) ? 'b' : 'd'),
   };
 };
+// The help after a wrong word: its letters, one by one.
+const lookFor = (word) => (word.length === 1 ? `Look for the letter ${word.toUpperCase()}!` : `Look for the letters ${word.toUpperCase().split('').join(', ')}!`);
 // Little words (sight words): tap the word you hear, among look-alikes.
 const sight = (word, others) => {
   const words = [word, ...others].sort(() => Math.random() - 0.5);
@@ -78,7 +80,7 @@ const sight = (word, others) => {
     type: 'tap', skill: 'sight', rid: `sight-${word}-${others.join('')}`, label: `read "${word}"`, want: word,
     say: `Tap the word: ${word}.`, show: 'Tap the word you hear! 🔊', bg: 'paper',
     scene: words.map((w, k) => S(`S_${w}`, 'card', 8 + gap * (k + 0.5), 50, gap * 0.8, 30, { text: w, fs: 14 })),
-    answer: `S_${word}`,
+    answer: `S_${word}`, hint: lookFor(word),
   };
 };
 // Find a little word inside a sentence (each word is a card).
@@ -95,7 +97,7 @@ const findWord = (sentence, word, e) => {
     type: 'tap', skill: 'sight', rid: `find-${word}-${sentence}`, label: `find "${word}" in "${sentence}"`, want: word,
     say: `Find the word ${word}.`, show: 'Find the word you hear! 🔊', bg: 'paper',
     scene: [E('pic', e, 50, 26, 24, { p: 1 }), ...cards],
-    answer: words.flatMap((w, k) => (w.replace(/[.!?]/g, '').toLowerCase() === word.toLowerCase() ? [`F${k}`] : [])),
+    answer: words.flatMap((w, k) => (w.replace(/[.!?]/g, '').toLowerCase() === word.toLowerCase() ? [`F${k}`] : [])), hint: lookFor(word),
   };
 };
 // Tiny sentence with a gap: pick the word that fits the picture.
@@ -106,7 +108,7 @@ const fillGap = (sentence, e, right, wrong) => {
     say: 'Read the sentence. Which word goes in the gap?', bg: 'paper',
     scene: [E('pic', e, 50, 22, 22, { p: 1 }), S('sent', 'card', 50, 52, 70, 18, { text: sentence, fs: 10, p: 1 }),
       S('Gok', 'card', x1, 82, 26, 18, { text: right, fs: 11 }), S('Gno', 'card', x2, 82, 26, 18, { text: wrong, fs: 11 })],
-    answer: 'Gok',
+    answer: 'Gok', hint: `${sentence.replace('___', right)} Tap the word ${right}!`,
   };
 };
 const build = (words, e, extra = []) => ({
@@ -114,11 +116,12 @@ const build = (words, e, extra = []) => ({
   say: 'Put the words in order to make a sentence.', scene: [E('pic', e, 50, 48, 32, { p: 1 })], answer: words, extra,
 });
 // Teach a few little words: each card is shown, spelled and read.
-const teachWords = (words) => ({
+// Two or three words, then her turn; `more`: the second group of the same day.
+const teachWords = (words, more = false) => ({
   type: 'teach', bg: 'paper',
   scene: [S('w', 'card', 50, 46, 40, 34, { text: words[0], fs: 24 })],
   beats: [
-    { say: 'Some little words come in almost every sentence. Let us learn them by heart!' },
+    ...(more ? [] : [{ say: 'Some little words come in almost every sentence. Let us learn them by heart!' }]),
     ...words.map((w) => ({ set: { w: { text: w } }, pulse: 'w', say: `This word is ${w}. ${w.split('').join(', ')}. ${w}!` })),
   ],
 });
@@ -318,8 +321,8 @@ export default {
     {
       id: 'sight-1', icon: '👀', title: 'Day 13 · Little words: the, is, a, I, can',
       steps: [
-        teachWords(['the', 'is', 'a', 'I', 'can']),
-        sight('the', ['is', 'can']), sight('is', ['it', 'the']), sight('can', ['cat', 'is']), sight('I', ['a', 'is']),
+        teachWords(['the', 'is']), sight('the', ['is', 'can']), sight('is', ['it', 'the']),
+        teachWords(['a', 'I', 'can'], true), sight('can', ['cat', 'is']), sight('I', ['a', 'is']),
         findWord('The cat is big.', 'is', '🐈'), findWord('I can run.', 'can', '🏃'), findWord('I see the sun.', 'the', '☀️'),
         sight('a', ['I', 'at']),
       ],
@@ -327,8 +330,8 @@ export default {
     {
       id: 'sight-2', icon: '🔎', title: 'Day 14 · Little words: my, see, go, we, like',
       steps: [
-        teachWords(['my', 'see', 'go', 'we', 'like']),
-        sight('my', ['me', 'we']), sight('see', ['she', 'the']), sight('go', ['to', 'no']), sight('we', ['me', 'my']), sight('like', ['look', 'lake']),
+        teachWords(['my', 'see']), sight('my', ['me', 'we']), sight('see', ['she', 'the']),
+        teachWords(['go', 'we', 'like'], true), sight('go', ['to', 'no']), sight('we', ['me', 'my']), sight('like', ['look', 'lake']),
         findWord('I like my dog.', 'like', '🐕'), findWord('We go to the park.', 'go', '🛝'), findWord('I see a bee.', 'see', '🐝'),
       ],
     },

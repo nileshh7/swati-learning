@@ -48,6 +48,10 @@ SHEETS = {
     29: "puppy-scared mona-pick-up no-collar mona-hug-puppy mona-carry-home puppy-water puppy-bread mona-tell-mom mom-smile",
     30: "put-poster man-door man-worried man-happy man-point max-run man-thank mona-wave-bye max-home",
     31: "wall-clock carrom pizza-slice party-hat bangle doormat toran matchbox battery",
+    32: "camera bull gourd crow flag namaste sunrise cap thali",
+    33: "myna cloth-bag bottle fan trunk sage coin peacock pot-plant",
+    34: "chess umbrella nest letter telephone computer tv radio newspaper",
+    35: "factory smoke garbage-fire crackers bicycle puppy-sad puppy-hungry bird-wet bird-cold",
 }
 SIZE = 360  # pictures are traced at this size (longest side)
 CONFIG = vtracer.Config(filter_speckle=6, color_precision=6, layer_difference=24, corner_threshold=60,

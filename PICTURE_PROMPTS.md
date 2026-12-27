@@ -173,3 +173,19 @@ One sheet. The first 4 drawings are the worksheet's own things (a clock, a carro
 
 **Sheet 31: shapes around us**
 1 a round wall clock with a white face, two black hands and small dots for the hours · 2 a square carrom board seen from straight above, a wooden border, a round pocket in each corner, a few black and white coins in the middle · 3 one slice of pizza seen from above, a triangle, with cheese, red tomato and green pepper bits · 4 a party hat (birthday cap), a cone standing up, with coloured dots and a pom-pom on top · 5 a gold bangle, a thin round ring seen from the front · 6 a brown rectangular doormat seen from above, with a simple border · 7 a toran: a string of small triangle-shaped flags in bright colours, hanging in a row · 8 a closed matchbox lying flat · 9 a battery (AA cell) lying on its side
+
+# Round 6: her path (Hindi worksheet, EVS games, her own stories)
+
+Four sheets. For most of these things the game shows **a simple drawing I made as a stand-in** until yours are there. The last four on sheet 35 are new: they make the choices in her own stories clearer (until then the puppy stands next to a sad child, and so on). Use the same chat as before. Paste the normal **style text** (not the character text), then one sheet at a time. Save them as `art\incoming\sheet-32.png` … `sheet-35.png`.
+
+**Sheet 32: Hindi words (1)**
+1 a black photo camera with a big round lens, seen from the front · 2 a white Indian bull with a hump and two curved horns, standing, a small bell on its neck · 3 one long light green bottle gourd (lauki) with a short stem · 4 a black crow with a grey neck, standing · 5 the flag of India (orange, white and green stripes, a blue wheel in the middle) on a pole · 6 an Indian girl with her palms together, saying namaste, smiling · 7 an orange sun rising between two green hills, sun rays in a morning sky · 8 a blue baseball cap · 9 an Indian meal on a round steel plate: rice, dal in a small bowl, two rotis and vegetables
+
+**Sheet 33: Hindi words (2)**
+1 a myna bird: brown body, black head, yellow beak, yellow patch around the eye, yellow legs · 2 an empty cloth shopping bag with two handles, orange with a simple pattern · 3 a blue water bottle with a cap · 4 a table fan with four blades on a stand · 5 an old Indian metal trunk (sandook), closed, with a lock · 6 an old Indian sage with a long white beard and orange clothes, sitting cross-legged with closed eyes · 7 one gold coin, no number on it · 8 a dancing peacock with its feathers spread open, seen from the front · 9 a small green plant in a brown clay pot
+
+**Sheet 34: Hindi words (3) and messages**
+1 a chess board with a few black and white pieces on it · 2 an open red umbrella with a curved handle · 3 a small bird standing beside its nest on a branch, three eggs in the nest · 4 a white envelope with a red stamp · 5 a red telephone with a receiver and a round dial, no numbers · 6 a computer with a screen, a keyboard and a mouse · 7 a flat TV on a small table, a green hill and a sun on the screen · 8 an old radio with a round speaker, two knobs and an antenna · 9 a folded newspaper with grey lines and one small picture, no readable words
+
+**Sheet 35: clean air, dirty air, and her stories**
+1 a factory with two tall chimneys and dark smoke coming out · 2 a car with a big cloud of dark smoke coming out of its exhaust pipe · 3 a heap of garbage burning, orange flames and black smoke · 4 firecrackers bursting on the ground, with sparks and smoke · 5 a blue bicycle seen from the side · 6 a small brown puppy with floppy ears, sitting, very sad, one tear · 7 the same small brown puppy looking into its empty food bowl · 8 a small brown sparrow in the rain, all wet, water drops falling from its feathers · 9 the same small sparrow shivering with cold, its feathers puffed up, small snowflakes around it

@@ -5,12 +5,16 @@ each question is wrong on purpose.
     BASE=http://127.0.0.1:8013 LOGIN=tadmin:testpass123 SETTLE=900 python tools/test_play.py <outdir> 390x844 x:1:homework
 
 START=5 COUNT=2 plays only 2 parts from the 6th on, so a long lesson can be split over several runs at
-the same time (each with its own LOGIN and outdir).
+the same time (each with its own LOGIN and outdir). CHOICE=1: which one it takes where she may choose (0, 1 or 2;
+on each next page the next one). WRONG=1: a wrong answer first in every tap and choose question, with a screenshot of
+Mithu's help.
 """
 import os
+import re
 import sys
 from playwright.sync_api import sync_playwright
 
+CLEAN = False  # test_path.py plays with this module: then without the mistakes on purpose
 OUT = sys.argv[1]
 W, H = (int(v) for v in sys.argv[2].split("x"))
 CH = sys.argv[3] if len(sys.argv) > 3 else "0"
@@ -19,6 +23,7 @@ BASE = os.environ.get("BASE", "http://localhost:8000")
 LOGIN = os.environ.get("LOGIN", "test:1234").split(":")
 PROPS = {"box", "table", "shelf", "scale", "cone", "plate"}
 errors = []
+CHOICE = {"next": int(os.environ.get("CHOICE", 0))}
 START, COUNT = int(os.environ.get("START", 0)), int(os.environ.get("COUNT", 99))
 EMOJI_FOUND = {}
 CUT_OFF = {}
@@ -77,7 +82,7 @@ def trace_step(page, step):
     for r in range(rounds):
         for si, d in enumerate(strokes):
             page.wait_for_function("document.querySelectorAll('#play .trace-dot').length === 1", timeout=30000)
-            if r == 1 and si == 0 and not MISTAKE.get("trace"):
+            if r == 1 and si == 0 and not MISTAKE.get("trace") and not CLEAN:
                 MISTAKE["trace"] = True
                 draw(page, screen_pts(page, d, reverse=True))  # wrong way: must not count
                 page.wait_for_timeout(300)
@@ -92,12 +97,29 @@ def act(page, step):
     t = step["type"]
     q = lambda i: page.locator(f'#play .item[data-id="{i}"]').first
     choose = lambda a: page.locator("#play .actions").get_by_role("button", name=str(a), exact=True).click()
+    if os.environ.get("WRONG") and t in ("tap", "choose") and step.get("rid"):
+        right = step["answer"] if isinstance(step["answer"], list) else [step["answer"]]
+        if t == "choose":
+            page.locator("#play .actions .btn-choice").filter(has_not_text=re.compile(f"^{re.escape(str(right[0]))}$")).first.click()
+        else:
+            q(next(it["id"] for it in step["scene"] if not it.get("p") and it["id"] not in right and it.get("for") not in right and it.get("shape") not in PROPS)).click(force=True)
+        page.wait_for_timeout(500)
+        page.screenshot(path=f"{OUT}/wrong_{page.evaluate("location.hash.split('/').pop() + '_' + document.querySelector('#play').dataset.step.split(':')[0]")}_{t}.png")
+        page.wait_for_timeout(400)
     if t == "trace":
         trace_step(page, step)
+    elif t == "pick":  # she chooses: no answer is wrong
+        page.wait_for_selector("#play .stage:not(.asleep)", timeout=12000)
+        ids = list(step["lines"])
+        q(ids[CHOICE["next"] % len(ids)]).click(force=True)
+        CHOICE["next"] += 1
     elif t == "speak":
         start = page.evaluate("document.querySelector('#play').dataset.step")
         for _ in range(4):   # first try is wrong on purpose (see __listenFake), then right
-            page.wait_for_selector("#play .speak-box:not(.asleep) .mic-btn", timeout=12000)  # the mic sleeps while Mithu says what to say
+            page.wait_for_selector("#play .speak-box:not(.asleep) .mic-btn, #play .pic-choice", timeout=12000)  # the mic sleeps while Mithu says what to say
+            if page.locator("#play .pic-choice").count():  # after some mistakes a question to speak is picture buttons at once
+                page.locator("#play .pic-choice", has_text=step["tapBackup"][0][0]).click()
+                break
             bb = page.locator("#play .mic-btn").bounding_box()
             page.mouse.move(bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2); page.mouse.down(); page.wait_for_timeout(450); page.mouse.up()
             try:
@@ -112,14 +134,14 @@ def act(page, step):
         words = [p["text"] for p in step["parts"] if not p.get("given")] + ["."]
         tiles = lambda: page.evaluate("[...document.querySelectorAll('#play .m-pool .m-tile')].map((b) => b.dataset.w)")
         piece = lambda w: page.locator("#play .m-pool .m-tile").nth(tiles().index(w)).click()
-        for w in (words[-1], words[1]):  # the full stop first, then the wrong piece: neither may go in
+        for w in () if CLEAN else (words[-1], words[1]):  # the full stop first, then the wrong piece: neither may go in
             piece(w)
             page.wait_for_timeout(150)
         assert len(tiles()) == len(words), "a wrong piece went into the sentence"
         for k, w in enumerate(words):
             piece(w)
             page.wait_for_timeout(120)
-            if k == 1:
+            if k == 1 and not CLEAN:
                 page.wait_for_timeout(500)
                 page.screenshot(path=f"{OUT}/{step['rid']}_half.png")
     elif t == "teach":
@@ -150,7 +172,7 @@ def act(page, step):
         q(f"P_{step['answer']}").click(force=True)
     elif t == "tap":
         ans = step["answer"] if isinstance(step["answer"], list) else [step["answer"]]
-        if step.get("skill") == "bd" and not MISTAKE["done"] and not step.get("all"):
+        if step.get("skill") == "bd" and not MISTAKE["done"] and not CLEAN and not step.get("all"):
             other = "Ld" if ans[0] == "Lb" else "Lb"
             if q(other).count():  # not every b / d question has both letters
                 MISTAKE["done"] = True
@@ -175,6 +197,8 @@ def act(page, step):
             page.wait_for_timeout(150)
     elif t == "build":
         tens, ones = divmod(step["target"], 10)
+        if step.get("start"):  # some sticks are there already
+            tens, ones = 0, step["target"] - 10 * step["start"][0] - step["start"][1]
         if step.get("mode") == "abacus":
             box = q("ab").bounding_box()
             for n, fx in ((tens, 0.3), (ones, 0.7)):
@@ -254,31 +278,36 @@ def play_all(page):
         print("collected", len(said))
     page.goto(f"{BASE}/app/#/")
     page.wait_for_timeout(800)
-    page.screenshot(path=f"{OUT}/report.png", full_page=True)
+    page.screenshot(path=f"{OUT}/home.png")
 
 
-with sync_playwright() as p:
-    browser = p.chromium.launch(channel="msedge")
-    page = browser.new_page(viewport={"width": W, "height": H})
-    page.on("pageerror", lambda e: errors.append(str(e)))
-    page.on("console", lambda m: m.type == "error" and errors.append(m.text))
-    page.on("requestfailed", lambda r: errors.append("failed " + r.url + " " + str(r.failure)))
-    page.request.post(f"{BASE}/api/login", data={"username": LOGIN[0], "password": LOGIN[1]})
-    page.add_init_script(("window.__collect = true; window.__said = new Set();" if os.environ.get("COLLECT") else "") + ("window.__long = true;" if os.environ.get("LONG") else "") + ("window.__offtopic = true;" if os.environ.get("OFFTOPIC") else "") + """window.__fast = true;
-      window.__tries = {};
-      window.__listenFake = async () => {
-        const st = window.__step; const n = (window.__tries[st.rid] = (window.__tries[st.rid] || 0) + 1);
-        const t = n === 1 && window.__offtopic && st.kind === 'tell' ? "I don't know" : n === 1 && st.kind !== 'tell' ? 'banana' : st.kind === 'read' ? st.text : st.kind === 'answer' ? st.answer : (window.__long ? 'once upon a time there was a little brown puppy who lived with a kind family and one day he ran after a red ball into the big park and he could not find his way home so he sat under a tree and cried' : 'the little puppy was lost in the park');
-        return { texts: [t], spoke: true };
-      };
-      localStorage.setItem('account', JSON.stringify('test'));""")
-    try:
-        play_all(page)
-    except Exception as e:   # say why, with a picture of what was on the screen
-        page.screenshot(path=f"{OUT}/stopped.png")
-        errors.append("THE ROBOT STOPPED: " + str(e).strip().splitlines()[0])
-    browser.close()
-print("emojis on screen:", EMOJI_FOUND or "none")
-print("cut off:", CUT_OFF or "none")
-print("errors:", errors or "none")
-sys.exit(bool(errors or CUT_OFF or EMOJI_FOUND))
+def main():
+    with sync_playwright() as p:
+        browser = p.chromium.launch(channel="msedge")
+        page = browser.new_page(viewport={"width": W, "height": H})
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("console", lambda m: m.type == "error" and errors.append(m.text))
+        page.on("requestfailed", lambda r: errors.append("failed " + r.url + " " + str(r.failure)))
+        page.request.post(f"{BASE}/api/login", data={"username": LOGIN[0], "password": LOGIN[1]})
+        page.add_init_script(("window.__collect = true; window.__said = new Set();" if os.environ.get("COLLECT") else "") + ("window.__long = true;" if os.environ.get("LONG") else "") + ("window.__offtopic = true;" if os.environ.get("OFFTOPIC") else "") + """window.__fast = true;
+          window.__tries = {};
+          window.__listenFake = async () => {
+            const st = window.__step; const n = (window.__tries[st.rid] = (window.__tries[st.rid] || 0) + 1);
+            const t = n === 1 && window.__offtopic && st.kind === 'tell' ? "I don't know" : n === 1 && st.kind !== 'tell' ? 'banana' : st.kind === 'read' ? st.text : st.kind === 'answer' ? st.answer : (window.__long ? 'once upon a time there was a little brown puppy who lived with a kind family and one day he ran after a red ball into the big park and he could not find his way home so he sat under a tree and cried' : 'the little puppy was lost in the park');
+            return { texts: [t], spoke: true };
+          };
+          localStorage.setItem('account', JSON.stringify('test'));""")
+        try:
+            play_all(page)
+        except Exception as e:   # say why, with a picture of what was on the screen
+            page.screenshot(path=f"{OUT}/stopped.png")
+            errors.append("THE ROBOT STOPPED: " + str(e).strip().splitlines()[0])
+        browser.close()
+    print("emojis on screen:", EMOJI_FOUND or "none")
+    print("cut off:", CUT_OFF or "none")
+    print("errors:", errors or "none")
+    sys.exit(bool(errors or CUT_OFF or EMOJI_FOUND))
+
+
+if __name__ == "__main__":
+    main()

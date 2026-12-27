@@ -7,12 +7,22 @@ export const LESSONS = {
   'English|letter-writing': () => import('./english-letter-writing.js'),
   'English|homework': () => import('./english-homework.js'),
   'Math|homework': () => import('./math-homework.js'),
+  'Math|tricks': () => import('./math-tricks.js'),
+  'Hindi|homework': () => import('./hindi-homework.js'),
+  'EVS|games': () => import('./evs-games.js'),
 };
 
 // Extra adventures not tied to a book chapter, shown at the top of an island. Key: "<subject>|<id>".
 export const EXTRAS = {
   Math: [
     { id: 'homework', title: 'Homework', icon: '📝', sub: 'Worksheet 6 as games: times, shapes and patterns' },
+    { id: 'tricks', title: 'Maths tricks', icon: '#frog', sub: 'Plus or minus, the swap trick, ten ones make a ten' },
+  ],
+  Hindi: [
+    { id: 'homework', title: 'हिंदी Homework', icon: '📝', sub: 'School worksheet as games: मात्रा and गिनती' },
+  ],
+  EVS: [
+    { id: 'games', title: 'EVS games', icon: '#tree', sub: 'Clean air and dirty air, letter and telephone' },
   ],
   English: [
     { id: 'homework', title: 'Homework', icon: '📝', sub: 'School worksheet as games: read, match and speak' },
@@ -21,3 +31,10 @@ export const EXTRAS = {
     { id: 'sentence-check', title: 'Sentence Detective', icon: '🕵️', sub: 'How well can you build sentences?' },
   ],
 };
+
+// What Mithu says on a lesson's screen: the next part to play, or that all are done. (tools/voice_lines.mjs lists
+// them too, so they are recorded before she gets there.)
+const end = (title) => (/[?!.]$/.test(title) ? title : `${title}!`);
+export const screenLine = (lesson, unit) => (lesson.id.startsWith('hindi')
+  ? (unit ? `चलो खेलते हैं, ${end(unit.title)}` : 'तुमने सारे खेल पूरे कर लिए! और तारों के लिए फिर से खेलो।')
+  : unit ? `${lesson.title}. Let's play: ${end(unit.title)}` : `${lesson.title}. You finished every adventure! Play again for more stars.`);

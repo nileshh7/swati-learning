@@ -26,6 +26,7 @@ All the rules: [docs/rules.md](docs/rules.md)
 |---|---|
 | **Something broke** (symptom → cause → fix) | [docs/troubleshooting.md](docs/troubleshooting.md) |
 | What happened when she played (diary, server logs, clips) | [docs/logs.md](docs/logs.md) |
+| **Her path**: one stop a day with all subjects, its rules, making the next week | [docs/path.md](docs/path.md) |
 | How Mithu teaches: bites, Hindi sandwich, help ladders, Hindi fading | [docs/teaching-method.md](docs/teaching-method.md) |
 | Making a story or homework lesson, step by step | [docs/making-stories.md](docs/making-stories.md) |
 | Mithu's voice: recording, queueing lines, wording rules | [docs/voice.md](docs/voice.md) |
@@ -47,12 +48,15 @@ All the rules: [docs/rules.md](docs/rules.md)
   - `clips.py`: her clips, kept 7 days.
   - `voice_report.py`: a summary of the play diary.
 - **The game** (`app/`)
-  - `app/app.js`: screens, map, chapters, report, progress saving.
-  - `app/engine.js`: plays a unit. Step types are teach, tap, choose, speak, trace, mission, story and others, plus the help ladders and word memory.
+  - `app/app.js`: screens (home with her path, treasure, My book, map, chapters), report, progress saving.
+  - `app/path.js`: the rules of her path: what comes next, what comes back, old mistakes.
+  - `app/engine.js`: plays a unit. Step types are teach, tap, choose, speak, trace, mission, story, pick (she chooses) and others, plus the help ladders and word memory.
   - `app/listen.js`: microphone, recording, comparing words.
   - `app/pictures.js`, `app/icons.js`, `app/style.css`, `app/pictures/*.svg`.
 - **Lessons:** `app/lessons/*.js`, one file per lesson, registered in `app/lessons/index.js`.
-  - Homework: `english-homework.js` (Mia's Little Lamb 1–4, The Lost Puppy 1–4) and `math-homework.js`.
+  - `path.js`: the stops of her path, what she plays each day.
+  - Homework: `english-homework.js` (Mia's Little Lamb 1–4, her own stories, The Lost Puppy 1–4), `math-homework.js`, `hindi-homework.js`.
+  - Short games for her mistakes at school: `math-tricks.js`, `evs-games.js`.
 - **Other folders**
   - `deploy/`: nginx site, systemd service, `update.sh`.
   - `tools/`: the robot and checkers.

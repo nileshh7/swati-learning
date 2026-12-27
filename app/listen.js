@@ -140,17 +140,20 @@ export const latin = (texts) => texts.filter((t) => t && !OTHER_SCRIPT.test(t));
 
 // Little words are said fast and the listeners drop them ("Torainbow is colourful").
 const LITTLE = new Set(['the', 'a', 'an', 'is', 'to', 'of', 'it', 'and', 'in', 'on']);
+// A Hindi word, roughly as it sounds: long and short i and u, the dots (ं ँ ः), the nukta and half letters do not count.
+const hindiSound = (w) => w.normalize('NFD').replace(/[\u093C\u0901-\u0903\u094D]/g, '').replace(/ी/g, 'ि').replace(/ू/g, 'ु').replace(/ै/g, 'े').replace(/ौ/g, 'ो');
+const sameHindi = (want, got) => { const a = hindiSound(want), b = hindiSound(got); return a === b || (a.length >= 4 && lev(a, b) <= 1); };
 // Did she read `text`? Uses whichever guess of the listener fits best. One little word not heard is fine
-// when every other word was.
+// when every other word was. hindi: a Hindi sentence.
 // Returns { words: [{ word, ok }], ok, heard }.
-export function readCheck(text, texts) {
+export function readCheck(text, texts, hindi = false) {
   const shown = String(text).split(/\s+/).filter(Boolean);
   const want = shown.map(norm);
-  texts = latin(texts);
+  texts = hindi ? texts.filter(Boolean) : latin(texts);
   let best = { marks: want.map(() => false), score: -1, heard: texts[0] || '' };
   for (const t of texts) {
     const got = norm(t).split(' ').filter(Boolean);
-    const marks = want.map((w) => !w || got.some((g) => sameWord(w, g, true)));
+    const marks = want.map((w) => !w || got.some((g) => (hindi ? sameHindi(w, g) : sameWord(w, g, true))));
     const score = marks.filter(Boolean).length;
     if (score > best.score) best = { marks, score, heard: t };
   }

@@ -36,4 +36,4 @@ const P = {
 export const ic = (name, cls = '') => `<svg class="ic ic-${name} ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[name] || ''}</svg>`;
 
 // 0–3 stars as icons (lit ones yellow).
-export const starRow = (n, of = 3) => Array.from({ length: of }, (_, k) => ic('star', k < n ? 'lit' : 'dim')).join('');
+export const starRow = (n, of = 3) => `<span class="star-row">${Array.from({ length: of }, (_, k) => ic('star', k < n ? 'lit' : 'dim')).join('')}</span>`;

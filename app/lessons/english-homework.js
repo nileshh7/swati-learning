@@ -1,5 +1,6 @@
 // English homework: the school's "Practice Revision Worksheet", made into games with speaking.
-// Q1 silent letters, Q2 describing words, Q3 opposites, Q4 questions about Mia's story, Q5 a story.
+// Q1 silent letters, Q2 describing words, Q3 opposites, Q4 questions about Mia's story, Q5 her own story from
+// three prompts (ownUnits). The Lost Puppy is an extra story to listen to.
 // (The worksheet's "pencil" has no silent letter, so it is left out.)
 const E = (id, e, x, y, s, more = {}) => ({ id, e, x, y, s, ...more });
 const S = (id, shape, x, y, w, h, more = {}) => ({ id, shape, x, y, w, h, ...more });
@@ -178,15 +179,18 @@ const sayIt = (text, pic, like = '') => ({
 // Build the sentence piece by piece (engine: make): the same questions Mithu explains with.
 //   parts: [question, words, '#picture', small Hindi]; question '' = these words are already in place.
 //   answer: it is the full answer to the question she has just answered, so Mithu does not say it first.
+//   mine:   her own story: she has just chosen what happens, so Mithu does not say the sentence first either.
+//   pic may also be a list of things for the scene (two pictures side by side: duo).
 const ASK = {
   who: ['Who?', 'कौन?'], did: ['Did what?', 'क्या किया?'], what: ['What?', 'क्या?'], where: ['Where?', 'कहाँ?'],
   whom: ['Whom?', 'किसको?'], helped: ['Whom?', 'किसकी?'], how: ['How?', 'कैसा?'], name: ['Whose name?', 'किसका नाम?'],
+  with: ['With what?', 'किससे?'], happened: ['What happened?', 'क्या हुआ?'],
 };
-const build = (pic, parts, { answer = false } = {}) => {
+const build = (pic, parts, { answer = false, mine = false } = {}) => {
   const text = `${parts.map(([, w]) => w).join(' ')}.`;
   return {
-    type: 'make', skill: 'sentence', rid: `make-${slug(text)}`, label: `make: ${text}`, want: text, text, model: !answer,
-    say: answer ? 'Now make the full answer!' : 'Make this sentence!', bg: 'paper', scene: [E('pic', pic, 50, 48, 44, { p: 1 })],
+    type: 'make', skill: 'sentence', rid: `make-${slug(text)}`, label: `make: ${text}`, want: text, text, model: !answer && !mine,
+    say: mine ? 'Now make your sentence!' : answer ? 'Now make the full answer!' : 'Make this sentence!', bg: 'paper', scene: Array.isArray(pic) ? pic : [E('pic', pic, 50, 48, 44, { p: 1 })],
     parts: parts.map(([q, words, picture, sub]) => (q ? { q: ASK[q][0], hi: ASK[q][1], text: words, pic: picture, sub } : { given: true, text: words })),
   };
 };
@@ -238,7 +242,7 @@ const wordTap = (w) => {
 // The questions to put after a part's first page (app.js). done(id): this part has stars; memory: her words.
 const warmUp = (unit, { done, memory }) => {
   if (!unit.learn) return [];
-  const met = storyUnits.filter((u) => u !== unit && done(u.id)).flatMap((u) => u.learn);
+  const met = storyUnits.filter((u) => u.learn && u !== unit && done(u.id)).flatMap((u) => u.learn);
   const turn = (w) => (memory.again(w) ? 0 : memory.once(w) ? 1 : 2);
   return met.filter((w) => memory.due(w)).sort((x, y) => turn(x) - turn(y)).slice(0, 3).map(wordTap);
 };
@@ -419,11 +423,11 @@ const miaUnits = [
   },
 ];
 
-// ---------- Q5: "The Lost Puppy" ----------
-// The worksheet gives only "a lost puppy, a helpful friend, a happy ending". Mithu tells The Lost Puppy
-// (Mona and Max, found by the parent online; a Teacher Monalisa Instructional Materials sheet), word for
-// word, in four parts. She tells the beginning, the middle and the end back, and the last page is her own
-// story, two sentences for each, made of the sentences she has built, to write in her notebook.
+// ---------- "The Lost Puppy": a story to listen to ----------
+// Not the answer to Q5 (that is her own story, below), but one more story with the same three things in it: a
+// lost puppy, a helpful friend, a happy ending. Mithu tells The Lost Puppy (Mona and Max, found by the parent
+// online; a Teacher Monalisa Instructional Materials sheet), word for word, in four parts. She tells the
+// beginning, the middle and the end back.
 // What she tells counts when it is about the story (one of PUPPY_WORDS); otherwise she hears the part again
 // and tries once more, and the second try always counts.
 const PUPPY_WORDS = ['puppy', 'dog', 'doggy', 'pup', 'max', 'lost', 'mona', 'girl', 'friend', 'park', 'tree', 'sound',
@@ -432,9 +436,9 @@ const PUPPY_WORDS = ['puppy', 'dog', 'doggy', 'pup', 'max', 'lost', 'mona', 'gir
   'mom', 'mother', 'mummy', 'mama', 'poster', 'posters', 'owner', 'man', 'uncle', 'tail', 'wag', 'wagging', 'ran',
   'thank', 'thanked', 'kind', 'kindness', 'goodbye', 'bye', 'happy', 'found', 'find'];
 // starter: the first words of a sentence, on the screen while she speaks.
-const tell = (part, say, pic, starter, hint, sayHi) => ({
-  type: 'speak', kind: 'tell', skill: 'story', rid: `story-${part}`, label: `story: ${part}`, part, keys: PUPPY_WORDS, starter, hint, storyHint: true,
-  say, sayHi, bg: 'paper', scene: [E('pic', pic, 50, 45, 42, { p: 1 })],
+const tell = (part, say, pic, starter, hint, sayHi, keys = PUPPY_WORDS) => ({
+  type: 'speak', kind: 'tell', skill: 'story', rid: `story-${part}`, label: `story: ${part}`, part, keys, starter, hint, storyHint: true,
+  say, sayHi, bg: 'paper', scene: Array.isArray(pic) ? pic : [E('pic', pic, 50, 45, 42, { p: 1 })],
 });
 const puppyUnits = [
   {
@@ -578,17 +582,213 @@ const puppyUnits = [
       tenseGame('puppy-4', ['came', 'ran', 'thanked']),
       tell('end', 'Your turn! Tell me the end. Who came for Max?', P('max-home'), 'A man …', 'A man came to the house. Max was home again.',
         'अब तुम बताओ! कहानी के अंत में Max के लिए कौन आया? English में बोलो।'),
-      { type: 'story', bg: 'paper', tall: true, title: 'My story', say: 'This is your story! Let us read it.',
+      { type: 'story', bg: 'paper', tall: true, title: 'The Lost Puppy', say: 'Now you know the whole story! Let us read it.',
         parts: [
           { label: 'Beginning', pic: '#puppy-lost', lines: ['Mona saw a puppy under a tree.', 'The puppy was scared.'] },
           { label: 'Middle', pic: '#friend-helps', lines: ['Mona helped the puppy.', 'She gave it some water and bread.'] },
           { label: 'End', pic: '#happy-ending', lines: ['A man came to the house.', 'Max was home again.'] },
-        ],
-        mission: 'Mission! Write this story in your notebook.' },
+        ] },
     ],
   },
 ];
-const storyUnits = [...miaUnits, ...puppyUnits];
+// ---------- Q5: her own story ----------
+// The worksheet: "Write a short story using the given prompts: a lost puppy, a helpful friend, a happy ending",
+// in three boxes, Beginning, Middle and End. So SHE makes it: six times she chooses what happens (a pick page:
+// no answer is wrong) and builds that sentence herself. The next pages follow her choices (by, see chosen() in
+// engine.js), and the finished story is kept in My book under the unit's `story` name. On another day she puts
+// the same story in order, writes three of its sentences with the capital letter and the full stop, and tells
+// it (the choices come back with the kept story). Every story here works the same way: new prompts, new choices.
+const by = (key, of) => ({ by: key, of });
+// One page (or one line) for each choice of a pick page: each('where', WHERE, (id, choice) => page).
+const each = (key, choices, make) => by(key, Object.fromEntries(Object.entries(choices).map(([id, c]) => [id, make(id, c)])));
+const mapBy = (v, f) => (v?.by ? by(v.by, Object.fromEntries(Object.entries(v.of).map(([id, x]) => [id, mapBy(x, f)]))) : f(v));
+const lineOf = (page) => mapBy(page, (st) => st.text);
+const duo = (a, b) => [E('one', a, 30, 46, 36, { p: 1 }), E('two', b, 72, 54, 32, { p: 1 })];
+const PLACES = ['Beginning', 'Middle', 'End'];
+const strip = (now) => PLACES.map((t, k) => S(`part${k}`, 'card', 18 + 32 * k, 8, 29, 11, { text: t, fs: 6.2, p: 1, color: k === now ? '#ffd23f' : '#e6ecf8' }));
+// choices: id: ['#picture', the words of the sentence, their Hindi, what is under the picture when shorter]
+const choose = (key, part, qw, say, sayHi, choices, more = {}) => ({
+  type: 'pick', key, label: `she chooses: ${key}`, bg: 'paper', say, sayHi, qw: QW[qw], ...more,
+  scene: [...strip(part), ...Object.entries(choices).flatMap(([id, [pic, words, , short = words]], k) => [E(id, pic, 20 + 30 * k, 46, 27), S(`n-${id}`, 'card', 20 + 30 * k, 83, 29, 14, { text: short, fs: Math.min(7, 62 / short.length), for: id })])],
+  lines: Object.fromEntries(Object.entries(choices).map(([id, [, words]]) => [id, `${cap(words)}!`])),
+});
+const mine = (pic, parts) => build(pic, parts, { mine: true });
+// Her sentence from word tiles: the capital letter and the full stop are her work. said: Mithu says the sentence
+// first (she writes what she hears); without it she makes the sentence up from what she has just chosen.
+const tiles = (text, pic, decoy, said = true) => ({
+  type: 'sentence', skill: 'sentence', rid: `tiles-${slug(text)}`, label: `write: ${text}`, want: text, text, bg: 'paper', scene: Array.isArray(pic) ? pic : [E('pic', pic, 50, 48, 40, { p: 1 })],
+  say: 'Now make your sentence!', ...(said && { model: true, show: 'Now make your sentence! 🔊' }),
+  answer: text.replace(/\.$/, ' .').split(' '), extra: [decoy], hint: 'A capital letter first, and a full stop at the end!',
+});
+// The three prompts of a story, as on the worksheet, each in its place. (No say: she knows them already, from promptGame.)
+const prompts = (say, hi, list) => ({
+  type: 'teach', bg: 'paper',
+  scene: list.flatMap(([words, pic], k) => [
+    E(`p${k}`, pic, 18 + 32 * k, 26, 25, { p: 1, hide: !!say }), S(`w${k}`, 'card', 18 + 32 * k, 59, 28, 22, { text: words, fold: true, fs: 7, p: 1, hide: !!say }),
+    S(`part${k}`, 'card', 18 + 32 * k, 85, 26, 12, { text: PLACES[k], fs: 5.8, p: 1, hide: true, color: '#ffd23f' })]),
+  beats: [...(say ? [{ say, cards: list.flatMap(([words], k) => [[words, `p${k}`], [words, `w${k}`]]), wait: 400 }] : []),
+    { say: hi, show: 'Beginning, middle, end', cards: PLACES.map((t, k) => [t.toLowerCase(), `part${k}`]), wait: 400 }],
+});
+// The prompts as a game: she reads the words that stand on her worksheet, each with its picture.
+const promptGame = (id, say, sayHi, list) => {
+  const game = wordGame(`prompts-${id}`, ...list);
+  return { ...game, say, show: 'Match them! 🔊', sayHi, fs: 8, pairs: game.pairs.map(([pic, words]) => [pic, { ...words, fold: true }]) };
+};
+const youMake = (pic, en, hi) => ({ type: 'teach', bg: 'paper', scene: [E('pic', pic, 50, 46, 44, { p: 1 })], beats: [{ say: en, wait: 400 }, { say: hi, show: en, wait: 300 }] });
+const storyPage = (id, title, say, parts) => ({ type: 'story', bg: 'paper', tall: true, title, say, keep: id, parts });
+
+// ---- 1: a lost puppy, a helpful friend, a happy ending (the worksheet's own prompts)
+const PUPPY_PROMPTS = [['a lost puppy', '#puppy-lost'], ['a helpful friend', '#friend-helps'], ['a happy ending', '#happy-ending']];
+const WHERE = { park: ['#family-park', 'in the park', 'park में'], shop: ['#shop', 'near a shop', 'दुकान के पास'], rain: ['#rain', 'in the rain', 'बारिश में'] };
+const WHERE_PIC = { park: '#puppy-lost', shop: ['#shop', '#dog'], rain: ['#rain', '#dog'] };
+// (Better drawings for these are on sheet 35 of PICTURE_PROMPTS.md: puppy-sad, puppy-hungry, bird-wet, bird-cold.)
+const FELT = { hungry: ['#bowl-empty', 'hungry', 'भूखा'], sad: ['#kid-sad', 'sad', 'दुखी'], dirty: ['#dog-muddy', 'dirty', 'गंदा'] };
+const FRIEND = {
+  boy: ['#boy', 'a helpful boy', 'मदद करने वाला लड़का', 'a boy'], girl: ['#girl', 'a helpful girl', 'मदद करने वाली लड़की', 'a girl'],
+  grandma: ['#grandma', 'a helpful grandma', 'मदद करने वाली दादी', 'a grandma'],
+};
+const HE = { boy: ['He', 'लड़के ने'], girl: ['She', 'लड़की ने'], grandma: ['She', 'दादी ने'] };
+const GAVE = { milk: ['#milk', 'some milk', 'दूध'], bread: ['#bread', 'some bread', 'ब्रेड'], bath: ['#bathtub', 'a bath', 'नहलाया'] };
+const FOUND = { mother: ['#dog', 'its mother', 'अपनी मम्मी'], owner: ['#man', 'its owner', 'अपना मालिक'], home: ['#house', 'its home', 'अपना घर'] };
+const FOUND_PIC = { mother: [E('one', '#dog', 34, 44, 40, { p: 1 }), E('two', '#dog', 72, 60, 24, { p: 1, flip: 1 })], owner: '#man-dog', home: '#house-dog' };
+const JOY = { ball: ['#dog-ball', 'it played with a ball', '', 'played'], cake: ['#cake', 'it ate some cake', '', 'ate cake'], bed: ['#bed', 'it slept in a soft bed', '', 'slept'] };
+const JOY_PIC = { ball: '#dog-ball', cake: ['#dog', '#cake'], bed: ['#dog', '#bed'] };
+const page = (pic) => (Array.isArray(pic) && typeof pic[0] === 'string' ? duo(...pic) : pic);
+const PUPPY = [
+  each('where', WHERE, (id, [pic, words, hi]) => mine(page(WHERE_PIC[id]), [['', 'One day,'], ['who', 'a puppy', '#dog', 'एक puppy'], ['', 'was lost'], ['where', words, pic, hi]])),
+  each('felt', FELT, (id, [pic, words, hi]) => mine(pic === '#dog-muddy' ? pic : duo('#dog', pic), [['who', 'The puppy', '#dog'], ['', 'was'], ['how', words, pic, hi]])),
+  each('friend', FRIEND, (id, [pic, words, hi]) => mine(duo(pic, '#dog'), [['who', cap(words), pic, hi], ['did', 'saw', '', 'देखा'], ['whom', 'the puppy', '#dog', 'puppy को']])),
+  each('gave', GAVE, (g, [pic, words, hi]) => each('friend', FRIEND, (f, [who]) => mine(duo(who, pic), [['who', HE[f][0], who, HE[f][1]], ['did', 'gave', '', 'दिया'], ['whom', 'it', '#dog', 'puppy को'], ['what', words, pic, hi]]))),
+  each('found', FOUND, (id, [pic, words, hi]) => mine(FOUND_PIC[id], [['who', 'The puppy', '#dog', 'puppy को'], ['did', 'found', '', 'मिला'], [id === 'home' ? 'what' : 'whom', words, pic, hi]])),
+  by('joy', {
+    ball: mine('#dog-ball', [['who', 'The happy puppy', '#dog', 'खुश puppy'], ['did', 'played', '', 'खेला'], ['with', 'with a ball', '#ball-red', 'गेंद से']]),
+    cake: mine(duo('#dog', '#cake'), [['who', 'The happy puppy', '#dog', 'खुश puppy'], ['did', 'ate', '', 'खाया'], ['what', 'some cake', '#cake', 'केक']]),
+    bed: mine(duo('#dog', '#bed'), [['who', 'The happy puppy', '#dog', 'खुश puppy'], ['did', 'slept', '', 'सोया'], ['where', 'in a soft bed', '#bed', 'नरम बिस्तर में']]),
+  }),
+];
+const PUPPY_PARTS = [
+  { label: 'Beginning', pic: each('where', WHERE, (id) => WHERE_PIC[id]), lines: PUPPY.slice(0, 2).map(lineOf) },
+  { label: 'Middle', pic: each('friend', FRIEND, (id, [pic]) => [pic, '#dog']), lines: PUPPY.slice(2, 4).map(lineOf) },
+  { label: 'End', pic: each('joy', JOY, (id) => JOY_PIC[id]), lines: PUPPY.slice(4).map(lineOf) },
+];
+const sayMine = (sentence, key, choices, pic) => mapBy(sentence, (st) => sayIt(st.text, pic || st.scene[0].e));
+
+// ---- 2: new prompts, the same way
+const PERCH = { tree: ['#tree', 'in a tree', 'पेड़ पर'], car: ['#car', 'on a car', 'कार पर'], house: ['#house', 'on a house', 'घर पर'] };
+const BIRD_WAS = { wet: ['#rain', 'wet', 'भीगी हुई'], cold: ['#snowman', 'cold', 'ठंड लगी'], hungry: ['#bowl-empty', 'hungry', 'भूखी'] };
+const KIND = {
+  elephant: ['#elephant', 'a kind elephant', 'दयालु हाथी', 'an elephant'], rabbit: ['#rabbit', 'a kind rabbit', 'दयालु खरगोश', 'a rabbit'], girl: ['#girl', 'a kind girl', 'दयालु लड़की', 'a girl'],
+};
+const BIRD_GOT = { umbrella: ['#umbrella', 'an umbrella', 'छाता'], nuts: ['#peanut', 'some nuts', 'मूँगफली'], tea: ['#tea', 'some hot tea', 'गरम चाय'] };
+const SKY = { sun: ['#sun', 'the sun', 'सूरज'], rainbow: ['#rainbow', 'a rainbow', 'इंद्रधनुष'], moon: ['#night', 'the moon', 'चाँद'] };
+const BIRD_JOY = { sang: ['#bush-notes', 'it sang a song', '', 'sang'], flew: ['#nest', 'it flew home', '', 'flew home'], thanked: ['#namaste', 'it said thank you', '', 'thank you'] };
+const BIRD = [
+  each('perch', PERCH, (id, [pic, words, hi]) => mine(duo(pic, '#bird'), [['', 'One rainy day,'], ['who', 'a little bird', '#bird', 'छोटी चिड़िया'], ['did', 'sat', '', 'बैठी'], ['where', words, pic, hi]])),
+  each('was', BIRD_WAS, (id, [pic, words]) => tiles(`The bird was ${words}.`, duo('#bird', pic), 'the', false)),
+  each('kind', KIND, (id, [pic, words, hi]) => mine(duo(pic, '#bird'), [['who', cap(words), pic, hi], ['did', 'saw', '', 'देखा'], ['whom', 'the bird', '#bird', 'चिड़िया को']])),
+  each('got', BIRD_GOT, (g, [pic, words, hi]) => each('kind', KIND, (f, [who, , , short]) => mine(duo(who, pic), [['who', `The ${short.split(' ')[1]}`, who], ['did', 'gave', '', 'दिया'], ['whom', 'it', '#bird', 'चिड़िया को'], ['what', words, pic, hi]]))),
+  each('sky', SKY, (id, [pic, words]) => tiles(`Then ${words} came out.`, pic, 'then', false)),
+  by('joy', {
+    sang: mine(duo('#bird', '#bush-notes'), [['who', 'The happy bird', '#bird', 'खुश चिड़िया'], ['did', 'sang', '', 'गाया'], ['what', 'a song', '#bush-notes', 'गाना']]),
+    flew: mine(duo('#bird', '#nest'), [['who', 'The happy bird', '#bird', 'खुश चिड़िया'], ['did', 'flew', '', 'उड़ी'], ['where', 'home', '#nest', 'घर']]),
+    thanked: mine(duo('#bird', '#namaste'), [['who', 'The happy bird', '#bird', 'खुश चिड़िया'], ['did', 'said', '', 'कहा'], ['what', 'thank you', '#namaste', 'धन्यवाद']]),
+  }),
+];
+const BIRD_PARTS = [
+  { label: 'Beginning', pic: each('perch', PERCH, (id, [pic]) => [pic, '#bird']), lines: BIRD.slice(0, 2).map(lineOf) },
+  { label: 'Middle', pic: each('kind', KIND, (id, [pic]) => [pic, '#bird']), lines: BIRD.slice(2, 4).map(lineOf) },
+  { label: 'End', pic: each('sky', SKY, (id, [pic]) => ['#bird', pic]), lines: BIRD.slice(4).map(lineOf) },
+];
+const BIRD_WORDS = ['bird', 'little', 'rainy', 'rain', 'day', 'sat', 'tree', 'car', 'house', 'wet', 'cold', 'hungry', 'kind', 'friend', 'elephant', 'rabbit', 'girl', 'saw', 'gave',
+  'umbrella', 'nuts', 'nut', 'tea', 'sun', 'rainbow', 'moon', 'happy', 'sang', 'song', 'flew', 'fly', 'home', 'thank', 'helped', 'help'];
+
+// ---- Two sentences about one thing, for the treasure stop: she chooses the thing.
+const THING = {
+  ball: ['#ball-red', 'my ball', 'red'], bag: ['#schoolbag', 'my bag', 'blue'], cat: ['#cat', 'my cat', 'soft'],
+};
+// story: its name in My book; needs: this one opens them (app.js unitOpen), so The Lost Puppy never waits for them.
+const ownUnits = [
+  {
+    id: 'hw-my-story', icon: '#puppy-lost', title: 'My own story', story: 'puppy', needs: null,
+    steps: [
+      youMake('#girl-write', 'Today you will make a story. Your own story!', 'आज कहानी मैं नहीं सुनाऊँगा। आज कहानी तुम बनाओगी!'),
+      promptGame('puppy', 'Your story has a lost puppy, a helpful friend, and a happy ending. Match them!', 'कहानी में एक खोया हुआ puppy है, एक मदद करने वाला दोस्त है, और अंत में सब खुश हैं। जोड़ी बनाओ!', PUPPY_PROMPTS),
+      prompts(null, 'पहले beginning, यानी शुरुआत। फिर middle, यानी बीच। और आख़िर में end, यानी अंत।', PUPPY_PROMPTS),
+      choose('where', 0, 'where', 'Where was the puppy lost?', 'Puppy कहाँ खो गया था? जो तुम्हें अच्छा लगे, वही चुनो!', WHERE, { alsoHi: true }),
+      PUPPY[0],
+      choose('felt', 0, 'how', 'How was the puppy?', 'Puppy कैसा था? तुम चुनो!', FELT),
+      PUPPY[1],
+      mapBy(PUPPY[1], (st) => sayIt(st.text, '#dog')),
+      choose('friend', 1, 'who', 'Now the middle. Who helped the puppy?', 'Puppy की मदद किसने की? तुम चुनो!', FRIEND, { show: 'Who helped the puppy?' }),
+      PUPPY[2],
+      each('friend', FRIEND, (id) => choose('gave', 1, 'what', `What did ${HE[id][0].toLowerCase()} give the puppy?`, 'उसने puppy को क्या दिया? तुम चुनो!', GAVE)),
+      PUPPY[3],
+      mapBy(PUPPY[3], (st) => sayIt(st.text, st.scene[1].e)),
+      choose('found', 2, 'what', 'Now the end. What did the puppy find?', 'आख़िर में puppy को क्या मिला? तुम चुनो!', FOUND, { show: 'What did the puppy find?' }),
+      PUPPY[4],
+      choose('joy', 2, 'what', 'What did the happy puppy do?', 'खुश puppy ने क्या किया? तुम चुनो!', JOY),
+      PUPPY[5],
+      mapBy(PUPPY[5], (st) => sayIt(st.text, '#happy-ending')),
+      storyPage('puppy', 'My story: A Lost Puppy', 'You made this story! Let us read it.', PUPPY_PARTS),
+    ],
+  },
+  {
+    id: 'hw-my-story-2', icon: '#notebook', title: 'Write and tell my story', story: 'puppy', needs: 'hw-my-story',
+    steps: [
+      { type: 'story', bg: 'paper', tall: true, title: 'My story: A Lost Puppy', say: 'Here is the story you made. Let us read it again!', parts: PUPPY_PARTS },
+      { type: 'match', skill: 'words', rid: 'my-story-places', alone: false, label: 'beginning, middle, end of her story', w: 44, fs: 9.5, say: 'Which picture is the beginning, the middle, and the end?',
+        sayHi: 'कौन सा चित्र शुरुआत का है, कौन सा बीच का, और कौन सा अंत का?',
+        pairs: [
+          [each('where', WHERE, (id) => ({ text: [].concat(WHERE_PIC[id]).join(' '), fs: id === 'park' ? 18 : 15 })), { text: 'Beginning<span class="hi-line">शुरुआत</span>', say: 'The beginning!' }],
+          [each('friend', FRIEND, (id, [pic]) => ({ text: `${pic} #dog`, fs: 15 })), { text: 'Middle<span class="hi-line">बीच</span>', say: 'The middle!' }],
+          [each('joy', JOY, (id) => ({ text: [].concat(JOY_PIC[id]).join(' '), fs: id === 'ball' ? 18 : 15 })), { text: 'End<span class="hi-line">अंत</span>', say: 'The end!' }],
+        ] },
+      youMake('#notebook', 'Now make your sentences, word by word.', 'याद रखो, पहला letter capital, और आख़िर में full stop।'),
+      mapBy(PUPPY[1], (st) => tiles(st.text, st.scene, 'the')),
+      mapBy(PUPPY[2], (st) => tiles(st.text, st.scene, 'a')),
+      mapBy(PUPPY[4], (st) => tiles(st.text, st.scene, 'the')),
+      tell('my puppy story', 'Now tell me your whole story!', '#puppy-lost', 'One day, a puppy …', [PUPPY[0], PUPPY[3], PUPPY[5]].map(lineOf),
+        'अब अपनी पूरी कहानी सुनाओ! English में बोलो।'),
+    ],
+  },
+  {
+    id: 'hw-my-story-3', icon: '#bird', title: 'My second story', story: 'bird', needs: 'hw-my-story',
+    steps: [
+      prompts('A new story! It has a little bird, a rainy day, and a kind friend.', 'पहले beginning में चिड़िया, फिर middle में दोस्त, और end में खुशी।',
+        [['a little bird', '#bird'], ['a rainy day', '#rain'], ['a kind friend', '#friend-helps']]),
+      choose('perch', 0, 'where', 'Where did the little bird sit?', 'छोटी चिड़िया कहाँ बैठी? तुम चुनो!', PERCH),
+      BIRD[0],
+      choose('was', 0, 'how', 'How was the bird?', 'चिड़िया कैसी थी? तुम चुनो!', BIRD_WAS),
+      BIRD[1],
+      choose('kind', 1, 'who', 'Now the middle. Who saw the bird?', 'चिड़िया को किसने देखा? तुम चुनो!', KIND, { show: 'Who saw the bird?' }),
+      BIRD[2],
+      each('kind', KIND, (id, [, , , short]) => choose('got', 1, 'what', `What did the ${short.split(' ')[1]} give the bird?`, 'उसने चिड़िया को क्या दिया? तुम चुनो!', BIRD_GOT)),
+      BIRD[3],
+      choose('sky', 2, 'what', 'The rain stopped. What came out in the sky?', 'बारिश रुक गई। आसमान में क्या निकला? तुम चुनो!', SKY),
+      BIRD[4],
+      choose('joy', 2, 'what', 'What did the happy bird do?', 'खुश चिड़िया ने क्या किया? तुम चुनो!', BIRD_JOY),
+      BIRD[5],
+      storyPage('bird', 'My story: A Little Bird', 'You made a new story! Let us read it.', BIRD_PARTS),
+      tell('my bird story', 'Now you tell me the story!', duo('#bird', '#rain'), 'One rainy day, a little bird …', [BIRD[0], BIRD[3], BIRD[5]].map(lineOf),
+        'अब ये कहानी तुम सुनाओ! English में बोलो।', BIRD_WORDS),
+    ],
+  },
+  {
+    id: 'hw-two-lines', icon: '#pencil', title: 'My own sentences', needs: 'hw-my-story',
+    steps: [
+      { type: 'pick', key: 'thing', label: 'she chooses: thing', bg: 'paper', say: 'Choose one. Then make two sentences about it!', sayHi: 'एक चीज़ चुनो। फिर उसके बारे में दो sentences बनाओ!',
+        scene: Object.entries(THING).flatMap(([id, [pic, words]], k) => [E(id, pic, 20 + 30 * k, 43, 30), S(`n-${id}`, 'card', 20 + 30 * k, 82, 28, 14, { text: words, fs: 7, for: id })]),
+        lines: Object.fromEntries(Object.entries(THING).map(([id, [, words]]) => [id, `${cap(words)}!`])) },
+      each('thing', THING, (id, [pic, words]) => tiles(`This is ${words}.`, pic, 'this', false)),
+      each('thing', THING, (id, [pic, , like]) => tiles(`It is ${like}.`, pic, 'it', false)),
+      each('thing', THING, (id, [pic, words]) => ({ ...tell(`about ${words}`, `Now tell me one more thing about ${words.replace('my', 'your')}!`, pic, `I like ${words} …`, `I like ${words}. It is nice.`,
+        'उसके बारे में एक बात और बताओ! English में बोलो।'), keys: undefined })),
+      { type: 'story', bg: 'paper', tall: true, title: 'My sentences', say: 'You made these sentences! Let us read them.', keep: 'sentences', mission: 'Mission! Write your two sentences in your notebook.',
+        parts: [{ label: '', pic: each('thing', THING, (id, [pic]) => pic), lines: [each('thing', THING, (id, [, words]) => `This is ${words}.`), each('thing', THING, (id, [, , like]) => `It is ${like}.`)] }] },
+    ],
+  },
+];
+const storyUnits = [...miaUnits, ...ownUnits, ...puppyUnits];
 
 // Speaking practice with pictures the game already has; it can be played before the worksheet's own
 // pictures (sheets 22-25) are made.

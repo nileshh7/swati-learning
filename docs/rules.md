@@ -12,6 +12,11 @@
 - **Problems they ask to "just note":** write them down and fix only when they say so.
 - **Report honestly:** say what was tested and how, what was not, and what Claude cannot check (anything heard: voices, clips).
 
+**Her path** (`path.md`)
+- **One place for everything** ("1 stop solution"): the app opens on the path, and she never has to look for a game. New lessons get a place on the path.
+- **New homework goes first.**
+- When a worksheet asks HER to write or make something, the game helps her make it. It never gives her a ready answer.
+
 **Lessons**
 - **Never show a PDF.** Turn each chapter or worksheet into short interactive game lessons with speaking in them.
 - **Pictures:**

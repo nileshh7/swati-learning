@@ -54,9 +54,9 @@ class Phone:
     def open(self, where="#/"):
         self.page.goto(f"{BASE}/app/{where}", wait_until="commit")
 
-    def map_up(self, seconds):
+    def home_up(self, seconds):
         try:
-            self.page.wait_for_selector("#map.active", timeout=seconds * 1000)
+            self.page.wait_for_selector("#home.active", timeout=seconds * 1000)
             return True
         except Exception:
             return False
@@ -117,7 +117,7 @@ def missing_once(what, how):
         ph.page.route(lambda url: hides(url, what), handler)
         t = time.time()
         ph.open()
-        up = ph.map_up(12)
+        up = ph.home_up(12)
         out = (bool(gone) and up and ph.stars() == STARS, f"{what} {how} once: the game came after {time.time() - t:.1f} s with {ph.stars() if up else 'no'} stars")
         b.close()
         return out
@@ -144,7 +144,7 @@ def never_comes(what):
         back.append(1)
         if said:
             ph.page.click("#wait button")
-        up = ph.map_up(8)
+        up = ph.home_up(8)
         out = (said and n == 4 and up and ph.stars() == STARS, f"{what} never comes: {n} tries, then it says so; the button starts the game")
         b.close()
         return out
@@ -163,7 +163,7 @@ def no_internet():
         ph.open()
         said = ph.says_so(12)
         ph.ctx.set_offline(False)
-        out = (said and ph.map_up(8) and ph.stars() == STARS, "no internet while loading: it says so, and starts by itself when the internet is back")
+        out = (said and ph.home_up(8) and ph.stars() == STARS, "no internet while loading: it says so, and starts by itself when the internet is back")
         b.close()
         return out
 
@@ -206,17 +206,17 @@ with sync_playwright() as p:
     one.new_page()
     check(not two.server()["resume"], "the server does not have it yet")
     one.open()
-    check(one.map_up(8) and until(lambda: one.server()["resume"] and one.unsent() is None, 5), "the next start sent it")
+    check(one.home_up(8) and until(lambda: one.server()["resume"] and one.unsent() is None, 5), "the next start sent it")
 
     print("6: two devices")
     two.put(**HAVE, review={})
     one.page.reload()
-    one.map_up(8)
+    one.home_up(8)
     more = {**HAVE["lessonStars"], "English|homework": {"hw-1": 3, "hw-2": 3}}
     two.put(lessonStars=more, words={"guitar": {"ok": ["2026-12-20", "2026-12-24"], "told": "2026-12-19"}})
     one.page.evaluate("() => { const now = Date.now; Date.now = () => now() + 31000; document.dispatchEvent(new Event('visibilitychange')); }")   # it asks at most every 30 s
     one.page.wait_for_timeout(1500)
-    check(one.map_up(8) and one.stars() == "11", f"a page left open shows the new stars when she comes back to it ({one.stars()})")
+    check(one.home_up(8) and one.stars() == "11", f"a page left open shows the new stars when she comes back to it ({one.stars()})")
 
     # saves that did not get through on the phone, and the PC saved since. A lesson begun at 9:00 is in both: the
     # server has it until 9:05, the phone until 9:10.
@@ -228,7 +228,7 @@ with sync_playwright() as p:
     two.put(lessonStars={**more, "Math|homework": {"m-1": 2}}, words={**old["words"], "puppy": {"ok": ["2026-12-24"]}},
             reports={"English|homework": [*old["reports"]["English|homework"], begun(5, 1)], "Math|homework": [{"date": "2026-12-24T10:00:00.000Z", "unit": "m", "log": []}]})
     one.page.reload()
-    up = one.map_up(8)
+    up = one.home_up(8)
     now = one.server()
     check(up and one.stars() == "14" and now["lessonStars"]["English|homework"] == {"hw-1": 3, "hw-2": 3, "hw-3": 1}, f"the next start shows the stars of both ({one.stars()})")
     check(set(now["words"]) == {"guitar", "doll", "puppy"} and len(now["words"]["guitar"]["ok"]) == 2, f"the words of both are kept ({sorted(now['words'])})")

@@ -2,7 +2,7 @@
 
 data/profiles.json            [{"id", "name", "avatar", "role", "salt", "hash", "disabled"}]
                               role: "admin" (parent), "child" or "guest"; id is the username
-data/progress/<id>.json       {"finished", "lessonStars", "reports", "review", "words", "resume", "saves"}
+data/progress/<id>.json       {"finished", "lessonStars", "reports", "review", "words", "resume", "path", "stories", "saves"}
 data/progress/old/<id>.<day>.json   the file as it was before that day's first save
 """
 import datetime
@@ -166,10 +166,22 @@ def _keep_day_copy(uid, path):
         print("no copy of the progress was kept:", e)   # the save itself still goes on
 
 
+def _join_path(old, new):
+    """Her path from two devices (app/path.js): every stop finished on either one, with the earlier day, every
+    prize, and every game that still comes back."""
+    done = dict(old.get("done") or {})
+    for stop, day in (new.get("done") or {}).items():
+        done[stop] = min(day, done.get(stop, day))
+    again = {(a.get("g"), a.get("at")): a for a in [*(old.get("again") or []), *(new.get("again") or [])]}
+    return {**old, **new, "done": done, "again": [a for a in again.values() if a.get("at") not in done],
+            "prizes": {**(old.get("prizes") or {}), **(new.get("prizes") or {})}}
+
+
 def _join(old, new):
     """Two copies of one player's progress, new built on an older save than old (she played on two devices).
     Nothing she earned may get lost: the most stars of each part, every session she played (of one that is in
-    both, by its start, the later state), and for each word the entry with the latest day. The rest is taken from new."""
+    both, by its start, the later state), for each word the entry with the latest day, the stops of her path and
+    the stories she made. The rest is taken from new."""
     stars = {lesson: dict(units) for lesson, units in (old.get("lessonStars") or {}).items()}
     for lesson, units in (new.get("lessonStars") or {}).items():
         best = stars.setdefault(lesson, {})
@@ -184,7 +196,13 @@ def _join(old, new):
     words = dict(old.get("words") or {})
     for word, entry in (new.get("words") or {}).items():
         words[word] = max(entry, words.get(word, {}), key=last_day)
-    return {**old, **new, "lessonStars": stars, "reports": reports, "words": words}
+    joined = {**old, **new, "lessonStars": stars, "reports": reports, "words": words}
+    if old.get("path") or new.get("path"):
+        joined["path"] = _join_path(old.get("path") or {}, new.get("path") or {})
+    if old.get("stories") or new.get("stories"):  # the stories she made, the newest last
+        stories = {s.get("at"): s for s in [*(old.get("stories") or []), *(new.get("stories") or [])]}
+        joined["stories"] = [stories[at] for at in sorted(stories, key=str)][-12:]
+    return joined
 
 
 def put_progress(uid, data):
@@ -192,7 +210,7 @@ def put_progress(uid, data):
     copy was not built on the newest save (its "saves" is not the server's count), else None."""
     if not isinstance(data, dict):
         raise ValueError("progress must be an object")
-    keep = {k: data[k] for k in ("finished", "lessonStars", "reports", "review", "words", "resume") if k in data}
+    keep = {k: data[k] for k in ("finished", "lessonStars", "reports", "review", "words", "resume", "path", "stories") if k in data}
     path = os.path.join(PROGRESS, f"{uid}.json")
     with _lock:
         old = _read(path, {})

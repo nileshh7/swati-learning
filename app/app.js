@@ -1,5 +1,6 @@
-import { say, playUnit, stopUnit, loadVoices, setPrivateWords, setWho, sessionLost, prefetch, vlog } from './engine.js';
-import { LESSONS, EXTRAS } from './lessons/index.js';
+import { say, playUnit, stopUnit, stopSpeech, loadVoices, setPrivateWords, setWho, sessionLost, prefetch, vlog, sfx, confetti } from './engine.js';
+import { LESSONS, EXTRAS, screenLine } from './lessons/index.js';
+import { STOPS, STICKERS, MIX, PATH_SAY, splitGame, gamesOf, stopNow, dayState, comeBack, giveStops, tooHard, played as gamePlayed, closed as gameClosed, finishStops, questionsOf, dueOf, alone, mixOf } from './path.js';
 import { pic, face, mascot } from './pictures.js';
 import { ic, starRow } from './icons.js';
 
@@ -27,13 +28,15 @@ let profile = null;
 let finished = new Set();
 let lessonStars = {};
 let reports = {};
-let review = {};
+let review = {}; // her practice list: { lesson: [{ rid, label, skill, day }] }, the questions she got wrong (updateReview)
 // The words she has met in the new way of teaching: { word: { ok: [days answered right in English], told: the day it was explained, again: day } }
 // (tip: the day of its explanation in the old wording, before 25 Dec 2026).
 // Two right days and the word is known: Mithu leaves out its Hindi. resume: adventures left half-way (leftAt).
 let words = {};
 let resume = {};
-const progressData = () => ({ finished: [...finished], lessonStars, reports, review, words, resume });
+let path = {}; // where she is on her path (path.js)
+let stories = []; // the stories she made: [{ id, at, title, parts, picks }], the newest last (My book)
+const progressData = () => ({ finished: [...finished], lessonStars, reports, review, words, resume, path, stories });
 function setProgress(p = {}) {
   finished = new Set(p.finished || []);
   lessonStars = p.lessonStars || {};
@@ -41,6 +44,9 @@ function setProgress(p = {}) {
   review = p.review || {};
   words = p.words || {};
   resume = p.resume || {};
+  path = p.path || {};
+  stories = p.stories || [];
+  giveStops(path); // a game that waited for new stops may have one now
 }
 const today = () => new Date().toLocaleDateString('en-CA');
 const memory = {
@@ -155,11 +161,12 @@ function books(subject) {
 const speak = say;
 const lessonKey = (subject, file) => `${subject}|${file}`;
 const totalStars = () => Object.values(lessonStars).reduce((sum, units) => sum + Object.values(units).reduce((a, b) => a + b, 0), 0);
-const lessonCache = {};
+// The mix of a treasure stop is a lesson too, with one part for each treasure stop; its questions are chosen when she
+// plays it (renderPlay).
+const lessonCache = { [MIX]: { id: 'mix', title: "Mithu's mix", log: true, units: STOPS.filter((s) => s.prizes).map((s) => ({ id: s.id, title: "Mithu's mix", icon: '#star', steps: [] })) } };
 async function loadLesson(key) {
-  if (!LESSONS[key]) return null;
-  lessonCache[key] ??= (await LESSONS[key]()).default;
-  return lessonCache[key];
+  if (LESSONS[key]) lessonCache[key] ??= (await LESSONS[key]()).default;
+  return lessonCache[key] || null;
 }
 // A chapter is done when every adventure in it has stars.
 function chapterDone(subject, topic, file) {
@@ -251,11 +258,212 @@ async function renderAdmin() {
   show('admin');
 }
 
-// ---------- map ----------
-function renderMap() {
+// ---------- home: her path ----------
+// Mithu stands at today's stop, and one big button plays its games one after another (the rules: path.js). The road
+// goes up to the horizon, so the first stop is at the bottom. The parent's login opens every stop.
+const subjectOf = (g) => ISLANDS.find((x) => g.startsWith(`${x.subject}|`)) || { art: '#star', color: '#e0a800' }; // (the mix has none)
+const gameAt = (g) => { const [key, id] = splitGame(g); const u = (lessonCache[key]?.units || []).findIndex((x) => x.id === id); return { key, u, unit: lessonCache[key]?.units[u] }; };
+const nameOf = (stop) => (stop.prizes ? 'Treasure' : `Stop ${STOPS.filter((s) => !s.prizes).indexOf(stop) + 1}`);
+const stopOpen = (stop) => profile.role === 'admin' || !!path.done?.[stop.id] || (stop === stopNow(path) && dayState(path, today()) === 'play');
+// Her last finished stop, when it has something for her notebook that she has not written yet.
+const toWrite = () => {
+  const last = [...STOPS].reverse().find((s) => path.done?.[s.id]);
+  return last?.task && !path.wrote?.[last.id] && stories.some((s) => s.id === last.task.story) ? last : null;
+};
+let news = null; // the stop she has just finished: Mithu says so when she comes back to the path
+const ROAD_X = [50, 76, 50, 24];
+const GAP = 172; // from one stop to the next, px
+const BESIDE = ['#tree', '#sunflower', '#bush', '#house', '#pine', '#hibiscus', '#rabbit', '#butterfly'];
+
+function renderHome() {
+  $('#home .overlay')?.remove();
   $('#chipAvatar').innerHTML = face(profile.avatar);
   $('#hello').textContent = `Hi ${profile.name}!`;
   $('#starCount').textContent = totalStars();
+  if (finishStops(path, lessonStars, today()).length) saveProgress(); // the last game of a stop was played on the map
+  const now = stopNow(path);
+  const state = !now ? 'end' : profile.role === 'admin' ? 'play' : dayState(path, today());
+  const last = [...STOPS].reverse().find((s) => path.done?.[s.id]);
+  const here = state === 'play' ? now : last;
+  const chest = STOPS.find((s) => s.prizes && path.done?.[s.id] && !path.prizes?.[s.id]);
+  const todo = toWrite();
+  $('#bookBtn').classList.toggle('todo', !!todo);
+
+  // ----- the road -----
+  const H = 130 + GAP * (STOPS.length - 1) + 130;
+  const x = (k) => ROAD_X[k % 4];
+  const y = (k) => H - 130 - GAP * k;
+  const bend = (x1, y1, x2, y2) => ` C${x1} ${(y1 + y2) / 2} ${x2} ${(y1 + y2) / 2} ${x2} ${y2}`;
+  const way = (to) => `M50 ${H} L50 ${y(0)}${STOPS.slice(1, to + 1).map((s, k) => bend(x(k), y(k), x(k + 1), y(k + 1))).join('')}`;
+  const all = way(STOPS.length - 1) + bend(x(STOPS.length - 1), y(STOPS.length - 1), 50, 0);
+  const road = $('#road');
+  road.innerHTML = `<img class="road-sky" src="backgrounds/park.webp" alt="">
+    <div class="road-way" style="height:${H}px">
+      <svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="r-edge" d="${all}"/><path class="r-sand" d="${all}"/>${here ? `<path class="r-done" d="${way(STOPS.indexOf(here))}"/>` : ''}<path class="r-dash" d="${all}"/></svg>
+      ${STOPS.slice(1).map((s, k) => `<span class="r-by" style="left:${Math.max(x(k), x(k + 1)) > 50 ? 15 : 85}%;top:${(y(k) + y(k + 1)) / 2}px">${pic(BESIDE[k % BESIDE.length])}</span>`).join('')}
+      ${STOPS.map((s, k) => {
+    const done = path.done?.[s.id];
+    const sticker = STICKERS[path.prizes?.[s.id]]?.[0];
+    return `<button class="stop ${done ? 'done' : s === now && state === 'play' ? 'now' : 'later'}${s.prizes ? ' chest' : ''}" data-stop="${s.id}" style="left:${x(k)}%;top:${y(k)}px" aria-label="${nameOf(s)}">
+          <span class="s-dot">${s.prizes ? pic(sticker || '#isle-treasure') : nameOf(s).slice(5)}${done ? ic('star', 'lit') : ''}</span>
+          <span class="s-games">${gamesOf(path, s, lessonStars).map(({ g }) => pic(subjectOf(g).art)).join('')}</span></button>`;
+  }).join('')}
+      ${here ? `<span class="r-mithu ${x(STOPS.indexOf(here)) > 50 ? 'left' : ''}" style="left:${x(STOPS.indexOf(here))}%;top:${y(STOPS.indexOf(here))}px">${mascot(state === 'play' ? 'point' : 'cheer')}</span>` : ''}
+    </div>`;
+  road.querySelectorAll('.stop').forEach((b) => {
+    const stop = STOPS.find((s) => s.id === b.dataset.stop);
+    b.onclick = () => {
+      if (stop === now && stopOpen(stop) && profile.role !== 'admin') { $('#today .t-play').click(); return; }
+      if (stopOpen(stop)) { location.hash = `#/stop/${stop.id}`; return; }
+      if (stop === now && state === 'more') { acts.more(); return; } // she asks for one more by tapping it
+      b.classList.remove('shake');
+      void b.offsetWidth;
+      b.classList.add('shake');
+      speak(state === 'play' || stop !== now ? PATH_SAY.first : PATH_SAY.rest);
+    };
+  });
+
+  // ----- today -----
+  const card = $('#today');
+  const button = (act, html, cls = 'btn-soft') => `<button class="btn ${cls} ${act === 'play' ? 't-play' : ''}" data-act="${act}">${html}</button>`;
+  const games = state === 'play' ? gamesOf(path, now, lessonStars) : [];
+  const k = games.findIndex((x) => !x.done);
+  const begun = k > 0 || (k === 0 && !!resume[games[0].g.replace(/:([^:]*)$/, '|$1')]);
+  card.innerHTML = chest ? `<b class="t-name">You found the treasure!</b>${button('chest', 'Open it!', 'btn-go')}`
+    : state === 'play' ? `<b class="t-name">${nameOf(now)}</b>
+      <div class="t-games">${games.map(({ g, done }, j) => `<span class="t-game${done ? ' done' : j === k ? ' now' : ''}" style="--c:${subjectOf(g).color}">${pic(gameAt(g).unit?.icon || '#star')}<small>${gameAt(g).unit?.title || ''}</small>${done ? `<i>${ic('check')}</i>` : ''}</span>`).join('')}</div>
+      ${button('play', `${begun ? 'Go on' : 'Play'} ${ic('play')}`, 'btn-go')}`
+      : `<b class="t-name">${state === 'end' ? 'New stops are coming soon!' : 'See you tomorrow!'}</b>
+      <div class="t-more">${todo ? button('book', `${pic('#notebook')} Write my story`, 'btn-go') : button('book', `${pic('#book-open')} My book`)}
+      ${state === 'more' ? button('more', `One more stop ${ic('play')}`) : button('map', `${ic('map')} All games`)}</div>`;
+  const acts = {
+    chest: () => openChest(chest),
+    play: () => { location.hash = `#/go/${now.id}/${k}`; },
+    more: () => { path.more = today(); saveProgress(); renderHome(); },
+    book: () => { location.hash = '#/book'; },
+    map: () => { location.hash = '#/map'; },
+  };
+  card.querySelectorAll('[data-act]').forEach((b) => { b.onclick = acts[b.dataset.act]; });
+
+  show('home');
+  prefetch(Object.values(PATH_SAY));
+  road.querySelector('.r-mithu')?.scrollIntoView({ block: 'center' });
+  if (news) { // (at any other time he is quiet here: a browser may refuse sound before her first tap)
+    news = null;
+    sfx.win();
+    confetti();
+    if (!chest) speak(PATH_SAY.done);
+  }
+}
+
+// The games of one stop: to play them once more, and for the parent to look at any stop.
+function renderStop(id) {
+  const stop = STOPS.find((s) => s.id === id);
+  if (!stop || !stopOpen(stop)) { location.replace('#/'); return; }
+  $('#chapter').style.setProperty('--island', '#e0a800');
+  $('#chapterTitle').textContent = nameOf(stop);
+  $('#chapterEmoji').innerHTML = pic(stop.prizes ? '#isle-treasure' : '#isle-ladder');
+  const list = $('#units');
+  list.innerHTML = '';
+  gamesOf(path, stop, lessonStars).forEach(({ g, back, done }, k) => {
+    const { key, unit } = gameAt(g);
+    const el = document.createElement('button');
+    el.className = `node unit${done ? ' done' : ''}`;
+    el.style.setProperty('--k', k);
+    el.innerHTML = `<span class="dot">${pic(unit?.icon || '#star')}</span><span class="card">${unit?.title || g}${back ? ' <small class="note">Once more</small>' : ''}<small>${starRow(lessonStars[key]?.[unit?.id] || 0)}</small></span>`;
+    el.onclick = () => { location.hash = `#/go/${stop.id}/${k}`; };
+    list.appendChild(el);
+  });
+  show('chapter');
+}
+
+function renderGo(id, k) {
+  const stop = STOPS.find((s) => s.id === id);
+  const games = stop && stopOpen(stop) ? gamesOf(path, stop, lessonStars) : [];
+  if (!games[k]) { location.replace('#/'); return; }
+  const { key, u } = gameAt(games[k].g);
+  const again = !!path.done?.[id];
+  return renderPlay({ key, home: again || stop !== stopNow(path) ? `#/stop/${id}` : '#/' }, u, { stop, game: games[k], again, first: !again && games.every((x) => !x.done) });
+}
+
+// The treasure: three boxes with a sticker in each; the one she picks is hers.
+function openChest(stop) {
+  const over = document.createElement('div');
+  over.className = 'overlay done';
+  over.innerHTML = `<div class="done-card"><div class="done-buddy">${mascot('clap')}</div><h2>Pick a box!</h2>
+    <div class="boxes">${[...stop.prizes].sort(() => Math.random() - 0.5).map((s) => `<button data-prize="${s}" aria-label="Box">${pic('#gift')}</button>`).join('')}</div>
+    <div class="done-actions"></div></div>`;
+  $('#home').appendChild(over);
+  speak(PATH_SAY.treasure);
+  const boxes = over.querySelectorAll('.boxes button');
+  boxes.forEach((b) => {
+    b.onclick = async () => {
+      if (path.prizes?.[stop.id]) return;
+      const [picture, line] = STICKERS[b.dataset.prize];
+      (path.prizes ||= {})[stop.id] = b.dataset.prize;
+      saveProgress();
+      boxes.forEach((o) => o.classList.add(o === b ? 'open' : 'faded'));
+      b.innerHTML = pic(picture);
+      over.querySelector('h2').textContent = line;
+      sfx.win();
+      confetti();
+      over.querySelector('.done-actions').innerHTML = `<button class="btn btn-go">My book ${ic('play')}</button>`;
+      over.querySelector('.done-actions button').onclick = () => { location.hash = '#/book'; };
+      await speak(line);
+      if (over.isConnected) speak(PATH_SAY.inBook);
+    };
+  });
+}
+
+// ---------- my book: her stickers and her stories in big letters, to read, hear and copy ----------
+let reading = 0;
+function renderBook() {
+  const todo = toWrite();
+  const text = (t) => esc(t);
+  const shelf = STOPS.filter((s) => s.prizes).map((s) => STICKERS[path.prizes?.[s.id]]?.[0]);
+  const mine = [...stories].reverse();
+  const task = todo && mine.find((s) => s.id === todo.task.story);
+  const body = $('#bookBody');
+  body.innerHTML = `<div class="b-stickers">${[...shelf, ...Array(Math.max(0, 4 - shelf.length)).fill(null)].map((s) => `<span class="b-sticker${s ? ' got' : ''}">${s ? pic(s) : '?'}</span>`).join('')}</div>
+    ${mine.map((s) => `<article class="b-story" data-at="${esc(s.at)}">
+      ${s === task ? `<p class="b-task">${pic('#notebook')} ${text(todo.task.text)}</p>` : ''}
+      <h2>${text(s.title)}</h2>
+      ${s.parts.map((p) => `<div class="b-part"><span class="b-pics">${[].concat(p.pic || []).map((x) => pic(x)).join('')}</span><div>${p.label ? `<b>${text(p.label)}</b>` : ''}${p.lines.map((l) => `<p class="b-line">${text(l)}</p>`).join('')}</div></div>`).join('')}
+      <div class="done-actions"><button class="btn btn-soft b-read">${ic('speaker')} Read to me</button>${s === task ? `<button class="btn btn-go b-wrote">I wrote it! ${ic('check')}</button>` : ''}</div>
+    </article>`).join('') || `<div class="b-story b-empty">${pic('#book-open')}<p>Your stories will be here!</p></div>`}`;
+  body.querySelectorAll('.b-story').forEach((card) => {
+    const read = card.querySelector('.b-read');
+    if (read) {
+      read.onclick = async () => {
+        const my = ++reading;
+        body.querySelectorAll('.b-line.now').forEach((el) => el.classList.remove('now'));
+        for (const el of card.querySelectorAll('.b-line')) {
+          el.classList.add('now');
+          el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          await speak(el.textContent);
+          el.classList.remove('now');
+          if (my !== reading) return;
+        }
+      };
+    }
+    const wrote = card.querySelector('.b-wrote');
+    if (wrote) {
+      wrote.onclick = () => {
+        (path.wrote ||= {})[todo.id] = today();
+        saveProgress();
+        reading++;
+        renderBook();
+        sfx.win();
+        confetti();
+        speak(PATH_SAY.wrote);
+      };
+    }
+  });
+  show('book');
+}
+
+// ---------- map: all games ----------
+function renderMap() {
   const wrap = $('#islands');
   wrap.innerHTML = '';
   ISLANDS.forEach((isl, i) => {
@@ -344,8 +552,16 @@ function extraRef(i, id) {
   if (!isl || !(EXTRAS[isl.subject] || []).some((x) => x.id === id)) return null;
   return { isl, key: lessonKey(isl.subject, id), home: `#/x/${i}/${id}`, play: (u) => `#/xplay/${i}/${id}/${u}` };
 }
-// Children open the adventures one after another; the parent (admin) can open every one to check it.
-const unitOpen = (lesson, key, u) => profile?.role === 'admin' || u === 0 || !!lessonStars[key]?.[lesson.units[u - 1].id];
+// Children open the adventures one after another; the parent (admin) can open every one to check it. A part with
+// needs opens when that part is done (null: at once), and the parts after it do not wait for it.
+const unitOpen = (lesson, key, u) => {
+  const got = lessonStars[key] || {};
+  const { id, needs } = lesson.units[u];
+  if (profile?.role === 'admin' || got[id]) return true;
+  if (needs !== undefined) return !needs || !!got[needs];
+  const before = lesson.units.slice(0, u).reverse().find((x) => x.needs === undefined);
+  return !before || !!got[before.id];
+};
 
 async function renderChapter(ref) {
   const lesson = ref && await loadLesson(ref.key);
@@ -377,8 +593,8 @@ async function renderChapter(ref) {
   });
   show('chapter');
   // Every line this screen can say gets recorded ahead, so the next adventure's name never waits.
-  prefetch([...lesson.units.map((un) => `${lesson.title}. Let's play: ${un.title}!`), `${lesson.title}. You finished every adventure! Play again for more stars.`]);
-  speak(next === null ? `${lesson.title}. You finished every adventure! Play again for more stars.` : `${lesson.title}. Let's play: ${lesson.units[next].title}!`);
+  prefetch([...lesson.units, null].map((un) => screenLine(lesson, un)));
+  speak(screenLine(lesson, lesson.units[next]));
   list.querySelector('.next')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 
@@ -392,70 +608,82 @@ function leftAt(key, unit) {
   return unit.steps.some((st) => st.startHere) ? { ...left, log: (left.log || []).map(({ n, ...e }) => e) } : null;
 }
 
-// Tracked lessons start each session with up to 3 questions she got wrong before. (extra: not a page of the lesson.)
-function withReview(key, lesson, unit) {
-  if (!lesson.track) return unit;
-  const inUnit = new Set(unit.steps.map((st) => st.rid));
-  // Saved warm-up questions use today's wording of the same question when it still exists.
-  const current = new Map([...lesson.units.flatMap((u) => u.steps), ...(lesson.drill?.steps || [])].filter((st) => st.rid).map((st) => [st.rid, st]));
-  const due = (review[key] || []).filter((r) => r.step && !inUnit.has(r.rid)).slice(0, 3);
-  // A daily drill (e.g. b and d) from a pool, skipping questions already in today's session.
-  const drill = [];
-  const pool = lesson.drill;
-  if (pool && lesson.units.indexOf(unit) >= pool.from) {
-    const used = new Set([...inUnit, ...due.map((r) => r.rid)]);
-    const options = pool.steps.filter((st) => !used.has(st.rid)).sort(() => Math.random() - 0.5);
-    drill.push(...options.slice(0, pool.perSession));
-  }
-  if (!due.length && !drill.length) return unit;
-  return {
-    ...unit,
-    steps: [
-      {
-        // Warm-up: the boy runs on a moving track while clouds drift past, then the questions start by themselves.
-        type: 'teach', bg: 'run', auto: true, extra: true,
-        scene: [
-          { id: 'c1', e: '☁️', x: 78, y: 16, s: 13, p: 1, anim: 'drift' },
-          { id: 'c2', e: '☁️', x: 24, y: 11, s: 9, p: 1, anim: 'drift-slow' },
-          { id: 'r', e: '🏃', x: 50, y: 50, s: 42, p: 1, anim: 'run' },
-        ],
-        beats: [{ say: due.length ? "Warm up! Let's try a few tricky ones from before." : 'Warm up! Quick, b or d?', wait: 1200 }],
-      },
-      ...due.map((r) => ({ ...(current.get(r.rid) || r.step), review: true, extra: true })),
-      ...drill.map((st) => ({ ...st, review: true, extra: true })),
-      ...unit.steps,
-    ],
-  };
+// The questions before a game (extra: not a page of the lesson): up to 3 she got wrong before, the oldest first, and a
+// few quick ones about b and d. A Reading Ladder day asks her ladder mistakes. The first game of a stop on her path
+// (everything) asks her mistakes of all lessons; `room`: how many still fit.
+let questions = null; // every question that can stand alone (path.js), made when all lessons are there
+const askAlone = () => (questions ??= questionsOf(lessonCache));
+function warmUp(key, lesson, unit, everything = false, room = 3) {
+  if (!everything && !lesson.track) return [];
+  const has = new Set(unit.steps.map((st) => st.rid));
+  const due = dueOf(everything ? review : { [key]: review[key] || [] }, askAlone(), has).slice(0, room);
+  const pool = lessonCache['English|reading-ladder'].drill;
+  const ladderDay = lesson.drill && lesson.units.indexOf(unit) >= pool.from;
+  due.forEach((q) => has.add(q.step.rid));
+  const drill = pool.steps.filter((st) => !has.has(st.rid)).sort(() => Math.random() - 0.5)
+    .slice(0, ladderDay ? pool.perSession : everything ? room - due.length : 0).map((step) => ({ key: 'English|reading-ladder', step }));
+  if (!due.length && !drill.length) return [];
+  return [
+    {
+      // The boy runs on a moving track while clouds drift past, then the questions start by themselves.
+      type: 'teach', bg: 'run', auto: true, extra: true,
+      scene: [
+        { id: 'c1', e: '☁️', x: 78, y: 16, s: 13, p: 1, anim: 'drift' },
+        { id: 'c2', e: '☁️', x: 24, y: 11, s: 9, p: 1, anim: 'drift-slow' },
+        { id: 'r', e: '🏃', x: 50, y: 50, s: 42, p: 1, anim: 'run' },
+      ],
+      beats: [{ say: due.length ? PATH_SAY.warm : PATH_SAY.letters, wait: 1200 }],
+    },
+    ...[...due, ...drill].map((q) => ({ ...alone(q), review: true, extra: true })),
+  ];
 }
-// A miss goes on the practice list; a first-try success takes it off.
-function updateReview(key, played, entry) {
-  if (!entry.rid) return;
-  const list = review[key] || [];
-  const at = list.findIndex((r) => r.rid === entry.rid);
-  if (entry.ok) { if (at >= 0) list.splice(at, 1); }
-  else if (at < 0) list.push({ rid: entry.rid, label: entry.label, skill: entry.skill, step: played.steps.find((st) => st.rid === entry.rid) });
-  review[key] = list.slice(-30);
+// A miss goes on the practice list, at its end; a first-try success takes it off.
+function updateReview(key, { rid, label, skill, ok }) {
+  if (!askAlone().has(rid)) return;
+  const list = (review[key] || []).filter((r) => r.rid !== rid);
+  if (!ok) list.push({ rid, label, skill, day: today() });
+  if (list.length || review[key]) review[key] = list.slice(-30);
+}
+// Once, for her first stop: what she got wrong in the games before there was a path, and not right since.
+function oldMistakes() {
+  if (path.since) return;
+  path.since = today();
+  for (const [key, runs] of Object.entries(reports)) {
+    const last = new Map(runs.flatMap((r) => r.log.filter((e) => e.rid).map((e) => [e.rid, { ...e, day: isoDay(new Date(r.date)) }])));
+    const had = new Map((review[key] || []).map((r) => [r.rid, r]));
+    const list = [...last.values()].filter((e) => !e.ok && askAlone().has(e.rid)).map(({ rid, label, skill, day }) => ({ rid, label, skill, day }));
+    if (list.length || had.size) review[key] = [...[...had.values()].filter((r) => !last.has(r.rid)), ...list];
+  }
 }
 
-async function renderPlay(ref, u) {
+// trip: she plays it on her path: { stop, game, first: nothing of the stop is played yet, again: the stop is done, she
+// plays it once more }.
+async function renderPlay(ref, u, trip = null) {
   const lesson = ref && await loadLesson(ref.key);
-  const unit = lesson?.units[u];
-  if (!unit || !unitOpen(lesson, ref.key, u)) { location.replace(ref ? ref.home : '#/'); return; }
+  let unit = lesson?.units[u];
+  if (!unit || !(trip || unitOpen(lesson, ref.key, u))) { location.replace(ref ? ref.home : '#/'); return; }
   show('play');
   const resumeKey = `${ref.key}|${unit.id}`;
+  if (ref.key === MIX) unit = { ...unit, steps: mixOf(trip.stop, { review, questions: askAlone(), without: new Set((resume[resumeKey]?.log || []).map((e) => e.rid)) }) };
   const left = leftAt(ref.key, unit);
   // A new start of a story part first asks a few words of the parts before it, after its first page.
-  const warm = left || !lesson.warmUp ? [] : lesson.warmUp(unit, { done: (id) => !!lessonStars[ref.key]?.[id], memory }).map((st) => ({ ...st, extra: true }));
-  const played = left ? unit : warm.length ? { ...unit, steps: [unit.steps[0], ...warm, ...unit.steps.slice(1)] } : withReview(ref.key, lesson, unit);
+  const back = left || !lesson.warmUp ? [] : lesson.warmUp(unit, { done: (id) => !!lessonStars[ref.key]?.[id], memory }).map((st) => ({ ...st, extra: true }));
+  const warm = left || ref.key === MIX ? [] : warmUp(ref.key, lesson, unit, !!trip?.first, 3 - back.length);
+  const played = { ...unit, steps: [...warm, ...(back.length ? [unit.steps[0], ...back, ...unit.steps.slice(1)] : unit.steps)] };
   // Her place, and the report of this session: one entry, kept up to date page by page, also when she goes on
   // another day. (Lessons without skills or levels have stars only.)
   const start = left?.start || new Date().toISOString();
-  const keep = ({ at = 0, stars, log, tooHard, hiShare, hiPress, free, talkMs }) => {
-    if (at > 0) resume[resumeKey] = { at, of: unit.steps.length, start, log, free, talkMs, hiPress }; else delete resume[resumeKey];
+  const opened = Date.now();
+  let missed = 0;
+  const keep = ({ at = 0, stars, log, tooHard, hiShare, hiPress, free, talkMs, picks }) => {
+    if (at > 0) resume[resumeKey] = { at, of: unit.steps.length, start, log, free, talkMs, hiPress, ...(Object.keys(picks).length && { picks }) }; else delete resume[resumeKey];
     if (!(lesson.levels || lesson.track || lesson.log) || !log.length) return;
     const run = { start, date: new Date().toISOString(), unit: unit.title, log, tooHard, ...(!stars && { quit: true }), ...(hiShare && { hiShare, hiPress }) };
     reports[ref.key] = [...(reports[ref.key] || []).filter((r) => r.start !== start), run].slice(lesson.track ? -40 : -10);
   };
+  const stopDone = () => { news = finishStops(path, lessonStars, today()).pop() || news; };
+  // On the path: is a game of this stop still to be played?
+  const more = () => (trip && !path.done?.[trip.stop.id] ? gamesOf(path, trip.stop, lessonStars).findIndex((x) => !x.done) : -1);
   const result = await playUnit($('#play'), played, {
     name: profile.name,
     avatar: face(profile.avatar),
@@ -463,29 +691,69 @@ async function renderPlay(ref, u) {
     onExit: () => history.back(),
     memory,
     left,
-    onAnswer: (entry) => { if (lesson.track) updateReview(ref.key, played, entry); },
+    picks: stories.filter((s) => s.id === unit.story).pop()?.picks, // what she chose for this story before
+    endButtons: trip && (() => (more() >= 0 ? [[`${ic('map')} Path`, 'map', 'btn-soft'], [`Next ${ic('play')}`, 'next']] : [[`${trip.again ? 'OK' : 'Finish'} ${ic('check')}`, 'map']])),
+    onAnswer: (entry) => {
+      if (!entry.ok) missed++;
+      updateReview(entry.home || ref.key, entry);
+      // A quick check: the game that teaches what she did not know comes to her path.
+      const teach = !entry.ok && unit.steps.find((st) => st.rid === entry.rid)?.leads;
+      if (teach) comeBack(path, teach, (trip?.stop || stopNow(path))?.id);
+    },
     onPlace: (now) => { keep(now); keepHere(); },
-    onQuit: (now) => { keep(now); saveProgress(); },
+    onQuit: (now) => {
+      keep(now);
+      // Closed after a real try, not at once: the second time the path goes on without this game.
+      if (trip && !trip.game.done && !path.done?.[trip.stop.id] && (missed > 1 || Date.now() - opened > 45000)) { gameClosed(path, trip.game, trip.stop); stopDone(); }
+      saveProgress();
+    },
+    onStory: (story) => { stories = [...stories.filter((s) => s.at !== start), { ...story, at: start }].slice(-12); keepHere(); },
     // Stars and the report are kept the moment the adventure ends (before Map / Next), so closing the
     // lesson on the "Adventure complete" screen does not lose them.
     onDone: (all) => {
       lessonStars[ref.key] ??= {};
       lessonStars[ref.key][unit.id] = Math.max(all.stars, lessonStars[ref.key][unit.id] || 0);
       keep(all);
+      if (trip && !path.done?.[trip.stop.id]) { gamePlayed(path, trip.game, trip.stop, tooHard(all)); stopDone(); }
       saveProgress();
     },
   });
   if (!result) return;
-  location.replace(result.choice === 'next' ? ref.play(u + 1) : ref.home);
+  if (trip) location.replace(result.choice === 'next' ? `#/go/${trip.stop.id}/${more()}` : ref.home);
+  else location.replace(result.choice === 'next' ? ref.play(u + 1) : ref.home);
 }
 
 // ---------- parent report ----------
 const esc = (t) => String(t ?? '').replace(/ ([.,!?])/g, '$1').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 const pct = (ok, n) => (n ? Math.round((ok / n) * 100) : 0);
+// All she answered of one lesson, also in the warm-up of another one (home: the lesson a question belongs to).
+const answersOf = (reports, key) => Object.entries(reports).flatMap(([k, runs]) => runs.flatMap((r) => r.log.filter((x) => (x.home || k) === key).map((x) => [r.date, x])))
+  .sort((a, b) => a[0].localeCompare(b[0])).map(([, x]) => x);
+// Her path: where she is, what comes back, and the stories she made.
+function pathCard(d) {
+  const { path = {}, stories = [], review = {}, lessonStars = {} } = d;
+  const now = stopNow(path);
+  const date = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  const title = (g) => gameAt(g).unit?.title || g;
+  const rows = STOPS.map((s) => `<li class="${path.done?.[s.id] ? 'done' : ''}">${path.done?.[s.id] ? ic('check', 'good') : ic('ring', 'dim')} <b>${nameOf(s)}</b>${path.done?.[s.id] ? ` · ${date(path.done[s.id])}` : s === now ? ' · she is here' : ''}<br>
+    <span class="r-q">${gamesOf(path, s, lessonStars).map(({ g, back }, k, all) => { const { key, unit } = gameAt(g); const n = lessonStars[key]?.[unit?.id]; return `<span class="r-game">${esc(title(g))}${back ? ' (once more)' : ''}${n ? ` ${starRow(n)}` : ''}${k < all.length - 1 ? ' ·' : ''}</span>`; }).join(' ')}</span></li>`).join('');
+  const waits = (path.again || []).filter((a) => !a.ok).map((a) => { const at = STOPS.find((s) => s.id === a.at); return `<li>${esc(title(a.g))} · ${at ? nameOf(at) : 'waits for new stops'}</li>`; }).join('');
+  const stuck = Object.keys(path.stuck || {}).map((g) => `<li>${esc(title(g))}</li>`).join('');
+  const practice = Object.values(review).flat().filter((r) => askAlone().has(r.rid)).map((r) => `<li>${esc(r.label)}</li>`).join('');
+  const told = [...stories].reverse().slice(0, 4).map((s) => `<h4>${esc(s.title)} <span class="r-q">${new Date(s.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span></h4><blockquote class="r-story">${s.parts.flatMap((p) => p.lines).map(esc).join(' ')}</blockquote>`).join('');
+  return `<div class="r-card">
+    <h2>${pic('#isle-ladder')} Her path</h2>
+    <ul class="r-days r-path">${rows}</ul>
+    ${stuck ? `<h3>Still too hard: please play these together with her</h3><ul class="r-miss">${stuck}</ul>` : ''}
+    ${waits ? `<h3>Games that were too hard and come back</h3><ul class="r-miss">${waits}</ul>` : ''}
+    <h3>Questions that come back in the warm-up</h3>${practice ? `<ul class="r-miss">${practice}</ul>` : `<p>None! ${ic('star', 'lit')}</p>`}
+    ${told ? `<h3>Stories she made</h3>${told}` : ''}
+  </div>`;
+}
 function trackCard(key, lesson, d) {
-  const { reports = {}, review = {}, lessonStars = {} } = d;
+  const { reports = {}, lessonStars = {} } = d;
   const runs = reports[key] || [];
-  const all = runs.flatMap((r) => r.log);
+  const all = answersOf(reports, key);
   const got = lessonStars[key] || {};
   const days = lesson.units.map((un) => `<li class="${got[un.id] ? 'done' : ''}">${got[un.id] ? ic('check', 'good') : ic('ring', 'dim')} ${esc(un.title)} ${got[un.id] ? starRow(got[un.id]) : ''}</li>`).join('');
   const skillRows = Object.entries(lesson.skills).map(([sk, name]) => {
@@ -499,9 +767,8 @@ function trackCard(key, lesson, d) {
     const items = all.filter((x) => x.skill === 'bd' && x.want === ch);
     return items.length ? `${ch}: ${items.filter((x) => x.ok).length} / ${items.length} right first time` : `${ch}: not tried yet`;
   };
-  const practice = (review[key] || []).map((r) => `<li>${esc(r.label)}</li>`).join('');
   const last = runs[runs.length - 1];
-  const misses = last ? last.log.filter((x) => !x.ok).map((x) => `<li><span class="r-q">${esc(x.label || x.prompt)}</span><br>
+  const misses = last ? last.log.filter((x) => !x.ok && (x.home || key) === key).map((x) => `<li><span class="r-q">${esc(x.label || x.prompt)}</span><br>
     She chose: <b class="r-bad">${esc(x.first ?? '?')}</b> · Correct: <b class="r-good">${esc(x.want ?? '')}</b></li>`).join('') : '';
   return `<div class="r-card">
     <h2>${pic('🪜')} ${esc(lesson.title)}</h2>
@@ -510,7 +777,6 @@ function trackCard(key, lesson, d) {
     <table class="r-table"><tr><th>Skill</th><th>Right first time</th><th>Result</th></tr>${skillRows}</table>
     <p class="r-bd">b and d: ${esc(bd('b'))} · ${esc(bd('d'))}</p>
     <h3>Days</h3><ul class="r-days">${days}</ul>
-    <h3>On her practice list (comes back as warm-up)</h3>${practice ? `<ul class="r-miss">${practice}</ul>` : `<p>Nothing! ${ic('star', 'lit')}</p>`}
     ${last ? `<h3>Mistakes in the last session</h3>${misses ? `<ul class="r-miss">${misses}</ul>` : `<p>No mistakes! ${ic('star', 'lit')}</p>`}` : ''}
   </div>`;
 }
@@ -518,7 +784,7 @@ function trackCard(key, lesson, d) {
 // Homework: the units, skills, what she said when speaking, and the stories she told.
 function homeworkCard(key, lesson, d) {
   const runs = (d.reports || {})[key] || [];
-  const all = runs.flatMap((r) => r.log);
+  const all = answersOf(d.reports || {}, key);
   const got = (d.lessonStars || {})[key] || {};
   const units = lesson.units.map((un) => `<li class="${got[un.id] ? 'done' : ''}">${got[un.id] ? ic('check', 'good') : ic('ring', 'dim')} ${esc(un.title)} ${got[un.id] ? starRow(got[un.id]) : ''}</li>`).join('');
   const skills = Object.entries(lesson.skills).map(([sk, name]) => {
@@ -613,7 +879,7 @@ async function renderReport(pid, day) {
   }
   const cards = [];
   for (const key of keys) {
-    const lesson = await loadLesson(key);
+    const lesson = key === MIX ? null : await loadLesson(key); // (the questions of a mix are in their own lessons' cards)
     if (lesson?.track) { cards.unshift(trackCard(key, lesson, d)); continue; }
     if (lesson?.log) { cards.push(homeworkCard(key, lesson, d)); continue; }
     if (!lesson?.levels) continue;
@@ -638,7 +904,7 @@ async function renderReport(pid, day) {
       ${misses ? `<h3>Her mistakes</h3><ul class="r-miss">${misses}</ul>` : `<p>No mistakes! ${ic('star', 'lit')}</p>`}
     </div>`);
   }
-  body.innerHTML = head + activity + cards.join('');
+  body.innerHTML = head + activity + pathCard(d) + cards.join('');
   wireClips(body);
   show('report');
 }
@@ -675,13 +941,17 @@ $('#meAdmin').onclick = () => { location.hash = '#/admin'; };
 $('#logoutBtn').onclick = logout;
 document.querySelectorAll('[data-ic]').forEach((el) => el.insertAdjacentHTML('afterbegin', `${ic(el.dataset.ic)} `));
 document.querySelectorAll('[data-pic]').forEach((el) => { el.innerHTML = pic(el.dataset.pic); });
-$('#todayBtn').onclick = () => { location.hash = '#/x/1/reading-ladder'; };
+$('#todayBtn').onclick = () => { location.hash = '#/'; };
+$('#mapBtn').onclick = () => { location.hash = '#/map'; };
+$('#bookBtn').onclick = () => { location.hash = '#/book'; };
 document.querySelectorAll('[data-back]').forEach((b) => { b.onclick = () => history.back(); });
 
 // ---------- routing (hash, so the phone's back button works) ----------
 function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   stopUnit();
+  reading++; // (she may leave her book while Mithu reads)
+  stopSpeech();
   if (parts[0] === 'me') return renderMe();
   if (parts[0] === 'admin') return renderAdmin();
   if (parts[0] === 'report') return renderReport(parts[1], parts[2]);
@@ -690,17 +960,20 @@ function route() {
   if (parts[0] === 'play') return renderPlay(chapterRef(+parts[1], +parts[2], +parts[3]), +parts[4]);
   if (parts[0] === 'x') return renderChapter(extraRef(+parts[1], parts[2]));
   if (parts[0] === 'xplay') return renderPlay(extraRef(+parts[1], parts[2]), +parts[3]);
-  renderMap();
+  if (parts[0] === 'stop') return renderStop(parts[1]);
+  if (parts[0] === 'go') return renderGo(parts[1], +parts[2]);
+  if (parts[0] === 'book') return renderBook();
+  if (parts[0] === 'map') renderMap(); else renderHome();
   checkUpdate();
 }
 
 // After an update on the server, or when she played on another device since, the app reloads itself the
-// next time she is on the map or comes back to the app (never in the middle of a lesson), so she always
+// next time she is on the path or the map, or comes back to the app (never in the middle of a lesson), so she always
 // plays the new version with all her stars.
 const VERSION = document.querySelector('meta[name="app-version"]')?.content;
 let lastCheck = 0;
 function checkUpdate() {
-  if (!VERSION || /^#\/?x?play\//.test(location.hash) || Date.now() - lastCheck < 30000) return;
+  if (!VERSION || /^#\/?(x?play|go)\//.test(location.hash) || Date.now() - lastCheck < 30000) return;
   lastCheck = Date.now();
   fetch('/api/version', { cache: 'no-store' })
     .then((r) => r.json())
@@ -742,6 +1015,7 @@ async function init() {
   setPrivateWords([profile.name]);
   const sent = late && sendProgress();
   if (joins) await sent;
+  oldMistakes();
   $('#adminBtn').classList.toggle('hidden', profile.role !== 'admin');
   setInterval(loadVoices, 120000);
   window.addEventListener('hashchange', route);

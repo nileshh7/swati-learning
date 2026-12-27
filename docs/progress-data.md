@@ -46,7 +46,20 @@ print('save number', accounts.put_progress('swati', live)[0])"
 ```
 It only reads on the live server. On the PC the two copies are joined, and the PC's old file is kept in `data/progress/old/`. A page that is open on the phone shows the new stars when she goes to the map.
 
-What is played on the preview stays on the PC. To take it to the live site, see the next part.
+## Taking stars from the PC preview to the live site
+
+What is played on the preview stays on the PC. **Only when the parent asks,** and when nobody is playing on either one (the last lines of both diaries). From the project folder, in Git Bash:
+```sh
+K=~/.ssh/krushiflow_studio_setup_ed25519; H=root@187.127.163.210
+ssh -i $K -o IdentitiesOnly=yes $H 'cp -a /srv/learn/data/progress/swati.json /root/swati-before-$(date +%Y%m%d-%H%M).json'
+ssh -i $K -o IdentitiesOnly=yes $H 'cd /srv/learn && runuser -u learn -- .venv/bin/python -c "
+import sys, json, accounts
+here = json.load(sys.stdin); here.pop(\"saves\", 0)
+print(\"save number\", accounts.put_progress(\"swati\", here)[0])"' < data/progress/swati.json
+```
+- The two copies are joined: the most stars of each part, and every session and word. Her half-way places and practice list come from the PC, so first bring the live copy to the PC (above) if she has played on the live site since.
+- Her voice clips stay on the PC: the live report cannot play those of the sessions that were played here.
+- First done on 27 Dec: Mia 2, 3 and 4, from 79 to 87 stars.
 
 ## Changing a child's file by hand
 

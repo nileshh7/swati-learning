@@ -345,7 +345,8 @@ h1, h2 { margin: 0; line-height: 1.1; }
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   box-shadow: 0 4px 0 rgba(0,0,0,.15); font-weight: 800; line-height: 1; transition: left .9s, top .9s, background .4s, opacity .5s;
 }
-.shape.card b { font-weight: 800; white-space: nowrap; }
+.shape.card b { font-weight: 800; white-space: nowrap; text-align: center; }
+.shape.card b.fold { white-space: normal; line-height: 1.2; padding: 0 .3em; }
 .shape.card small { font-size: .42em; margin-top: .15em; color: #5c6178; white-space: nowrap; }
 .shape.card.sel { outline: 5px solid #ffc83d; outline-offset: 2px; }
 .shape.card.matched { background: #c8f7d4; color: #1d7a45; }
@@ -437,6 +438,14 @@ h1, h2 { margin: 0; line-height: 1.1; }
 .sentence-box.letters .tile { font-size: 40px; min-width: 64px; padding: 4px 18px; }
 .sentence-box.letters .s-line { min-height: 80px; }
 @media (max-width: 480px) { .sentence-box.letters .tile { font-size: 32px; min-width: 54px; } }
+/* A phone held sideways is low: flatter words and letters, so the Read and Check buttons stay on the screen. */
+@media (max-height: 480px) {
+  .play-main.snug .sentence-box { gap: 7px; }
+  .play-main.snug .s-line, .play-main.snug .sentence-box.letters .s-line { min-height: 56px; padding: 5px; }
+  .play-main.snug .tile { font-size: 21px; padding: 4px 11px; min-width: 42px; }
+  .play-main.snug .sentence-box.letters .tile { font-size: 30px; padding: 2px 16px; }
+  .play-main.snug .s-btns .btn { font-size: 20px; padding: 5px 20px; }
+}
 .today-btn {
   display: flex; align-items: center; gap: 14px; margin: 0 auto 16px; max-width: 520px; width: 100%;
   padding: 12px 20px; border-radius: 26px; text-align: left; color: #fff;
@@ -633,7 +642,7 @@ svg.ic.good { color: #2fb86b; } svg.ic.dim { color: #b9c0d0; }
   background: var(--island, #7c5cff); color: #fff; font-size: 18px; font-weight: 800; box-shadow: 0 4px 0 rgba(0,0,0,.18);
   animation: nudge 1.4s ease-in-out infinite;
 }
-.node.next .card { padding-right: 110px; }
+.node.has-go .card { padding-right: 126px; }
 .node.locked .dot { background: #eef1f7; color: #aab2c5; font-size: 34px; }
 .node.locked .card { color: #9aa1b5; }
 .node.soon .dot { background: #f3f5fa; color: #b3bacb; font-size: 34px; }
@@ -644,7 +653,7 @@ svg.ic.good { color: #2fb86b; } svg.ic.dim { color: #b9c0d0; }
   .path::before { left: 33px; }
   .node .dot { width: 76px; height: 76px; font-size: 42px; border-width: 5px; }
   .node .card { font-size: 18px; padding: 12px 14px; }
-  .node.next .card { padding-right: 14px; padding-bottom: 50px; }
+  .node.has-go .card { padding-right: 14px; padding-bottom: 50px; }
   .node .go { top: auto; bottom: 10px; right: auto; left: 104px; transform: none; font-size: 16px; padding: 6px 14px; }
 }
 
@@ -679,6 +688,30 @@ svg.ic.good { color: #2fb86b; } svg.ic.dim { color: #b9c0d0; }
 .buddy img.mascot { width: 1.15em; height: 1.15em; filter: drop-shadow(0 4px 0 rgba(43,45,66,.12)); }
 .play-main.side .buddy { font-size: 150px; }
 .play-main.side .buddy img.mascot { transform: scaleX(-1); }
+/* A laptop's browser window is low: a smaller Mithu, so the microphone and its words still fit under him. */
+@media (min-width: 720px) and (max-height: 720px) {
+  .play-main.side .buddy { font-size: 104px; }
+  .play-main.side .bubble { min-height: 70px; font-size: 24px; }
+  .play-main.side .panel { gap: 9px; }
+  .play-main.side .replay { width: 50px; height: 50px; }
+}
+/* A phone held sideways: Mithu small beside his bubble (engine.js squeeze). */
+.play-main.side.snug .panel { gap: 8px; }
+.play-main.side.snug .talk { flex-direction: row; align-items: center; }
+.play-main.side.snug .buddy { font-size: 58px; order: 0; }
+.play-main.side.snug .bubble { min-height: 0; font-size: 19px; padding: 8px 12px; }
+.play-main.side.snug .bubble::before { left: -12px; top: 50%; margin: -10px 0 0; border: 10px solid transparent; border-right: 14px solid #fff; border-left: 0; }
+.play-main.side.snug .talk-btns { flex-direction: column; gap: 4px; }
+.play-main.side.snug .talk-btns .btn-round { width: 46px; height: 46px; }
+.play-main.side.snug .talk-btns .hindi-btn { width: 50px; height: 36px; font-size: 14px; }
+.play-main.side.snug .mic-btn { width: 70px; height: 70px; }
+.play-main.side.snug .speak-box { gap: 6px; }
+.play-main.side.snug .say-line { font-size: 27px; line-height: 1.3; padding: 4px 14px; }
+/* A small phone and long pieces: the pieces of the sentence go without their little pictures. */
+.play-main.tight .m-tile img.pic { display: none; }
+/* A window so low that even the smallest picture leaves no room: the page scrolls, nothing is lost. */
+.play-main.scroll { overflow-y: auto; justify-content: safe center; }
+.play-main.side.scroll .panel { align-self: flex-start; }
 @media (max-width: 480px) { .buddy { font-size: 64px; } }
 .done-buddy { font-size: 150px; }
 .done-buddy img.mascot { width: 1em; height: 1em; }
@@ -720,6 +753,7 @@ svg.ic.good { color: #2fb86b; } svg.ic.dim { color: #b9c0d0; }
 .speak-box { width: 100%; max-width: 900px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .say-line { font-size: 40px; font-weight: 700; background: #fff; border-radius: 22px; padding: 6px 22px; box-shadow: 0 4px 0 #dfe6f5;
   display: flex; flex-wrap: wrap; justify-content: center; gap: 0 .3em; }
+.say-line.long { font-size: 31px; }
 .say-line .w { border-radius: 10px; padding: 0 4px; transition: color .3s, background .3s; }
 .say-line .w.ok { color: #1f9d55; background: #e3f8ea; }
 .say-line .w.no { color: #e8590c; background: #fff0e3; }
@@ -747,6 +781,9 @@ svg.ic.good { color: #2fb86b; } svg.ic.dim { color: #b9c0d0; }
   background: rgba(255, 255, 255, .88); border-radius: calc(var(--u) * 3); padding: calc(var(--u) * 1.4) calc(var(--u) * 3); box-shadow: 0 3px 0 #eadfc4; }
 .story-book .story-pic { flex: none; width: calc(var(--u) * 19); height: calc(var(--u) * 19); display: grid; place-items: center; }
 .story-book .story-pic img.pic { width: 100%; height: 100%; }
+.story-book.tall { inset: 3% 3%; }
+.story-book.tall .story-pic { width: calc(var(--u) * 13); height: calc(var(--u) * 13); }
+.story-book.tall .story-part { padding: calc(var(--u) * 1.2) calc(var(--u) * 1.6); gap: calc(var(--u) * 2); }
 .item .quiet { color: #c3cad9; }
 .mic-btn { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .speak-box.wait .mic-btn::after { content: ''; position: absolute; inset: -9px; border-radius: 50%; border: 5px solid transparent;
@@ -786,3 +823,66 @@ svg.ic.good { color: #2fb86b; } svg.ic.dim { color: #b9c0d0; }
 /* The mic button sleeps while Mithu says the question or the words to say (engine.js speak: hush). */
 .speak-box.asleep .mic-btn { opacity: .45; filter: saturate(.4); animation: none; }
 .speak-box.wait-first .mic-label { animation: wiggle .45s ease-in-out; }
+
+/* ----- make the sentence (engine.js make): Who? Did what? Where? ... each with its own colour ----- */
+.make-box { width: 100%; max-width: 900px; display: flex; flex-direction: column; gap: 14px; align-items: center; }
+.m-line { width: 100%; display: flex; flex-wrap: wrap; gap: 7px; align-items: stretch; justify-content: center; padding: 9px;
+  border-radius: 20px; background: #fff; border: 4px solid #e3e9f7; transition: border-color .3s, background .3s; }
+.m-line.right { border-color: #2fb86b; background: #f1fcf5; }
+.m-slot { --q: #e9ecf5; --edge: #aab4cf; min-width: 74px; min-height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 3px 10px; border-radius: 15px; border: 3px dashed var(--edge); font-size: 19px; font-weight: 800; line-height: 1.15; color: #3a4256; }
+.m-slot small { font-size: 15px; font-weight: 700; color: #7a5200; }
+.m-slot.q-who { --q: #ffe0b8; --edge: #f59f3a; }
+.m-slot.q-did { --q: #fff0a3; --edge: #d9ac00; }
+.m-slot.q-what { --q: #c5f2cf; --edge: #37b25a; }
+.m-slot.q-where { --q: #c4e3ff; --edge: #3b8fe0; }
+.m-slot.q-whom { --q: #ffd3e4; --edge: #e8649a; }
+.m-slot.q-how, .m-slot.q-whose { --q: #e2d6ff; --edge: #8a63e0; }
+.m-slot.q-dot { min-width: 40px; }
+.m-slot.now { background: var(--q); border-style: solid; animation: slotNow 1.1s ease-in-out infinite; }
+@keyframes slotNow { 50% { scale: 1.06; } }
+.m-slot.done { padding: 0; border-color: transparent; background: none; }
+.m-pool { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: flex-end; min-height: 74px; transition: opacity .35s, filter .35s; }
+.make-box.asleep .m-pool { opacity: .5; filter: saturate(.5); }
+.m-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 60px; min-height: 58px; padding: 6px 14px;
+  border-radius: 16px; background: #fff; color: var(--ink); font-size: 23px; font-weight: 800; line-height: 1.1; box-shadow: 0 5px 0 #cfd8ec; }
+.m-tile img.pic { width: 58px; height: 58px; object-fit: contain; }
+.m-tile small { font-size: 15px; font-weight: 700; color: #7a5200; }
+.m-tile.dot { min-width: 50px; font-size: 40px; line-height: .6; padding-bottom: 16px; }
+.m-tile.pulse { animation: slotNow .7s ease-in-out 4; box-shadow: 0 5px 0 #2fb86b, 0 0 0 4px #5fd38d; }
+.m-line .m-tile { height: 100%; background: var(--q); box-shadow: 0 4px 0 var(--edge); cursor: default; }
+.m-line .m-tile img.pic { display: none; }
+.m-line .m-tile > span { display: inline-block; }
+.m-line.show-rule .m-slot:first-child .m-tile > span::first-letter { color: #d6336c; font-size: 1.35em; }
+.m-line.show-rule .m-slot.q-dot .m-tile { background: #ffd43b; animation: slotNow .7s ease-in-out 5; }
+/* Wide screens: the picture and Mithu on top, the whole width for the sentence, so it stays on one line. */
+.play-main.build { display: grid; grid-template-columns: auto minmax(0, 420px); justify-content: center; align-content: center; gap: 18px 24px; }
+.play-main.build .panel { display: contents; }
+.play-main.build .talk { align-self: center; }
+.play-main.build .buddy { font-size: 104px; }
+.play-main.build .actions { grid-column: 1 / -1; }
+.play-main.build .make-box { max-width: 1100px; }
+.play-main.build .m-slot { font-size: 22px; min-height: 64px; padding: 4px 14px; }
+.play-main.build .m-tile { font-size: 26px; }
+.play-main.build.low { gap: 8px; }
+.play-main.build.low .stage { display: none; }
+.play-main.build.low .talk { grid-column: 1 / -1; }
+.play-main.build.low .buddy { font-size: 56px; }
+.play-main.build.low .bubble { min-height: 0; padding: 8px 16px; }
+.play-main.build.low .replay { width: 48px; height: 48px; }
+.play-main.build.low .make-box { gap: 8px; }
+.play-main.build.low .m-slot { font-size: 19px; min-height: 50px; }
+.play-main.build.low .m-tile { font-size: 21px; min-height: 50px; }
+.play-main.build.low .m-tile img.pic { width: 40px; height: 40px; }
+@media (max-width: 480px) {
+  .m-slot { font-size: 16px; min-width: 62px; min-height: 52px; padding: 2px 8px; }
+  .m-slot small { font-size: 14px; }
+  .m-tile { font-size: 19px; padding: 5px 10px; min-width: 52px; min-height: 52px; }
+  .m-tile img.pic { width: 50px; height: 50px; }
+  .m-tile small { font-size: 14px; }
+}
+/* Her story page: the sentence Mithu is reading */
+.story-book .s-say { display: block; border-radius: 8px; padding: 0 .15em; transition: background .25s; }
+.story-book .s-say.now { background: #ffe066; }
+/* The first words of a sentence she can say ("Mona saw ...") */
+.speak-box.tell .say-line { background: #fff4d6; box-shadow: 0 4px 0 #f0d999; color: #6b5200; }

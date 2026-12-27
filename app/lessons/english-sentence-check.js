@@ -7,7 +7,8 @@ const S = (id, shape, x, y, w, h, more = {}) => ({ id, shape, x, y, w, h, ...mor
 const pic = (...emoji) => emoji.map((e, k) => E(`p${k}`, e, 50 + (k - (emoji.length - 1) / 2) * 30, 50, emoji.length > 2 ? 26 : 34, { p: 1 }));
 // One drawing that shows the whole action of the sentence.
 const act = (e) => [E('p0', e, 50, 50, 44, { p: 1 })];
-const card = (id, text, x, sub) => S(id, 'card', x, 48, 20, 40, { text, sub, fs: 18 });
+// Four cards, two and two: in one row their words ran into each other on a phone.
+const card = (id, text, k, sub) => S(id, 'card', k % 2 ? 74 : 26, k < 2 ? 26 : 74, 44, 43, { text, sub, fs: 20 });
 
 export const LEVELS = {
   1: 'Put 3–4 words in order',
@@ -86,12 +87,12 @@ export default {
         // Level 6 — story order
         {
           type: 'order', level: 6, bg: 'paper', say: 'Tap the pictures in order. What happens first in the morning?',
-          scene: [card('bus', '🚌', 14, 'go to school'), card('wake', '😴', 38, 'wake up'), card('eat', '🥣', 62, 'breakfast'), card('brush', '🪥', 86, 'brush teeth')],
+          scene: [card('bus', '🚌', 0, 'go to school'), card('wake', '😴', 1, 'wake up'), card('eat', '🥣', 2, 'breakfast'), card('brush', '🪥', 3, 'brush teeth')],
           order: ['wake', 'brush', 'eat', 'bus'], hint: 'First you wake up!',
         },
         {
           type: 'order', level: 6, bg: 'paper', say: 'How does a plant grow? Tap from first to last.',
-          scene: [card('big', '🌿', 14, 'plant'), card('flower', '🌻', 38, 'flower'), card('seed', '🌰', 62, 'seed'), card('sprout', '🌱', 86, 'sprout')],
+          scene: [card('big', '🌿', 0, 'plant'), card('flower', '🌻', 1, 'flower'), card('seed', '🌰', 2, 'seed'), card('sprout', '🌱', 3, 'sprout')],
           order: ['seed', 'sprout', 'big', 'flower'], hint: 'It starts with a seed!',
         },
 

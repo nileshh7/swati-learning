@@ -17,7 +17,7 @@ const AVATARS = ['🦁', '🐼', '🐰', '🦄', '🐱', '🐶', '🦋', '🐸']
 const $ = (sel) => document.querySelector(sel);
 const store = {
   get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
-  set: (k, v) => localStorage.setItem(k, JSON.stringify(v)),
+  set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* the phone's storage is full: the server still gets it */ } },
 };
 
 let catalog = {};
@@ -28,8 +28,9 @@ let finished = new Set();
 let lessonStars = {};
 let reports = {};
 let review = {};
-// The words she has met in the new way of teaching: { word: { ok: [days answered right in English], tip: first day, again: day } }.
-// Two right days and the word is known: Mithu leaves out its Hindi. resume: where a left adventure starts again.
+// The words she has met in the new way of teaching: { word: { ok: [days answered right in English], told: the day it was explained, again: day } }
+// (tip: the day of its explanation in the old wording, before 25 Dec 2026).
+// Two right days and the word is known: Mithu leaves out its Hindi. resume: adventures left half-way (leftAt).
 let words = {};
 let resume = {};
 const progressData = () => ({ finished: [...finished], lessonStars, reports, review, words, resume });
@@ -44,9 +45,13 @@ function setProgress(p = {}) {
 const today = () => new Date().toLocaleDateString('en-CA');
 const memory = {
   known: (w) => (words[w]?.ok?.length || 0) >= 2,
-  seenBefore: (w) => [words[w]?.tip, ...(words[w]?.ok || [])].some((d) => d && d !== today()),
-  tipHeard: (w) => !!words[w]?.tip,
-  markTip: (w) => { (words[w] ||= {}).tip ||= today(); saveProgress(); },
+  seenBefore: (w) => [words[w]?.tip, words[w]?.told, ...(words[w]?.ok || [])].some((d) => d && d !== today()),
+  tipHeard: (w) => !!words[w]?.told,
+  // Words that come back (a lesson's warmUp): not known yet and not answered right today; got wrong; right once.
+  due: (w) => !memory.known(w) && !(words[w]?.ok || []).includes(today()),
+  again: (w) => !!words[w]?.again && !words[w].ok?.length,
+  once: (w) => words[w]?.ok?.length === 1,
+  markTip: (w) => { (words[w] ||= {}).told ||= today(); saveProgress(); },
   right: (list) => {
     for (const w of list) { const e = (words[w] ||= {}); e.ok = [...new Set([...(e.ok || []), today()])].slice(-4); }
     if (list.length) saveProgress();
@@ -56,12 +61,17 @@ const memory = {
     if (list.length) saveProgress();
   },
 };
-async function api(path, method = 'GET', body) {
+async function api(path, method = 'GET', body, leaving = false) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 20000); // on a weak line a request can hang for minutes
+  const text = body && JSON.stringify(body);
   const r = await fetch(`/api/${path}`, {
     method,
     headers: body ? { 'Content-Type': 'application/json' } : {},
-    body: body ? JSON.stringify(body) : undefined,
-  });
+    body: text,
+    signal: ctl.signal,
+    keepalive: leaving && new Blob([text]).size < 60000, // still sent when the page is closed (browsers allow 64 kB)
+  }).finally(() => clearTimeout(timer));
   const data = await r.json().catch(() => ({}));
   if (r.status === 401 && path !== 'me') sessionLost();
   if (!r.ok) throw Object.assign(new Error(data.error || `${path}: ${r.status}`), { status: r.status });
@@ -70,32 +80,47 @@ async function api(path, method = 'GET', body) {
 // Her progress is kept on this device first, then sent to the server. A save that does not get
 // through stays marked "unsent" here and is sent again (5 s, 10 s, 20 s ... then every minute) until
 // it does: on 24 Dec Nginx refused 13 of her saves in a row and only the last one got through.
-// base: the server's save count this copy was built on (see init: an unsent copy wins only when
-// nobody saved on the server since, e.g. from another device).
+// base: the server's save count this copy was built on. When she played on another device since, the
+// server joins the two copies (accounts.py) and sends back the joined one.
 let saveTimer = null;
 let retryTimer = null;
 let retryMs = 5000;
 let saveNo = 0;
 let base = 0;
 let failing = false;
+let sending = false;
 const unsentKey = () => `unsent:${profile.id}`;
-function saveProgress() {
+// On this device only: goes to the server with the next save, when she leaves the app, or at the next start.
+function keepHere() {
   if (!profile) return;
   saveNo++;
   store.set(`progress:${profile.id}`, progressData());
   store.set(unsentKey(), { base });
+}
+function saveProgress() {
+  if (!profile) return;
+  keepHere();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(sendProgress, 400);
 }
-async function sendProgress() {
-  if (!profile) return;
+async function sendProgress(leaving) {
+  if (!profile || sending) return; // one at a time: its answer tells what the next one is built on
+  clearTimeout(saveTimer);
   clearTimeout(retryTimer);
   const n = saveNo;
+  sending = true;
   try {
-    const r = await api(`progress/${profile.id}`, 'PUT', progressData());
-    if (typeof r.saves === 'number') base = r.saves;
+    const r = await api(`progress/${profile.id}`, 'PUT', { ...progressData(), saves: base }, leaving === true);
+    if (!r.joined) base = r.saves;
+    else if (n === saveNo) { // (else: the next send is joined too)
+      base = r.saves;
+      setProgress(r.joined);
+      store.set(`progress:${profile.id}`, progressData());
+      vlog({ ev: 'save-joined' });
+    }
     store.set(unsentKey(), n === saveNo ? null : { base });
     retryMs = 5000;
+    if (n !== saveNo) saveTimer = setTimeout(sendProgress, 400); // she went on while this one was on its way
     if (failing) { failing = false; vlog({ ev: 'save-ok-again' }); }
   } catch (e) {
     if (e.status === 401) return; // logged out: the login page takes over
@@ -103,6 +128,8 @@ async function sendProgress() {
     if (!failing) { failing = true; vlog({ ev: 'save-failed', status: e.status || 'network' }); }
     retryTimer = setTimeout(sendProgress, retryMs);
     retryMs = Math.min(retryMs * 2, 60000);
+  } finally {
+    sending = false;
   }
 }
 window.addEventListener('online', () => { if (profile && store.get(unsentKey(), null)) sendProgress(); });
@@ -335,12 +362,13 @@ async function renderChapter(ref) {
     const open = unitOpen(lesson, ref.key, u);
     const stars = got[unit.id] || 0;
     if (open && !stars && next === null) next = u;
+    const go = open && leftAt(ref.key, unit) ? 'Go on' : next === u ? 'Play' : ''; // Go on: she left it half-way
     const el = document.createElement('button');
-    el.className = 'node unit' + (stars ? ' done' : '') + (open ? '' : ' locked') + (next === u ? ' next' : '');
+    el.className = 'node unit' + (stars ? ' done' : '') + (open ? '' : ' locked') + (next === u ? ' next' : '') + (go ? ' has-go' : '');
     el.style.setProperty('--k', u);
     el.innerHTML = `<span class="dot">${open ? pic(unit.icon) : ic('lock')}</span>
       <span class="card">${unit.title}<small>${starRow(stars)}</small></span>
-      ${next === u ? `<span class="go">Play ${ic('play')}</span>` : ''}`;
+      ${go ? `<span class="go">${go} ${ic('play')}</span>` : ''}`;
     el.onclick = () => {
       if (!open) { speak('Finish the adventure before this one to open it!'); return; }
       location.hash = ref.play(u);
@@ -354,7 +382,17 @@ async function renderChapter(ref) {
   list.querySelector('.next')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 
-// Tracked lessons start each session with up to 3 questions she got wrong before.
+// A lesson she left half-way goes on where she stopped. resume has her page and all she had done until then (keptAt()
+// in engine.js), of: how many pages the lesson had, start: when she began it. (Until 25 Dec 2026 only the page number,
+// and only in stories.) When the lesson has changed since, a story goes on at that sentence; another begins again.
+function leftAt(key, unit) {
+  const r = resume[`${key}|${unit.id}`];
+  const left = typeof r === 'number' ? { at: r } : r;
+  if (!left || left.of === unit.steps.length) return left || null;
+  return unit.steps.some((st) => st.startHere) ? { ...left, log: (left.log || []).map(({ n, ...e }) => e) } : null;
+}
+
+// Tracked lessons start each session with up to 3 questions she got wrong before. (extra: not a page of the lesson.)
 function withReview(key, lesson, unit) {
   if (!lesson.track) return unit;
   const inUnit = new Set(unit.steps.map((st) => st.rid));
@@ -375,7 +413,7 @@ function withReview(key, lesson, unit) {
     steps: [
       {
         // Warm-up: the boy runs on a moving track while clouds drift past, then the questions start by themselves.
-        type: 'teach', bg: 'run', auto: true,
+        type: 'teach', bg: 'run', auto: true, extra: true,
         scene: [
           { id: 'c1', e: '☁️', x: 78, y: 16, s: 13, p: 1, anim: 'drift' },
           { id: 'c2', e: '☁️', x: 24, y: 11, s: 9, p: 1, anim: 'drift-slow' },
@@ -383,23 +421,20 @@ function withReview(key, lesson, unit) {
         ],
         beats: [{ say: due.length ? "Warm up! Let's try a few tricky ones from before." : 'Warm up! Quick, b or d?', wait: 1200 }],
       },
-      ...due.map((r) => ({ ...(current.get(r.rid) || r.step), review: true })),
-      ...drill.map((st) => ({ ...st, review: true })),
+      ...due.map((r) => ({ ...(current.get(r.rid) || r.step), review: true, extra: true })),
+      ...drill.map((st) => ({ ...st, review: true, extra: true })),
       ...unit.steps,
     ],
   };
 }
 // A miss goes on the practice list; a first-try success takes it off.
-function updateReview(key, played, log) {
+function updateReview(key, played, entry) {
+  if (!entry.rid) return;
   const list = review[key] || [];
-  for (const entry of log) {
-    if (!entry.rid) continue;
-    const at = list.findIndex((r) => r.rid === entry.rid);
-    if (entry.ok) { if (at >= 0) list.splice(at, 1); }
-    else if (at < 0) list.push({ rid: entry.rid, label: entry.label, skill: entry.skill, step: played.steps.find((st) => st.rid === entry.rid) });
-  }
+  const at = list.findIndex((r) => r.rid === entry.rid);
+  if (entry.ok) { if (at >= 0) list.splice(at, 1); }
+  else if (at < 0) list.push({ rid: entry.rid, label: entry.label, skill: entry.skill, step: played.steps.find((st) => st.rid === entry.rid) });
   review[key] = list.slice(-30);
-  saveProgress();
 }
 
 async function renderPlay(ref, u) {
@@ -407,34 +442,36 @@ async function renderPlay(ref, u) {
   const unit = lesson?.units[u];
   if (!unit || !unitOpen(lesson, ref.key, u)) { location.replace(ref ? ref.home : '#/'); return; }
   show('play');
-  const played = withReview(ref.key, lesson, unit);
-  const keepRun = (log, more) => {
-    const run = { date: new Date().toISOString(), unit: unit.title, log, ...more };
-    reports[ref.key] = [...(reports[ref.key] || []), run].slice(lesson.track ? -40 : -10);
-  };
   const resumeKey = `${ref.key}|${unit.id}`;
+  const left = leftAt(ref.key, unit);
+  // A new start of a story part first asks a few words of the parts before it, after its first page.
+  const warm = left || !lesson.warmUp ? [] : lesson.warmUp(unit, { done: (id) => !!lessonStars[ref.key]?.[id], memory }).map((st) => ({ ...st, extra: true }));
+  const played = left ? unit : warm.length ? { ...unit, steps: [unit.steps[0], ...warm, ...unit.steps.slice(1)] } : withReview(ref.key, lesson, unit);
+  // Her place, and the report of this session: one entry, kept up to date page by page, also when she goes on
+  // another day. (Lessons without skills or levels have stars only.)
+  const start = left?.start || new Date().toISOString();
+  const keep = ({ at = 0, stars, log, tooHard, hiShare, hiPress, free, talkMs }) => {
+    if (at > 0) resume[resumeKey] = { at, of: unit.steps.length, start, log, free, talkMs, hiPress }; else delete resume[resumeKey];
+    if (!(lesson.levels || lesson.track || lesson.log) || !log.length) return;
+    const run = { start, date: new Date().toISOString(), unit: unit.title, log, tooHard, ...(!stars && { quit: true }), ...(hiShare && { hiShare, hiPress }) };
+    reports[ref.key] = [...(reports[ref.key] || []).filter((r) => r.start !== start), run].slice(lesson.track ? -40 : -10);
+  };
   const result = await playUnit($('#play'), played, {
     name: profile.name,
     avatar: face(profile.avatar),
     hasNext: u + 1 < lesson.units.length,
     onExit: () => history.back(),
     memory,
-    startAt: resume[resumeKey] || 0,
+    left,
+    onAnswer: (entry) => { if (lesson.track) updateReview(ref.key, played, entry); },
+    onPlace: (now) => { keep(now); keepHere(); },
+    onQuit: (now) => { keep(now); saveProgress(); },
     // Stars and the report are kept the moment the adventure ends (before Map / Next), so closing the
     // lesson on the "Adventure complete" screen does not lose them.
-    onDone: ({ stars, log, tooHard, hiShare, hiPress }) => {
+    onDone: (all) => {
       lessonStars[ref.key] ??= {};
-      lessonStars[ref.key][unit.id] = Math.max(stars, lessonStars[ref.key][unit.id] || 0);
-      if (lesson.track) updateReview(ref.key, played, log);
-      if ((lesson.levels || lesson.track || lesson.log) && log.length) keepRun(log, { tooHard, ...(hiShare && { hiShare, hiPress }) });
-      delete resume[resumeKey];
-      saveProgress();
-    },
-    // A homework left half-way: what she answered still shows in the report (no stars), and next time
-    // it starts again at the sentence where she stopped.
-    onQuit: (log, { resumeAt = 0, hiShare = 0, hiPress = 0 } = {}) => {
-      if (lesson.log && log.length) keepRun(log, { quit: true, ...(hiShare && { hiShare, hiPress }) });
-      if (lesson.log && resumeAt > 0) resume[resumeKey] = resumeAt; else delete resume[resumeKey];
+      lessonStars[ref.key][unit.id] = Math.max(all.stars, lessonStars[ref.key][unit.id] || 0);
+      keep(all);
       saveProgress();
     },
   });
@@ -493,11 +530,19 @@ function homeworkCard(key, lesson, d) {
   const said = all.filter((x) => x.skill === 'speak').slice(-20).reverse().map((x) => `<li><span class="r-q">${esc(x.label)}</span><br>
     She said: <b class="${x.ok ? 'r-good' : 'r-bad'}">${esc(x.first ?? '-')}</b>${x.ok ? '' : ` · Wanted: <b class="r-good">${esc(x.want ?? '')}</b>`}
     ${x.clip ? `<span class="r-clip" data-clip="${esc(x.clip)}"><button class="a-btn r-play">${ic('play')} Listen</button><button class="a-btn r-mark">${ic('x')} Heard wrong</button></span>` : ''}</li>`).join('');
+  // The sentences she built piece by piece (full sentences are what her teacher asks for most): the latest
+  // go at each. `first` holds the question and the wrong piece she put there first ("Where? a gift").
+  const made = new Map();
+  for (const x of all) if (x.skill === 'sentence') { made.delete(x.want); made.set(x.want, x); }
+  const sentences = [...made.values()].slice(-12).reverse().map((x) => {
+    const [, asked, put] = /^(.*\?) (.+)$/.exec(x.first || '') || [];
+    return `<li><b>${esc(x.want)}</b><br>${x.ok ? '<span class="r-good">Right at once</span>' : `<span class="r-bad">Needed help</span>${asked ? ` · at "${esc(asked)}" she first put "${esc(put)}"` : ''}`}</li>`;
+  }).join('');
   const stories = runs.map((r) => r.log.filter((x) => x.skill === 'story' && x.first)).filter((l) => l.length).slice(-3).reverse()
     .map((l) => `<blockquote class="r-story">${l.map((x) => esc(x.first)).join(' ')}</blockquote>`).join('');
   // The new way of teaching: how much of Mithu's talk was Hindi (it should go down), and her words.
   const hindi = runs.filter((r) => r.hiShare !== undefined).slice(-5).reverse().map((r) => `<li>${esc(r.unit)}, ${new Date(r.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}:
-    <b>${r.hiShare}% Hindi</b>${r.hiPress ? ` · Hindi button ${r.hiPress} time${r.hiPress > 1 ? 's' : ''}` : ''}${r.quit ? ' · left early' : ''}</li>`).join('');
+    <b>${r.hiShare}% Hindi</b>${r.hiPress ? ` · Hindi button ${r.hiPress} time${r.hiPress > 1 ? 's' : ''}` : ''}${r.quit ? ' · not finished' : ''}</li>`).join('');
   const w = d.words || {};
   const knownWords = Object.keys(w).filter((k) => (w[k].ok || []).length >= 2);
   const againWords = Object.keys(w).filter((k) => w[k].again && !(w[k].ok || []).length);
@@ -505,6 +550,7 @@ function homeworkCard(key, lesson, d) {
     <h2>${pic('📝')} ${esc(lesson.title)}</h2>
     <ul class="r-days">${units}</ul>
     ${skills ? `<h3>Right first time</h3><table class="r-table"><tr><th>Skill</th><th>First try right</th></tr>${skills}</table>` : ''}
+    ${sentences ? `<h3>Sentences she made</h3><ul class="r-miss">${sentences}</ul>` : ''}
     ${said ? `<h3>What she said</h3><ul class="r-miss">${said}</ul>` : ''}
     ${stories ? `<h3>Her stories</h3>${stories}` : ''}
     ${hindi ? `<h3>Mithu's Hindi (should go down)</h3><ul class="r-miss">${hindi}</ul>` : ''}
@@ -533,7 +579,7 @@ async function activityCard(who, day) {
     ${day < today ? `<a href="#/report/${who.id}/${step(1)}">${ic('play')}</a>` : '<span></span>'}</div>`;
   if (!a.questions && !a.sessions.length) return `<div class="r-card"><h2>${ic('calendar')} Activity</h2>${nav}<p>No games played on this day.</p></div>`;
   const sessions = a.sessions.map((s) => `<li><b>${s.start}</b> · ${esc(unitTitle(s.unit))} · ${s.questions} question${s.questions === 1 ? '' : 's'}${s.wrong ? `, ${s.wrong} needed another try` : ''}
-    ${s.stars ? ` · ${starRow(s.stars)}` : s.quit ? ' · left early' : ''} · ${s.minutes} min</li>`).join('');
+    · ${s.stars ? starRow(s.stars) : 'not finished'} · ${s.minutes} min</li>`).join('');
   const mistakes = a.mistakes.map((m) => `<li>${m.time} · ${esc(m.label)} <span class="r-q">(${m.tries} wrong, ${m.seconds} s)</span></li>`).join('');
   const slow = a.slowest.map((m) => `<li>${m.seconds} s · ${esc(m.label)}</li>`).join('');
   return `<div class="r-card">
@@ -648,8 +694,9 @@ function route() {
   checkUpdate();
 }
 
-// After an update on the server, the app reloads itself the next time she is on the map
-// or comes back to the app (never in the middle of a lesson), so she always plays the new version.
+// After an update on the server, or when she played on another device since, the app reloads itself the
+// next time she is on the map or comes back to the app (never in the middle of a lesson), so she always
+// plays the new version with all her stars.
 const VERSION = document.querySelector('meta[name="app-version"]')?.content;
 let lastCheck = 0;
 function checkUpdate() {
@@ -657,45 +704,50 @@ function checkUpdate() {
   lastCheck = Date.now();
   fetch('/api/version', { cache: 'no-store' })
     .then((r) => r.json())
-    .then((d) => { if (d.v && d.v !== VERSION) location.reload(); })
+    .then((d) => { if ((d.v && d.v !== VERSION) || (d.saves > base && !store.get(unsentKey(), null))) location.reload(); })
     .catch(() => {});
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') checkUpdate();
+  else if (profile && store.get(unsentKey(), null)) sendProgress(true); // she puts the phone away: her page goes too
+});
+
+// All that the first screen needs, asked for at the same time: on mobile data every answer takes a while.
+async function load() {
+  const hers = async () => { const who = await api('me'); return [who, await api(`progress/${who.id}`)]; };
+  const books = fetch('catalog.json').then((r) => r.json());
+  return Promise.all([hers(), books, loadVoices(), ...Object.keys(LESSONS).map(loadLesson)]);
+}
 
 async function init() {
+  let served;
   try {
-    catalog = await (await fetch('catalog.json')).json();
+    [[profile, served], catalog] = await load();
   } catch (e) {
-    document.body.innerHTML = '<h1 style="padding:24px">Could not load the books. Is serve.py running?</h1>';
+    // Something did not arrive (weak line): the page tries again (noGame in index.html). Her progress counts
+    // too: a game begun without it would show no stars, and her next save would write that on the server.
+    if (e.status === 401) sessionLost(); else window.noGame();
     return;
   }
-  await Promise.all(Object.keys(LESSONS).map(loadLesson));
-  try { profile = await api('me'); } catch { location.href = '/login'; return; }
-  let data;
+  if (window.broken) return; // style.css is missing: the page is about to load again
+  let data = served;
+  base = data.saves || 0;
   const local = store.get(`progress:${profile.id}`, null);
   const unsent = store.get(unsentKey(), null);
-  let resend = false;
-  try {
-    data = await api(`progress/${profile.id}`);
-    base = data.saves || 0;
-    if (unsent && local) {
-      // Saves that never got through last time: kept, unless another device saved since.
-      if ((unsent.base || 0) === base) { data = local; resend = true; } else { store.set(unsentKey(), null); vlog({ ev: 'save-unsent-dropped', base: unsent.base, server: base }); }
-    }
-  } catch {
-    data = local || {};
-    base = unsent?.base || 0;
-    resend = !!unsent;
-  }
+  const late = !!(unsent && local); // what did not get through last time
+  if (late) { data = local; base = unsent.base || 0; }
+  const joins = late && base !== (served.saves || 0); // she played on another device since: that comes first
   setProgress(data);
-  if (resend) sendProgress();
   setWho(profile.id);
   setPrivateWords([profile.name]);
+  const sent = late && sendProgress();
+  if (joins) await sent;
   $('#adminBtn').classList.toggle('hidden', profile.role !== 'admin');
-  await loadVoices();
   setInterval(loadVoices, 120000);
   window.addEventListener('hashchange', route);
   route();
+  const tries = window.gameOn();
+  if (tries) vlog({ ev: 'start-retry', tries });
 }
 
 init();

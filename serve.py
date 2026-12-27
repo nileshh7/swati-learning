@@ -6,8 +6,11 @@ VPS: runs behind Nginx with LEARN_HOST=127.0.0.1 LEARN_NO_BROWSER=1 (see deploy/
 """
 import base64
 import datetime
+import functools
+import gzip
 import http.cookies
 import http.server
+import io
 import json
 import os
 import posixpath
@@ -16,6 +19,7 @@ import shutil
 import socket
 import ssl
 import subprocess
+import sys
 import threading
 import time
 import urllib.parse
@@ -41,7 +45,8 @@ PUBLIC = ("/app/fonts/", "/app/pictures/")
 # The page loads the app's code from /app/v/<version>/..., which is /app/...: after an update the
 # address is new, so phones fetch the new code at once instead of using an old saved copy.
 VERSIONED = re.compile(r"^/app/v/[0-9a-z]+/")
-KEEP = "private, max-age=31536000, immutable"   # versioned files never change under their address
+KEEP = "private, max-age=31536000, immutable"   # these files never change under their address
+OWN_NAME = re.compile(r"^/app/voice/\w+-\w+\.mp3$")
 
 
 def app_version():
@@ -52,6 +57,16 @@ def app_version():
         for f in files:
             latest = max(latest, os.path.getmtime(os.path.join(folder, f)))
     return format(int(latest), "x")
+
+
+ZIPPED = (".svg", ".js", ".css", ".json")
+
+
+@functools.lru_cache(maxsize=600)
+def zipped(path, changed):
+    """A drawing or code file made small for the trip; kept until the file changes."""
+    with open(path, "rb") as f:
+        return gzip.compress(f.read(), 6)
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -102,6 +117,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_header("Cache-Control", self.cache)
         super().end_headers()
 
+    def send_error(self, *args, **kwargs):
+        self.cache = "no-store"   # a file that is missing now (in the middle of an update) may be there a moment later
+        super().send_error(*args, **kwargs)
+
     def _index(self):
         """The app's page, pointing at this version's code. Checked with the server on every visit."""
         v = app_version()
@@ -114,12 +133,32 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.cache = "no-cache"
         self._page(html)
 
+    def send_head(self):
+        """Drawings and code travel zipped, about three times smaller: the pictures of one story part are
+        over 1 MB otherwise, slow on mobile data. "Has it changed?" questions are answered as before."""
+        path = self.translate_path(self.path)
+        if (not path.endswith(ZIPPED) or "gzip" not in self.headers.get("Accept-Encoding", "")
+                or "If-Modified-Since" in self.headers or not os.path.isfile(path)):
+            return super().send_head()
+        changed = os.path.getmtime(path)
+        body = zipped(path, changed)
+        self.send_response(200)
+        self.send_header("Content-Type", self.guess_type(path))
+        self.send_header("Content-Encoding", "gzip")
+        self.send_header("Vary", "Accept-Encoding")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Last-Modified", self.date_time_string(changed))
+        self.end_headers()
+        return io.BytesIO(body)
+
     def _static_cache(self, versioned):
-        # Recordings keep their usual caching (each has its own name); everything else is
-        # either kept for good under its version address or checked with the server each time.
-        if versioned:
+        # Code and drawings under their version address and recordings with a name of their own ("-" in it,
+        # since 25 Dec 2026) never change, so they are kept for good. Older recordings keep the usual caching.
+        # Everything else is checked with the server each time.
+        path = self._path()
+        if versioned or OWN_NAME.match(path):
             self.cache = KEEP
-        elif not self._path().startswith("/app/voice/"):
+        elif not path.startswith("/app/voice/"):
             self.cache = "no-cache"
 
     def _shared(self, prefixes=ALLOWED):
@@ -185,8 +224,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 if method == "GET":
                     return self._json(200, accounts.get_progress(parts[1]))
                 if method == "PUT":
-                    saves = accounts.put_progress(parts[1], self._body())
-                    return self._json(200, {"ok": True, "saves": saves})
+                    saves, joined = accounts.put_progress(parts[1], self._body())
+                    return self._json(200, {"ok": True, "saves": saves, **({"joined": joined} if joined else {})})
             if parts == ["activity"] and method == "GET":
                 who = self._query("who")
                 if not self._is_admin():
@@ -290,7 +329,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.wfile.write(data)
             return
         if self._path() == "/api/version":
-            return self._json(200, {"v": app_version()})
+            return self._json(200, {"v": app_version(), "saves": accounts.saves(self.user["id"])})
         if self._path().startswith("/api/"):
             return self._api("GET")
         if self.path in ("/", "/index.html"):
@@ -388,8 +427,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             # Voice diary from the app; the player is always the logged-in one.
             length = min(int(self.headers.get("Content-Length", 0)), 5_000)
             try:
-                entry = json.loads(self.rfile.read(length))
-            except ValueError:
+                entry = dict(json.loads(self.rfile.read(length)))
+            except (ValueError, TypeError):
                 return self._json(400, {"error": "bad request"})
             entry["who"] = self.user["id"]
             log = os.path.join(ROOT, "voice_log.txt")
@@ -441,6 +480,12 @@ class Server(http.server.ThreadingHTTPServer):
     # The app asks for many pictures at once; the default queue of 5 waiting connections refused some
     # (a missing Mithu picture).
     request_queue_size = 64
+
+    def handle_error(self, request, client_address):
+        # A browser that leaves a page drops its connections. That is not an error, and those messages hid the
+        # real ones in the server's log.
+        if not isinstance(sys.exc_info()[1], ConnectionError):
+            super().handle_error(request, client_address)
 
 
 def home_cert():

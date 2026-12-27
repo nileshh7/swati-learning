@@ -2,13 +2,17 @@
 
 data/profiles.json            [{"id", "name", "avatar", "role", "salt", "hash", "disabled"}]
                               role: "admin" (parent), "child" or "guest"; id is the username
-data/progress/<id>.json       {"finished", "lessonStars", "reports", "review", "words", "resume"}
+data/progress/<id>.json       {"finished", "lessonStars", "reports", "review", "words", "resume", "saves"}
+data/progress/old/<id>.<day>.json   the file as it was before that day's first save
 """
+import datetime
+import glob
 import hashlib
 import json
 import os
 import re
 import secrets
+import shutil
 import threading
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -16,6 +20,7 @@ DATA = os.path.join(ROOT, "data")
 PROFILES = os.path.join(DATA, "profiles.json")
 PROGRESS = os.path.join(DATA, "progress")
 ROLES = ("admin", "child", "guest")
+DAY_COPIES = 14   # playing days
 _lock = threading.Lock()
 
 
@@ -118,26 +123,83 @@ def delete(uid):
         if len(kept) == len(items):
             return False
         _write(PROFILES, kept)
-        try:
-            os.remove(os.path.join(PROGRESS, f"{uid}.json"))
-        except OSError:
-            pass
+        for path in (os.path.join(PROGRESS, f"{uid}.json"), *_day_copies(uid)):
+            try:
+                os.remove(path)
+            except OSError:
+                pass
     return True
 
 
 def get_progress(uid):
+    """{} for someone who has not played yet. A file that is there but cannot be read is an error, never an
+    empty start: the game would show no stars, and the next save would put that in the file."""
     with _lock:
-        return _read(os.path.join(PROGRESS, f"{uid}.json"), {})
+        try:
+            with open(os.path.join(PROGRESS, f"{uid}.json"), encoding="utf-8") as f:
+                return json.load(f)
+        except FileNotFoundError:
+            return {}
+
+
+def saves(uid):
+    """How many times this progress was saved: tells an open page that another device saved since."""
+    with _lock:
+        return int(_read(os.path.join(PROGRESS, f"{uid}.json"), {}).get("saves", 0) or 0)
+
+
+def _day_copies(uid):
+    return sorted(glob.glob(os.path.join(PROGRESS, "old", f"{uid}.*.json")))
+
+
+def _keep_day_copy(uid, path):
+    """A way back: the file as it was before the day's first save, for the last playing days."""
+    copy = os.path.join(PROGRESS, "old", f"{uid}.{datetime.date.today()}.json")
+    if os.path.exists(copy) or not os.path.exists(path):
+        return
+    try:
+        os.makedirs(os.path.dirname(copy), exist_ok=True)
+        shutil.copyfile(path, copy)
+        for name in _day_copies(uid)[:-DAY_COPIES]:
+            os.remove(name)
+    except OSError as e:
+        print("no copy of the progress was kept:", e)   # the save itself still goes on
+
+
+def _join(old, new):
+    """Two copies of one player's progress, new built on an older save than old (she played on two devices).
+    Nothing she earned may get lost: the most stars of each part, every session she played (of one that is in
+    both, by its start, the later state), and for each word the entry with the latest day. The rest is taken from new."""
+    stars = {lesson: dict(units) for lesson, units in (old.get("lessonStars") or {}).items()}
+    for lesson, units in (new.get("lessonStars") or {}).items():
+        best = stars.setdefault(lesson, {})
+        for unit, n in units.items():
+            best[unit] = max(n, best.get(unit, 0))
+    reports = {lesson: list(runs) for lesson, runs in (old.get("reports") or {}).items()}
+    for lesson, runs in (new.get("reports") or {}).items():
+        when = lambda run: run.get("date") or ""
+        played = {run.get("start") or when(run): run for run in sorted([*reports.get(lesson, []), *runs], key=when)}
+        reports[lesson] = sorted(played.values(), key=when)[-40:]
+    last_day = lambda e: max([*(e.get("ok") or []), e.get("again") or "", e.get("told") or "", e.get("tip") or ""])
+    words = dict(old.get("words") or {})
+    for word, entry in (new.get("words") or {}).items():
+        words[word] = max(entry, words.get(word, {}), key=last_day)
+    return {**old, **new, "lessonStars": stars, "reports": reports, "words": words}
 
 
 def put_progress(uid, data):
+    """Saves a player's progress. Returns the number of this save, and the joined progress when the sender's
+    copy was not built on the newest save (its "saves" is not the server's count), else None."""
     if not isinstance(data, dict):
         raise ValueError("progress must be an object")
     keep = {k: data[k] for k in ("finished", "lessonStars", "reports", "review", "words", "resume") if k in data}
     path = os.path.join(PROGRESS, f"{uid}.json")
     with _lock:
-        # saves counts the saves, so a device holding an unsent copy can tell whether another device
-        # saved in the meantime (app.js init): the counter is the server's, never taken from the device.
-        keep["saves"] = int(_read(path, {}).get("saves", 0) or 0) + 1
-        _write(path, keep)
-    return keep["saves"]
+        old = _read(path, {})
+        n = int(old.pop("saves", 0) or 0)
+        behind = bool(old) and data.get("saves") != n
+        if behind:
+            keep = _join(old, keep)
+        _keep_day_copy(uid, path)
+        _write(path, {**keep, "saves": n + 1})
+    return n + 1, keep if behind else None

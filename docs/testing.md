@@ -12,18 +12,21 @@ The tools are in `tools/`. They use Playwright with Microsoft Edge (`pip install
 
   After code changes, copy the files again and restart it. The robot logs in with `LOGIN=user:password` (test accounts only, never a real one).
 
+  **Which test account:** an admin one, because nothing is locked for it. Only the what-if parts `easier` and `closed-levels` need a child one: the parent's report shows only children. With the wrong kind the test waits and stops with a timeout, though the game is fine.
+
 ## The checks
 
 | tool | what it does |
 |---|---|
-| `node tools/story_check.mjs app/lessons/english-homework.js [lines.txt]` | Story parts: bites join to the exact book text, every ladder question has its help, duplicate question ids, Hindi share per part. Writes all lines with the second argument. |
-| `node tools/voice_lines.mjs . lines.txt` | Every line the story and homework parts can say, plus chapter-screen lines and the engine's fixed lines, ready to queue (`voice.md`). |
-| `BASE=… LOGIN=… SETTLE=900 python tools/test_play.py <outdir> 390x844 x:1:homework` | **The robot.** It plays every part of a lesson and screenshots each page. The first answer is wrong on purpose. It reports stars, emojis on screen and page errors. Run it at phone size (390x844) and laptop size (1280x800), and look at the screenshots. |
-| `BASE=… LOGIN=… python tools/what_if_paths.py <outdir>` | Walks the teaching method's what-if paths in Mia part 1: Hindi answer, "I don't know", wrong ×3, silence, no microphone, the हिंदी button, word fading after a reload, resume, easier after 3 wrong. It prints `PROBLEMS: none` when all is well. |
-| `BASE=… LOGIN=… python tools/save_retry.py` | Progress saving: failed saves are retried, unsent progress is sent at the next start, an old device copy never overwrites newer progress. |
+| `node tools/story_check.mjs` | Story parts: the pages say the book's words in order (the text is in `BOOK` in that file), her turn after every page, no listening page over 16 s, words explained once, every word asked in a question, help for each question, Yes and No balanced, lines too long to record. Then a table with one row for each part. `node tools/story_check.mjs pages` shows every page with its seconds. |
+| `node tools/voice_lines.mjs lines.txt [index.json]` | Every line Mithu can say in **all** lessons, with the questions about words that come back, the help after a wrong answer, the chapter screens and the engine's own lines (`stepLines` in `engine.js`). With a server's `app/voice/index.json`: only the lines without a recording there, ready to queue (`voice.md`). (`tools/browser_stub.mjs` lets node load the game's code.) |
+| `python tools/voice_check.py lines.txt [--redo]` | What the recordings really say: finds lines said twice or wrongly, and records them again with `--redo` (`voice.md`). |
+| `BASE=… LOGIN=… SETTLE=900 python tools/test_play.py <outdir> 390x844 x:1:homework` | **The robot.** It plays every part of a lesson (`START=5 COUNT=2` plays only 2 parts from the 6th on, so several short runs can go side by side) and screenshots each page. The first answer is wrong on purpose. It reports stars, why it stopped if it did (`stopped.png`), emojis on screen, **anything cut off** (a button or words outside the window or wider than their card), pictures that never come, and page errors. Run it at 360x640 (a small phone with the browser's bar), 390x844 and 1366x650 (a laptop's browser window), and look at the screenshots. |
+| `BASE=… LOGIN=… python tools/what_if_paths.py <outdir> answers` | Plays like a real child. Its parts do not depend on each other, so run them at the same time (up to four), each with its own LOGIN: `answers` (Hindi answer, a sentence built wrong, "I don't know", wrong ×3, silence, the हिंदी button and the speaker), `words` (known words lose their Hindi, words come back, closed on the first page), `nomic` (a part from a saved place, without a microphone), `easier` (3 wrong in a row), and `closed-story`, `closed-ladder`, `closed-maths`, `closed-levels` (the app is closed in the middle of a lesson: it goes on at that page, and nothing she answered is lost). Each ends with `all right` when all is well. |
+| `BASE=… LOGIN=… python tools/start_and_save.py` | A weak line, about a minute: each file missing once or for good, no internet, saves that fail, an app that is closed, two devices. The game starts by itself with all her stars, or says what is wrong; nothing she earned gets lost. Run it after any change to `app/index.html`, the start or the saving in `app/app.js`, or `accounts.py`. |
 
 Hooks the engine has for tests:
-- `window.__fast`: fast timings, no diary.
+- `window.__fast`: fast timings, no diary. With `window.__spoken = []` too, every line Mithu says is added to it (his bubble shows other, shorter words while he speaks Hindi).
 - `window.__listenFake`: a made-up answer instead of the microphone.
 - `window.__step`: the current step.
 - `#play[data-step]`.

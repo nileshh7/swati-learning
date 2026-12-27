@@ -1,7 +1,11 @@
-"""The robot: plays every part of a lesson, screenshots each page, reports stars, emojis on screen and
-page errors (docs/testing.md). The first answer of each question is wrong on purpose.
+"""The robot: plays every part of a lesson, screenshots each page, reports stars, emojis on screen, buttons
+or words that run off the screen or out of their card, pictures that never come, and page errors (docs/testing.md). The first answer of
+each question is wrong on purpose.
 
     BASE=http://127.0.0.1:8013 LOGIN=tadmin:testpass123 SETTLE=900 python tools/test_play.py <outdir> 390x844 x:1:homework
+
+START=5 COUNT=2 plays only 2 parts from the 6th on, so a long lesson can be split over several runs at
+the same time (each with its own LOGIN and outdir).
 """
 import os
 import sys
@@ -15,7 +19,31 @@ BASE = os.environ.get("BASE", "http://localhost:8000")
 LOGIN = os.environ.get("LOGIN", "test:1234").split(":")
 PROPS = {"box", "table", "shelf", "scale", "cone", "plate"}
 errors = []
+START, COUNT = int(os.environ.get("START", 0)), int(os.environ.get("COUNT", 99))
 EMOJI_FOUND = {}
+CUT_OFF = {}
+# A button or a line of text outside the window, or a word wider than its card.
+FIND_CUT = r"""() => {
+  const out = [];
+  const name = (el) => `${el.className || el.tagName} "${el.textContent.trim().slice(0, 30)}"`;
+  document.querySelectorAll('#play .play-bar button, #play .bubble, #play .talk-btns button, #play .actions button, #play .actions .say-line, #play .m-slot, #play .mic-label').forEach((el) => {
+    const r = el.getBoundingClientRect();
+    if (!r.width || getComputedStyle(el).visibility === 'hidden') return;
+    if (r.bottom > innerHeight + 2 || r.right > innerWidth + 2 || r.left < -2 || r.top < -2) out.push('off the screen: ' + name(el));
+  });
+  document.querySelectorAll('#play .shape.card, #play .m-tile, #play .m-slot, #play .bubble').forEach((el) => {
+    const box = el.getBoundingClientRect();
+    if (box.width) for (const t of el.querySelectorAll('b, small, span')) {
+      const range = document.createRange(); range.selectNodeContents(t);
+      const r = range.getBoundingClientRect();
+      // the line boxes are a little taller than the letters
+      if (r.width > box.width + 1 || r.height > box.height + 0.4 * parseFloat(getComputedStyle(t).fontSize)) { out.push('too big for its card: ' + name(el)); break; }
+    }
+  });
+  return [...new Set(out)];
+}"""
+# Every picture on the page is loaded and has popped in.
+PICTURES_IN = """() => [...document.querySelectorAll('#play .stage img')].every((m) => m.complete && m.naturalWidth)"""
 FIND_EMOJI = r"""() => { const t = document.body.innerText; return [...new Set(t.match(/\p{Extended_Pictographic}|[0-9]\uFE0F?\u20E3|#[a-z][a-z-]+/gu) || [])]; }"""
 
 STROKES = {
@@ -78,7 +106,22 @@ def act(page, step):
             except Exception:
                 pass
     elif t == "story":
-        page.locator("#play .actions .btn-go").click(timeout=10000)
+        page.locator("#play .actions .btn-go").click(timeout=20000)  # its lines are read first; Next, or "I did it"
+    elif t == "make":
+        page.wait_for_selector("#play .make-box:not(.asleep)", timeout=12000)
+        words = [p["text"] for p in step["parts"] if not p.get("given")] + ["."]
+        tiles = lambda: page.evaluate("[...document.querySelectorAll('#play .m-pool .m-tile')].map((b) => b.dataset.w)")
+        piece = lambda w: page.locator("#play .m-pool .m-tile").nth(tiles().index(w)).click()
+        for w in (words[-1], words[1]):  # the full stop first, then the wrong piece: neither may go in
+            piece(w)
+            page.wait_for_timeout(150)
+        assert len(tiles()) == len(words), "a wrong piece went into the sentence"
+        for k, w in enumerate(words):
+            piece(w)
+            page.wait_for_timeout(120)
+            if k == 1:
+                page.wait_for_timeout(500)
+                page.screenshot(path=f"{OUT}/{step['rid']}_half.png")
     elif t == "teach":
         if not step.get("auto"):
             page.locator("#play .actions button", has_text="Next").click()
@@ -108,18 +151,20 @@ def act(page, step):
     elif t == "tap":
         ans = step["answer"] if isinstance(step["answer"], list) else [step["answer"]]
         if step.get("skill") == "bd" and not MISTAKE["done"] and not step.get("all"):
-            MISTAKE["done"] = True
             other = "Ld" if ans[0] == "Lb" else "Lb"
-            q(other).click(force=True)
-            page.wait_for_timeout(500)
+            if q(other).count():  # not every b / d question has both letters
+                MISTAKE["done"] = True
+                q(other).click(force=True)
+                page.wait_for_timeout(500)
         for a in (ans if step.get("all") else ans[:1]):
-            q(a).click(force=True)
+            (q(f"n-{a}") if q(f"n-{a}").count() else q(a)).click(force=True)  # the word under a picture counts too
             page.wait_for_timeout(150)
     elif t == "order":
         for a in step["order"]:
             q(a).click(force=True)
             page.wait_for_timeout(150)
     elif t == "match":
+        page.wait_for_selector("#play .stage:not(.asleep)", timeout=12000)  # asleep while something new is explained
         for k in range(len(step["pairs"])):
             q(f"L{k}").click(force=True)
             q(f"R{k}").click(force=True)
@@ -155,28 +200,14 @@ def act(page, step):
         page.mouse.up()
 
 
-with sync_playwright() as p:
-    browser = p.chromium.launch(channel="msedge")
-    page = browser.new_page(viewport={"width": W, "height": H})
-    page.on("pageerror", lambda e: errors.append(str(e)))
-    page.on("console", lambda m: m.type == "error" and errors.append(m.text))
-    page.on("requestfailed", lambda r: errors.append("failed " + r.url + " " + str(r.failure)))
-    page.request.post(f"{BASE}/api/login", data={"username": LOGIN[0], "password": LOGIN[1]})
-    page.add_init_script(("window.__collect = true; window.__said = new Set();" if os.environ.get("COLLECT") else "") + ("window.__long = true;" if os.environ.get("LONG") else "") + ("window.__offtopic = true;" if os.environ.get("OFFTOPIC") else "") + """window.__fast = true;
-      window.__tries = {};
-      window.__listenFake = async () => {
-        const st = window.__step; const n = (window.__tries[st.rid] = (window.__tries[st.rid] || 0) + 1);
-        const t = n === 1 && window.__offtopic && st.kind === 'tell' ? "I don't know" : n === 1 && st.kind !== 'tell' ? 'banana' : st.kind === 'read' ? st.text : st.kind === 'answer' ? st.answer : (window.__long ? 'once upon a time there was a little brown puppy who lived with a kind family and one day he ran after a red ball into the big park and he could not find his way home so he sat under a tree and cried' : 'the little puppy was lost in the park');
-        return { texts: [t], spoke: true };
-      };
-      localStorage.setItem('account', JSON.stringify('test'));""")
+def play_all(page):
     page.goto((f"{BASE}/app/#/x/{CH.split(':')[1]}/{CH.split(':')[2]}" if CH.count(":") == 2 else f"{BASE}/app/#/x/1/{CH[2:]}") if CH.startswith("x:") else f"{BASE}/app/#/chapter/0/0/{CH}")
     page.wait_for_selector("#chapter.active .unit")
     page.wait_for_timeout(500)
     page.screenshot(path=f"{OUT}/chapter.png")
-    page.locator(".unit").first.click(force=True)
+    page.locator(".unit").nth(START).click(force=True)
 
-    u = 0
+    u = START
     while True:
         prev = None
         while True:
@@ -193,15 +224,21 @@ with sync_playwright() as p:
                 page.wait_for_selector("#play .actions button", timeout=30000)
             else:
                 page.wait_for_timeout(int(os.environ.get("SETTLE", "300")))
+            try:  # the robot is faster than the pictures; one that never comes is a fault
+                page.wait_for_function(PICTURES_IN, timeout=4000)
+            except Exception:
+                errors.append(f"unit {u+1} step {i+1}: a picture did not come")
             page.screenshot(path=f"{OUT}/u{u+1:02d}_s{i+1:02d}_{step['type']}.png")
             for e in page.evaluate(FIND_EMOJI):
                 EMOJI_FOUND.setdefault(e, f"unit {u+1} step {i+1} {step.get('label') or step.get('say', '')[:40]}")
+            for e in page.evaluate(FIND_CUT):
+                CUT_OFF.setdefault(e, f"unit {u+1} step {i+1} {step['type']}")
             act(page, step)
         page.wait_for_timeout(1300)
-        if u == 0: page.screenshot(path=f"{OUT}/done.png")
+        if u == START: page.screenshot(path=f"{OUT}/done.png")
         print(f"unit {u+1}: stars {page.locator('#play .stars .lit').count()}")
         btn = page.locator("#play .done-actions button", has_text="Next")
-        if not btn.count():
+        if not btn.count() or u + 1 >= START + COUNT:
             page.locator("#play .done-actions button", has_text="Map").click()
             break
         btn.click()
@@ -218,6 +255,30 @@ with sync_playwright() as p:
     page.goto(f"{BASE}/app/#/")
     page.wait_for_timeout(800)
     page.screenshot(path=f"{OUT}/report.png", full_page=True)
+
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(channel="msedge")
+    page = browser.new_page(viewport={"width": W, "height": H})
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: m.type == "error" and errors.append(m.text))
+    page.on("requestfailed", lambda r: errors.append("failed " + r.url + " " + str(r.failure)))
+    page.request.post(f"{BASE}/api/login", data={"username": LOGIN[0], "password": LOGIN[1]})
+    page.add_init_script(("window.__collect = true; window.__said = new Set();" if os.environ.get("COLLECT") else "") + ("window.__long = true;" if os.environ.get("LONG") else "") + ("window.__offtopic = true;" if os.environ.get("OFFTOPIC") else "") + """window.__fast = true;
+      window.__tries = {};
+      window.__listenFake = async () => {
+        const st = window.__step; const n = (window.__tries[st.rid] = (window.__tries[st.rid] || 0) + 1);
+        const t = n === 1 && window.__offtopic && st.kind === 'tell' ? "I don't know" : n === 1 && st.kind !== 'tell' ? 'banana' : st.kind === 'read' ? st.text : st.kind === 'answer' ? st.answer : (window.__long ? 'once upon a time there was a little brown puppy who lived with a kind family and one day he ran after a red ball into the big park and he could not find his way home so he sat under a tree and cried' : 'the little puppy was lost in the park');
+        return { texts: [t], spoke: true };
+      };
+      localStorage.setItem('account', JSON.stringify('test'));""")
+    try:
+        play_all(page)
+    except Exception as e:   # say why, with a picture of what was on the screen
+        page.screenshot(path=f"{OUT}/stopped.png")
+        errors.append("THE ROBOT STOPPED: " + str(e).strip().splitlines()[0])
     browser.close()
 print("emojis on screen:", EMOJI_FOUND or "none")
+print("cut off:", CUT_OFF or "none")
 print("errors:", errors or "none")
+sys.exit(bool(errors or CUT_OFF or EMOJI_FOUND))

@@ -10,6 +10,8 @@ import sys
 from datetime import datetime
 
 LOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "voice_log.txt")
+PAGES = ("teach", "mission", "story")  # pages without a question
+STEP = {"unit", "type", "label", "seconds", "tries", "n", "of"}  # what a "step" line always has
 
 
 def load(day=None, who=None):
@@ -19,12 +21,11 @@ def load(day=None, who=None):
     for line in open(LOG, encoding="utf-8"):
         try:
             r = json.loads(line)
-        except ValueError:
-            continue
-        try:
             r["t"] = datetime.strptime(r["at"], "%Y-%m-%d %H:%M:%S.%f")
-        except (KeyError, ValueError):
-            continue  # older lines without a full timestamp
+            if r["ev"] == "step" and not STEP <= r.keys():
+                continue
+        except (KeyError, ValueError, TypeError):
+            continue  # older lines without a full timestamp; one strange line must not stop the whole summary
         if who and r.get("who") != who:
             continue
         if not who and r.get("who") == "test":
@@ -38,19 +39,18 @@ def summary(who=None, day=None):
     """One day of activity for the parent page: sessions, questions, mistakes and voice."""
     rows = load(day, who)
     steps = [r for r in rows if r["ev"] == "step"]
-    asked = [r for r in steps if r["type"] not in ("teach", "mission") and not r.get("nav") and not r.get("again")]
+    asked = [r for r in steps if r["type"] not in PAGES and not r.get("nav") and not r.get("again")]
     sessions = []
     for r in steps:
         last = sessions[-1] if sessions else None
         if last and last["unit"] == r["unit"] and (r["t"] - last["_end"]).total_seconds() < 600:
             last["_end"] = r["t"]
         else:
-            last = {"unit": r["unit"], "_start": r["t"], "_end": r["t"], "questions": 0, "wrong": 0, "stars": None, "quit": False}
+            last = {"unit": r["unit"], "_start": r["t"], "_end": r["t"], "questions": 0, "wrong": 0, "stars": None}
             sessions.append(last)
-        if r["type"] not in ("teach", "mission") and not r.get("nav") and not r.get("again"):
+        if r["type"] not in PAGES and not r.get("nav") and not r.get("again"):
             last["questions"] += 1
             last["wrong"] += 1 if r["tries"] else 0
-        last["quit"] = bool(r.get("quit"))
     for r in rows:
         if r["ev"] == "unit-done":
             for sess in reversed(sessions):
@@ -106,7 +106,7 @@ def main():
             print(f"Problems '{ev}': {n}")
 
     print("\n== Questions ==")
-    asked = [r for r in steps if r["type"] not in ("teach", "mission") and not r.get("nav") and not r.get("again")]
+    asked = [r for r in steps if r["type"] not in PAGES and not r.get("nav") and not r.get("again")]
     if asked:
         secs = sorted(r["seconds"] for r in asked)
         print(f"{len(asked)} questions · median {secs[len(secs) // 2]} s · first try right {sum(r['tries'] == 0 for r in asked)}")

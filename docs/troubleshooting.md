@@ -20,13 +20,17 @@ Start with her diary (`logs.md`). Every row below says what the diary shows.
 |---|---|---|
 | Silence for seconds, then the line, `src: live` | the line was not recorded on this server | queue it (`voice.md`); chapter-screen lines are easy to forget |
 | A line is cut short or a word is missing, or `[voice] gave up on:` in the log | wording the voice treats as an order (`Say: X!`), or English before Hindi in one line | reword: "Can you say X?", separate EN and HI lines |
+| Mithu says a line twice, leaves words out, or says something strange ("must reply", "Indian English accent, pace lively") | the recording itself is wrong: Gemini said a short line twice, or read its own instructions aloud | `tools/voice_check.py` lists such recordings and `--redo` records them again (`voice.md`). Each server has its own recordings, so check there too |
 | English sounds odd inside a Hindi line | expected: Gemini reads English words inside Hindi lines | have the parent listen; simplify the line |
 
 ## Progress and lessons
 
 | symptom | likely cause | look / fix |
 |---|---|---|
-| Stars or words missing after playing | saves failed: diary `save-failed`, nginx 500 on `PUT /api/progress` | since 24 Dec saves are retried and kept on the device (`progress-data.md`) |
+| Stars or words missing after playing | saves failed: diary `save-failed`, nginx 500 on `PUT /api/progress` | saves are tried again and kept on the device, and copies from two devices are joined (`progress-data.md`). The file as it was on an earlier day: `data/progress/old/` |
+| Her stars look wiped out or old on `localhost` / `:8443` | the PC preview has its own copy of her progress; the live one is complete | compare with the live file, then bring it over: "Showing her real stars on the PC preview" in `progress-data.md` (25 Dec) |
+| She has to do pages again that she had done | before 25 Dec her page was kept only with the back button, and only in stories. Now a lesson begins again only when it has changed since (another number of pages) | diary: `unit-start` with `from`, and the `away` before it; `resume` in her progress file |
+| The game stays on "Loading…" or says "The game did not come" | a file or her progress did not arrive: weak internet, or the server is down | the page tries 3 times by itself, then shows "Try again" (`noGame` in `app/index.html`). Diary `start-retry` says how often that happens. If it never opens anywhere: `systemctl status learn`, `journalctl -u learn` |
 | A lesson is locked | parts unlock in order for a child | finish the earlier part; the admin opens everything |
 | The PC preview shows different progress from the live site | they do not share data | expected |
 | Hindi stopped too early for a word | the word had 2 right days | `progress.words`; picture taps after a microphone problem no longer count (since 24 Dec) |
@@ -39,6 +43,8 @@ Start with her diary (`logs.md`). Every row below says what the diary shows.
 |---|---|---|
 | Warning "Mia: the bites are not the book sentence" | the bites don't join to the exact text | `tools/story_check.mjs`; fix the bites (`making-stories.md`) |
 | She quits on a page | too long or too hard. 24 Dec: a 35 s listen-only page | diary `step` `seconds` and `quit`; shorten the page or add a tap |
+| A button, the microphone or a word runs off the screen or out of its card | a small phone, many or long pieces | the game makes room by itself: `fit`, `squeeze` and `keepIn` in `engine.js`. The robot reports it as "cut off"; look at the page in her screen size (diary `unit-start`, `screen`). Shorter pieces help |
+| A picture is missing on a page | the file is missing or came too late | the robot reports "a picture did not come"; check `app/pictures/<name>.svg` |
 | An emoji or `#name` shows on screen | an emoji in a lesson, or a picture name without its file | the robot reports "emojis on screen"; check `app/pictures/<name>.svg` |
 | The robot hangs on a speaking step | it pressed the sleeping mic | wait for `.speak-box:not(.asleep)` |
 | A Python script crashes on Hindi text on Windows | console encoding | `PYTHONIOENCODING=utf-8` |

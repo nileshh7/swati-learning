@@ -7,6 +7,7 @@ const P = {
   mic: '<rect class="fill" x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M12 18v4M8 22h8"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
   play: '<path class="fill" d="M7 4l13 8-13 8z"/>',
+  pause: '<rect class="fill" x="6" y="4" width="4" height="16" rx="1"/><rect class="fill" x="14" y="4" width="4" height="16" rx="1"/>',
   left: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
   back: '<path class="fill" d="M17 4 4 12l13 8z"/>',
   skip: '<path class="fill" d="M5 4l10 8-10 8z"/><path d="M19 5v14"/>',

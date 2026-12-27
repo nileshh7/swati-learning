@@ -138,7 +138,10 @@ const sameWord = (want, got, reading = false) => want === got || SAME[want]?.inc
 const OTHER_SCRIPT = /(?=\p{L})\P{Script=Latin}/u;
 export const latin = (texts) => texts.filter((t) => t && !OTHER_SCRIPT.test(t));
 
-// Did she read `text`? Uses whichever guess of the listener fits best.
+// Little words are said fast and the listeners drop them ("Torainbow is colourful").
+const LITTLE = new Set(['the', 'a', 'an', 'is', 'to', 'of', 'it', 'and', 'in', 'on']);
+// Did she read `text`? Uses whichever guess of the listener fits best. One little word not heard is fine
+// when every other word was.
 // Returns { words: [{ word, ok }], ok, heard }.
 export function readCheck(text, texts) {
   const shown = String(text).split(/\s+/).filter(Boolean);
@@ -151,7 +154,9 @@ export function readCheck(text, texts) {
     const score = marks.filter(Boolean).length;
     if (score > best.score) best = { marks, score, heard: t };
   }
-  return { words: shown.map((word, i) => ({ word, ok: best.marks[i] })), ok: best.marks.every(Boolean), heard: best.heard };
+  const missed = want.filter((w, i) => !best.marks[i]);
+  const ok = !missed.length || (missed.length === 1 && LITTLE.has(missed[0]) && want.length >= 3);
+  return { words: shown.map((word, i) => ({ word, ok: ok || best.marks[i] })), ok, heard: best.heard };
 }
 
 // Does her answer contain one of the key words (or key phrases)?

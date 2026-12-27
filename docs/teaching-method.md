@@ -2,20 +2,52 @@
 
 The goal is **strong English**. Swati is in an English-medium school but finds long English sentences hard. Simple Hindi is a **bridge**, not the destination. It helps her understand, then fades out word by word. The plan the parent approved, with all its what-if charts, is `PLAN_teaching_method.html` (project root, gitignored).
 
-Code: `app/engine.js` (teach, tap, choose, speak, main loop) and the helpers in `app/lessons/english-homework.js` (`sentence`, `bite`, `askQ`, `tapQ`, `preview`).
+Code: `app/engine.js` (teach, tap, choose, speak, make, match, main loop) and the helpers in `app/lessons/english-homework.js` (`listen`, `askQ`, `tapQ`, `build`, `sayIt`, `tenseGame`, …).
 
-## One book sentence = four pages
+## What her data says (25 Dec 2026)
 
-1. **Bites page** (`teach`, `startHere`). The sentence is cut into bites of 3–5 words, each with its picture.
-   - **Easy bite:** English only.
-   - **Hard bite:** the *sandwich*: English, then its short Hindi meaning, then English again.
-   - **Word cards:** at most 2 pop up on the picture, the English word with its Hindi under it.
-   - **Grammar tip:** said only the first time she meets the word, e.g. *live → lived*, *have/has → had*, *am/is/are → was/were*. `mem.tipHeard` and `markTip` track this.
-2. **Say it with me** (`speak`, kind `echo`). She says one short bite after Mithu. It always ends happily within two tries.
-3. **Whole sentence** (`teach`, auto). Mithu says the book sentence in English, with the pictures changing as he speaks.
-4. **Question**, asked in English. The question word shows its Hindi on a chip (`Where = कहाँ`). The full Hindi question is only help.
+This is why the stories were rebuilt. Look at the newest data before changing the method again (`logs.md`, the report, `SWATI_NOTES.md`).
 
-Each part starts with a **preview**: one English line, then 2 short Hindi lines about today's part, then "ध्यान से English सुनो!". It ends with **3 English-only review questions**, then "What happens next? Play … to find out!". One part is about 5 minutes and about 20 steps.
+- **She leaves while she is only listening.** On 22, 23 and 24 Dec she left a story each time during a long listening or waiting stretch. One page lasted 44 s.
+- **She is quick and happy when she does something:** tapping, matching, building.
+- **Her teacher's first wish is full sentences.** She answers in single words and forgets the capital letter and the full stop. Much text on a page frightens her.
+- **She finds tricks.** She noticed when the right answer was always first, and she would notice "it is always No".
+- **Long repeats annoy her:** the English again after the Hindi, or a word explained twice.
+
+## The rhythm: listen a little, then it is her turn
+
+1. **Listening page** (`listen`), **at most about 16 s**.
+   - Mithu reads one book sentence in English, word for word, at natural speed. The picture changes with his voice.
+   - Then short Hindi that explains by asking and answering: *"Huge मतलब बहुत बड़ा, castle मतलब महल। मिया और दादी कहाँ रहती थीं? In a huge castle!"* The English is not said again after it.
+   - At most 2 word cards pop up when their words are said.
+   - A long sentence takes two pages; the second says the rest.
+2. **Her turn, after every page.** She taps a picture, answers Yes or No, or speaks.
+3. **She builds the full answer** (`build`): *Who? Did what? Whom? What? Where?*, one piece at a time, with the full stop last. These are the same questions Mithu explains with. Every full answer the school worksheet wants is built by her in this way.
+4. **"Now you say it!"** (`sayIt`): she says the sentence she has just built.
+
+A part ends with one or two short games: the past tense match (`tenseGame`), picture and word (`wordGame`), present or past (`nowOrPast`). It has 13–20 steps, 8–13 of them hers, and takes 4–5 minutes.
+
+**Yes and No are balanced** (3 and 3), and picture answers are mixed each time. The checker counts them.
+
+**Hindi is heard, English is read.** While Mithu speaks Hindi, his bubble shows the short English it belongs to, never the Hindi text.
+
+**Pause button** (top bar, listening pages only): Mithu stops at once. On play he says the line he was in again from its start.
+
+## Words explained once
+
+- **Each new word is explained once** in all the stories together. The checker names any word explained twice.
+- **Past verbs** always get the same simple words: *"Said, say का past tense है।"* One per page at most, the first time she ever meets the verb, and the match game at the end of the part covers the rest. What past tense means (*"Past tense मतलब भूतकाल, जो बात हो चुकी है।"*) is said once ever. "Present tense" comes once too. No harder grammar words.
+- **"Every sentence starts with a capital letter and ends with a full stop"** is said once, after the first sentence she builds.
+
+## Words that come back
+
+- When she starts a new part, up to **3 quick "Tap the castle!" questions** come after its first page. They are about words of the parts she has finished: first the ones she got wrong, then the ones she got right on one day only.
+- Two right days and a word is known. It stops coming back, and the Hindi on its pages stops.
+- They are left out when she continues a part she had left.
+
+## Her own story
+
+She tells the beginning, the middle and the end of The Lost Puppy with a sentence starter on the screen (*"Mona saw …"*). The last page, **My story**, has those three parts in two lines each, made of the sentences she built. Mithu reads it, and her mission is to write it in her notebook. That is question 5 of the worksheet.
 
 ## The help ladders (what-ifs)
 
@@ -24,41 +56,48 @@ Each part starts with a **preview**: one English line, then 2 short Hindi lines 
 - 1st wrong answer: English hint, with the pictures flashing.
 - 2nd wrong answer: the question in Hindi.
 - 3rd wrong answer: the right one pulses and Mithu says "Look! This one. Tap it!".
-- Quiet for 8 s: the question again, slower, then in Hindi.
+- Quiet for 8 s: the question again, then in Hindi.
+
+**Building a sentence** (`build`, engine `make`):
+- Only the right piece goes in. A wrong one shakes, and she hears the sentence again.
+- Wrong twice, or quiet for 9 s: the right piece pulses.
+- However many wrong taps, it counts as one mistake.
 
 **Speaking questions** (`askQ`, speak kind `answer` with ladder):
 - **Right in English:** praise, then the full answer.
 - **Right in Hindi** (a `hiKeys` word): "Right! In English we say castle. Can you say castle?". She gets one try at the English word, and it ends happily either way. A Hindi answer does not count as knowing the word.
 - **Wrong:** 1st → English hint; 2nd → Hindi hint; 3rd → Mithu tells the answer and she says it after him.
 - **"I don't know" / "मुझे नहीं पता":** "That's okay!", then Mithu tells the answer. **No star is lost.**
-- **Quiet:** the question again, slower, then in Hindi, then **picture buttons** (`tapBackup`, the right one first).
+- **Quiet:** the question again, then in Hindi, then **picture buttons** (`tapBackup`, the right one first).
 - **No microphone, or the server can't listen:** picture buttons straight away. Since 24 Dec a right picture here gives **no word credit** and does not count toward "harder".
 
 **The microphone button sleeps** (dimmed, "Listen to Mithu first") while Mithu says the question or the words to say. This is the same rule as the pictures. On 24 Dec she pressed it at once and cut Mithu off after 0.1 s.
 
 ## Hindi fades per word
 
-- `progress.words[word] = { ok: [days answered right in English], tip: first day, again: day }`.
-- A word is **known** once it has right English answers on **2 different days**. Mithu then leaves out the Hindi of a bite whose words are all known.
-- A wrong answer clears that word's days (`again`), so the word goes onto the practice list.
-- **3 wrong in a row:** the adventure gets easier (picture buttons for speaking, Hindi for every bite).
+- `progress.words[word] = { ok: [days answered right in English], told: day it was explained, again: day }`.
+- A word is **known** once it has right English answers on **2 different days**. Mithu then leaves out the Hindi of a page whose words are all known.
+- A wrong answer clears that word's days (`again`), so the word goes onto the practice list and comes back first.
+- Saying a sentence after Mithu, or building one, gives no word credit.
+- **3 wrong in a row:** the adventure gets easier (picture buttons for speaking, Hindi on every page).
 - **4 right in a row:** it gets harder (Hindi is skipped for words she met before).
-- **The हिंदी button**, next to the speaker, plays the current bite's or question's Hindi, then the English again. Presses are counted (`hiPress`).
+- **The हिंदी button** says the Hindi of the page or question, once. The page then does not say it again. The English is repeated only when the button cut it off. Presses are counted (`hiPress`).
+- **The speaker button** says the English words that are written in the bubble, also after Mithu has spoken Hindi.
 
 ## Leaving and coming back
 
-If she leaves halfway, the part starts again at the bites page of that sentence ("Last time we stopped here. Let us go on!"). This is kept in `progress.resume`.
+Every lesson goes on where she stopped, also when the phone was locked or the app just closed: "Last time we stopped here. Let us go on!" Its card in the list says **Go on**.
+- A story goes on at the listening page of that sentence, any other lesson at the page she was on. There is no warm-up again.
+- What she answered before the break counts for the stars and is in the report. A question she meets again keeps its first answer.
+- The ◀ button takes her back to earlier pages.
+
+This is kept in `progress.resume` (`progress-data.md`).
 
 ## What the parent sees
 
 In the report (admin):
+- **Right first time**, with rows for words, making sentences and past tense.
+- **Sentences she made**: right at once, or which question needed help and what she put there first.
 - **Mithu's Hindi share**, which should go down over time: Mia 1 was 23% for Swati on 24 Dec, against 63% with the old method.
-- "English words she knows (no Hindi needed)".
-- "Words to practise".
+- "English words she knows (no Hindi needed)" and "Words to practise".
 - Her told story parts.
-
-## Rules that came from watching her
-
-- **Story pages:** one sentence a page, read slowly (rate 0.85 and a 1 s pause), a quick question after almost every page, and pictures timed to the voice. More in `making-stories.md`.
-- **English and Hindi are always separate voice lines:** Gemini dropped an English sentence put before a Hindi one.
-- **No listen-only stretch too long:** she left on 24 Dec during a 35 s page with two bites and two tips. The longest pages are about 44 s. Watch the diary's `step` seconds.

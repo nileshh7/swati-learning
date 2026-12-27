@@ -23,5 +23,5 @@ for raw in open(path, encoding="utf-8"):
         slow = " !!slow" if (rest.get("delayMs") or 0) > 1500 else ""
         print(f"{at} said  {rest.get('src')} d={rest.get('delayMs')} L={rest.get('lengthMs')}{slow} | {str(rest.get('text', ''))[:110]}")
     else:
-        bad = " !!" if rest.get("err") or rest.get("quit") or ev in ("save-failed", "save-unsent-dropped") else ""
+        bad = " !!" if rest.get("err") or rest.get("quit") or ev in ("save-failed", "start-retry") else ""
         print(f"{at} {ev:<10}{bad} {json.dumps(rest, ensure_ascii=False)[:300]}")

@@ -84,11 +84,17 @@ const sight = (word, others) => {
 // Find a little word inside a sentence (each word is a card).
 const findWord = (sentence, word, e) => {
   const words = sentence.split(' ');
-  const gap = 90 / words.length;
+  // Each card as wide as its word: with equal cards "park." stuck out of its own.
+  const size = words.map((w) => w.length + 1.6);
+  const all = size.reduce((a, b) => a + b);
+  const wide = size.map((n) => (94 * n) / all);
+  const fs = Math.min(12, ...words.map((w, k) => ((wide[k] - 2) * 1.33 - 3) / (w.length * 0.58)));
+  let end = 3;
+  const cards = words.map((w, k) => { end += wide[k]; return S(`F${k}`, 'card', end - wide[k] / 2, 70, wide[k] - 2, 22, { text: w, fs }); });
   return {
     type: 'tap', skill: 'sight', rid: `find-${word}-${sentence}`, label: `find "${word}" in "${sentence}"`, want: word,
     say: `Find the word ${word}.`, show: 'Find the word you hear! 🔊', bg: 'paper',
-    scene: [E('pic', e, 50, 26, 24, { p: 1 }), ...words.map((w, k) => S(`F${k}`, 'card', 5 + gap * (k + 0.5), 70, gap * 0.86, 22, { text: w, fs: 11 }))],
+    scene: [E('pic', e, 50, 26, 24, { p: 1 }), ...cards],
     answer: words.flatMap((w, k) => (w.replace(/[.!?]/g, '').toLowerCase() === word.toLowerCase() ? [`F${k}`] : [])),
   };
 };

@@ -5,6 +5,7 @@
 - **The app:** `/srv/learn`, run by the user `learn`, with its own `.venv`.
   - Service: `learn.service` on 127.0.0.1:8070 (`deploy/learn.service`).
   - Gemini key: `/etc/learn/secrets.env` (root only).
+  - Drawings, code and lists are sent zipped by `serve.py` (`send_head`), about a third of the size. The pictures of one story part are over 1 MB otherwise. The list of recordings is sent again only when it has changed. On weak mobile data the game now opens in about 3 s the first time and 1 s after that (before: 6 s and 3 s).
 - **nginx site:** `/etc/nginx/sites-available/learn.krushiflow.com`, from `deploy/learn.nginx.conf` with LEARN_DOMAIN replaced.
   - Certificate via certbot webroot `/var/www/learn-acme`.
   - nginx 1.24: use `listen 443 ssl http2;`.
@@ -50,3 +51,5 @@ An nginx change is not part of `update.sh`. Copy the file by hand, then `nginx -
 - **On the PC:** http://localhost:8000.
 - **Phones on the same Wi-Fi:** https://<PC IP>:8443 (a self-signed certificate; the phone warns once: Advanced, then Proceed). The http address redirects to the https one.
 - **Its own data and voice:** it uses `data/` and `app/voice/`, so it does not share progress with the live site.
+- **Before the parent tries it as Swati:** bring her live progress over (`progress-data.md`, "Showing her real stars on the PC preview"). Her copy on the PC gets old, and then it looks as if everything was wiped out.
+- **It serves the files you are editing.** While the parent may be trying it, test an edit on the throwaway server first (`testing.md`).

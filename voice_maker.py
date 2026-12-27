@@ -8,6 +8,7 @@ The API key never leaves this PC.
 """
 import asyncio
 import base64
+import difflib
 import hashlib
 import json
 import os
@@ -38,6 +39,13 @@ HINDI_SYSTEM = ("You are the voice of a children's learning app, not a chatbot. 
                 "(with a few English words) for a 6-year-old girl in India. Read it aloud EXACTLY as written, word for word, "
                 "in natural, clear Hindi, and say the English words in Indian English. Say nothing else: no greeting, no reply, "
                 "no translation. Warm, happy, gentle teacher voice, calm clear pace.")
+# One English word alone. With SYSTEM "pig!" sounded like "big" and "deer!" like "Dior": 12 of 20 takes were
+# understood, with this 18 of 20 (25 Dec 2026). She spells and reads these words, so their sounds must be clear.
+WORD_SYSTEM = ("You are the voice of a children's reading app. The user's text is one word that a child in India is learning "
+               "to read and spell. Say it once, EXACTLY as written, and say nothing else. Speak like a warm, happy teacher saying "
+               "a new word: clear and careful, so that the first and the last sound are easy to hear, with a small puff of air on "
+               "p, t and k. Natural length, not stretched, not spelled out.")
+CHEERS = {"super", "awesome", "fantastic", "yes", "correct", "good", "hi", "listen"}  # one word, but not one to learn
 DEVANAGARI = re.compile("[\u0900-\u097F]")
 SOUND_SYSTEM = ("You are the voice of a children's phonics app. The user's text is one short letter sound. Say only that "
                 "sound, short and clear, the way a teacher shows a letter sound to a child. Say nothing else.")
@@ -55,8 +63,10 @@ def normalise(text):
     return re.sub(r"\s+", " ", str(text)).strip()
 
 
-def file_for(text):
-    return hashlib.sha1(text.encode("utf-8")).hexdigest()[:16] + ".mp3"
+def file_for(text, mp3):
+    """Every recording has a name of its own, also when a line is recorded again: a phone keeps the files it has
+    for good (serve.py) and still gets the new one at once."""
+    return f'{hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]}-{hashlib.sha1(mp3).hexdigest()[:6]}.mp3'
 
 
 def _read(path, default):
@@ -148,7 +158,7 @@ def speak_now(text, timeout=12):
     try:
         pcm, said = asyncio.run(asyncio.wait_for(_live(text, key), timeout))
         if pcm and (text.lower() in PHONICS or matches(text, said, len(pcm) / 48000)):
-            mp3 = _to_mp3(pcm)
+            mp3 = _to_mp3(pcm)[0]
     except Exception as e:
         print(f"[voice] live error: {type(e).__name__} {str(e)[:80]}", flush=True)
     _finish(text, mp3)
@@ -160,30 +170,55 @@ def _words(t):
     return re.findall(r"[a-z0-9'\u0900-\u0963\u0966-\u097F]+", t.lower().replace("’", "'"))
 
 
+def said_twice(want, got):
+    """The words of the text come a second time ("Tap the gift. Tap the gift."): Gemini does that now and
+    then, and it is just the repeating that makes a child impatient."""
+    n = len(want)
+    return n > 0 and sum(got[k:k + n] == want for k in range(len(got) - n + 1)) > 1
+
+
+def usual_seconds(text):
+    """How long the voice usually takes, without the quiet at both ends (measured on 1,800 recordings)."""
+    return 0.6 + 0.078 * len(text) if DEVANAGARI.search(text) else 1.0 + 0.066 * len(text)
+
+
 def matches(text, said, seconds):
     """Check a recording: about as long as the text needs, and (when Live sends one) the
-    transcript has the text's words and not much more. Live sometimes sends no transcript."""
+    transcript has the text's words, once, and not much more. Live sometimes sends no transcript."""
     if seconds < 0.3 or seconds > 0.12 * len(text) + 3:
         return False
     want, got = _words(text), _words(said)
+    if said_twice(want, got):
+        return False
     if not got:
         return True
-    if len(want) <= 2:
-        return len(got) <= len(want) + 2
+    if len(want) <= 2:  # "must reply" was once accepted for "bin!". Numbers may be written either way (10, ten).
+        a, b = "".join(want), "".join(got)
+        other = not DEVANAGARI.search(a + b) and not re.search(r"\d", a + b) and difflib.SequenceMatcher(None, a, b).ratio() < 0.4
+        return len(got) <= len(want) + 2 and not other
     hit = sum(1 for w in want if w in got)
     if DEVANAGARI.search(text):  # Hindi: spellings vary (बड़े / बडे) and English words may come back in Hindi letters
         return hit / len(want) >= 0.5 and len(got) <= len(want) + 6
     return hit / len(want) >= 0.85 and len(got) <= len(want) + 3
 
 
+def _system(text):
+    """How this line has to be said."""
+    if text.lower() in PHONICS:
+        return SOUND_SYSTEM
+    if DEVANAGARI.search(text):
+        return HINDI_SYSTEM
+    words = _words(text)
+    return WORD_SYSTEM if len(words) == 1 and words[0] not in CHEERS else SYSTEM
+
+
 async def _live(text, key):
-    sound = text.lower() in PHONICS
     async with websockets.connect(URL, additional_headers={"x-goog-api-key": key}, max_size=None, open_timeout=20, happy_eyeballs_delay=HAPPY) as ws:
         await ws.send(json.dumps({"setup": {
             "model": f"models/{MODEL}",
             "generationConfig": {"responseModalities": ["AUDIO"],
                                  "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": VOICE}}}},
-            "systemInstruction": {"parts": [{"text": SOUND_SYSTEM if sound else HINDI_SYSTEM if DEVANAGARI.search(text) else SYSTEM}]},
+            "systemInstruction": {"parts": [{"text": _system(text)}]},
             "outputAudioTranscription": {},
         }}))
         first = json.loads(await asyncio.wait_for(ws.recv(), 20))
@@ -203,9 +238,12 @@ async def _live(text, key):
 
 
 def _to_mp3(pcm):
-    p = subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "s16le", "-ar", "24000", "-ac", "1", "-i", "pipe:0",
-                        "-af", TRIM, "-c:a", "libmp3lame", "-q:a", "5", "-f", "mp3", "pipe:1"], input=pcm, capture_output=True)
-    return p.stdout if p.returncode == 0 else b""
+    """The recording as mp3 without the quiet at its ends, and its length in seconds."""
+    raw = ["-f", "s16le", "-ar", "24000", "-ac", "1"]
+    cut = subprocess.run(["ffmpeg", "-loglevel", "error", *raw, "-i", "pipe:0", "-af", TRIM, *raw, "pipe:1"], input=pcm, capture_output=True).stdout
+    p = subprocess.run(["ffmpeg", "-loglevel", "error", *raw, "-i", "pipe:0", "-c:a", "libmp3lame", "-q:a", "5", "-f", "mp3", "pipe:1"],
+                       input=cut, capture_output=True)
+    return (p.stdout if p.returncode == 0 and cut else b""), len(cut) / 48000
 
 
 def _take():
@@ -220,10 +258,11 @@ def _take():
 def _finish(text, mp3):
     with _lock:
         if mp3:
-            with open(os.path.join(VOICE_DIR, file_for(text)), "wb") as f:
+            name = file_for(text, mp3)
+            with open(os.path.join(VOICE_DIR, name), "wb") as f:
                 f.write(mp3)
             index = _read(INDEX, {})
-            index[text] = file_for(text)
+            index[text] = name   # an older file of this line stays: a page that is open may still ask for it
             _write(INDEX, index)
         _write(QUEUE, [t for t in _read(QUEUE, []) if t != text])
         _busy.discard(text)
@@ -248,6 +287,7 @@ async def _work_once(key, fails):
             await asyncio.sleep(0.3)
             return
         mp3 = b""
+        spare = None
         for _ in range(3):
             try:
                 pcm, said = await _live(text, key)
@@ -256,9 +296,15 @@ async def _work_once(key, fails):
                 await asyncio.sleep(5)
                 continue
             if pcm and (text.lower() in PHONICS or matches(text, said, len(pcm) / 48000)):
-                mp3 = _to_mp3(pcm)
-                if mp3:
+                made, seconds = _to_mp3(pcm)
+                if made and (text.lower() in PHONICS or seconds <= 1.45 * usual_seconds(text)):
+                    mp3 = made
                     break
+                # Much longer than usual: perhaps said twice, though the transcript has it once. Try again,
+                # and keep the shortest one.
+                if made and (not spare or seconds < spare[0]):
+                    spare = (seconds, made)
+        mp3 = mp3 or (spare[1] if spare else b"")
         if not mp3:
             fails[text] = fails.get(text, 0) + 1
             if fails[text] < 3:

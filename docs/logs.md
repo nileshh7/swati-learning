@@ -14,19 +14,25 @@
 
 ## The diary (`voice_log.txt`)
 
-One JSON object per line: `{at, who, device, ev, ...}`. Test runs (`__fast`) are not logged. Events:
+One JSON object per line: `{at, who, device, ev, ...}`. Test runs (`__fast`) are not logged. A new event must not use the names `at`, `who` and `device` for its own fields. Events:
 
 | `ev` | fields | tells you |
 |---|---|---|
+| `unit-start` | `unit`, `from`, `screen` | a part opened: the page she begins at (more than 1: she goes on where she stopped), and the size of her screen. Look at a page in that size to see what she sees. |
 | `played` | `src` (saved/live/browser), `delayMs`, `lengthMs`, `rate`, `text` | each line Mithu said. `lengthMs` well under normal means it was cut off (she pressed or tapped). `delayMs` over 1.5 s means a slow start. |
+| `away` / `back` | `unit`, `n`, `of`, `seconds` | she left the app in the middle of page `n` (locked the phone, another app), or came back to it. No `back` and no `quit`: the app was closed there. `seconds` = how long the page had been open. |
 | `step` | `unit`, `n`, `of`, `type`, `label`, `seconds`, `tries`, `quit`, `nav`, `again` | each page; `quit: true` = she left here |
 | `speak` | `kind`, `heard`, `ok`, `try`, `mode`, `dontKnow` | each spoken answer |
 | `speak` with `err` | `err`, `detail`, `secure`, `page` | the microphone or listening failed: see `listening.md` |
 | `speak-tap` | `why` (offline, mic, silent, quiet, easy) | picture buttons were given instead of speaking |
 | `unit-done` | `stars`, `mistakes`, `hiShare`, `hiPress` | a part finished |
 | `harder` / `easier` | `unit` | the adventure changed level |
+| `hindi-button` | `unit`, `text` | she pressed हिंदी: that English was too hard for her |
+| `robot` | `text` | no recording and no live voice: the phone's own voice spoke |
 | `live` | `ok`, `ms`, `text` | a line recorded on the spot |
-| `save-failed` / `save-ok-again` / `save-unsent-dropped` | `status` | progress saving trouble (`progress-data.md`) |
+| `save-failed` / `save-ok-again` | `status` | progress saving trouble (`progress-data.md`) |
+| `save-joined` | | she played on another device since: the two copies were joined (`progress-data.md`) |
+| `start-retry` | `tries` | so many times something did not arrive when the game opened, and the page loaded itself again: a weak line |
 
 ## Getting Swati's logs
 

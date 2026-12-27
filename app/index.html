@@ -8,7 +8,48 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/andika-700.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css">
+  <!-- Until the first screen is there: "Loading...", and a way out when a file of the game does not arrive (weak
+       line). It stands here by itself because style.css or app.js may be the missing one. -->
+  <style>
+    #wait { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+      padding: 24px; text-align: center; background: #cdeffe; color: #2b2d42; font: 700 26px/1.3 Andika, sans-serif; animation: wait-in .4s 1.2s both; }
+    #wait img { width: 150px; height: 150px; object-fit: contain; }
+    #wait p { margin: 0; }
+    #wait small { font-size: 20px; font-weight: 400; }
+    #wait button { font: inherit; color: #fff; background: #ff6b6b; border: 0; border-radius: 40px; padding: 14px 38px; margin-top: 10px; }
+    @keyframes wait-in { from { opacity: 0; } }
+    .screen.active ~ #wait, .screen:not(.active), .no-net .w-load, :root:not(.no-net) .w-none { display: none; }
+    .seen #wait { animation: none; }
+  </style>
+  <script>
+    var page = document.documentElement.classList, broken = false; // broken: a file is missing, only loading the page again helps
+    var slow = setTimeout(noNet, 20000);
+    // app.js calls this when the first screen is there. Returns how many times the page had to start again.
+    function gameOn() {
+      var n = 0;
+      clearTimeout(slow);
+      page.remove('no-net');
+      try { n = +sessionStorage.getItem('tries') || 0; sessionStorage.removeItem('tries'); } catch (e) { /* optional */ }
+      return n;
+    }
+    // A file did not arrive: the page loads itself again, up to 3 times (what did arrive is kept, so each try
+    // needs less), and after that says so.
+    function noGame() {
+      if (broken) return;
+      broken = true;
+      var n = 3;
+      try { n = +sessionStorage.getItem('tries') || 0; sessionStorage.setItem('tries', n + 1); } catch (e) { /* no counting: say so at once */ }
+      if (n < 3) setTimeout(again, 1000 * (n + 1)); else noNet();
+    }
+    // Only when the server answers: the browser's own error page has no button for her.
+    function again() {
+      page.remove('no-net');
+      fetch('/api/version', { cache: 'no-store' }).then(function (r) { if (r.status < 500) location.reload(); else noNet(); }, noNet);
+    }
+    function noNet() { page.add('no-net', 'seen'); }
+    window.addEventListener('online', function () { if (page.contains('no-net')) again(); });
+  </script>
+  <link rel="stylesheet" href="style.css" onerror="noGame()">
 </head>
 <body>
 
@@ -84,7 +125,14 @@
   <!-- Play: one adventure -->
   <section id="play" class="screen"></section>
 
+  <!-- Seen only while no screen is up (see the style and script at the top) -->
+  <div id="wait">
+    <img src="pictures/mithu-point.svg" alt="" onerror="this.remove()">
+    <p class="w-load">Loading…</p>
+    <p class="w-none">The game did not come.<br><small>Is the internet on?<br>Ask a grown-up.</small></p>
+    <button class="w-none" onclick="again()">Try again</button>
+  </div>
 
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js" onerror="noGame()"></script>
 </body>
 </html>

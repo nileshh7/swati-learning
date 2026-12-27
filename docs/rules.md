@@ -22,7 +22,8 @@
 - **Tracing:** always a line to trace (never a blank screen). Forgiving lifts and joins. The ink follows the neat letter. Test with child-like strokes.
 - **Stories and teaching:** see `making-stories.md` and `teaching-method.md`.
   - Book text word for word.
-  - Small bites, slow voice.
+  - Whole sentences at natural speed. Only a long one takes two pages.
+  - Each word explained once, and no English again after the Hindi. Little text on the screen.
   - A question after almost every page.
   - English with fading Hindi help.
 

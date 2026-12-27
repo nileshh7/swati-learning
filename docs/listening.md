@@ -4,7 +4,10 @@
 1. **Hold to talk.** She holds the red button while she talks (a quick tap instead means: tap to start, tap again to stop). `engine.js` `speak()` handles this, with `listen.js` recording.
 2. **Mic opens early.** It opens when a speaking question appears, so her first sound isn't cut. `openMic`: no echo cancelling (Mithu is always quiet while she records), noise suppression and auto gain on.
 3. **The button sleeps while Mithu talks.** It stays dimmed while Mithu says the question or the words to say (at most 9 s), so she hears what to say first.
-4. **The clip goes to the server.** `POST /api/listen` → `speech_check.py`. Several Gemini listeners write down what they hear, *without* being told the answer.
+4. **The clip goes to the server.** `POST /api/listen` → `speech_check.py`. Three Gemini listeners write down what they hear, *without* being told the answer.
+   - The first answer is used at once when it looks like what she was asked. When it does not, the game waits for the others, at most `WAIT_MORE` (5 s) from the start: one of them has often heard it right.
+   - Since 27 Dec this also counts for "Say it with me" (`echo`, 6 of 10 words are enough). Before, the first answer was always taken there: that day "What's that sound?" came back as "Was ist das?", and "Mia wrote Grandma…" as "miraculous grow brother…", though another listener had enough of the words. That was 2 of her 7 sentences.
+   - To try another rule, replay the kept clips: each `.json` has every listener's words and how long they took (`heard_by`).
 5. **The answer is compared on her device.** `listen.js` `hasAny` (key words) and `readCheck` (each word), loosely: sounds-alike and common mishearings (knight/night, lamb/lam).
    - Hindi words count only when the step accepts Hindi (`hindi: true`).
    - "I don't know" in English or Hindi is recognised.

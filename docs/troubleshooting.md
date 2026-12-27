@@ -10,7 +10,7 @@ Start with her diary (`logs.md`). Every row below says what the diary shows.
 | Every spoken answer turns into picture buttons, and no clips are saved | the server refused the upload: diary `speak err offline`, `detail http 500` | nginx `access.log` (500 on `POST /api/listen`), then `error.log`. **24 Dec:** `open() "/var/lib/nginx/body/…" failed (13: Permission denied)`, nginx's temp folders blocked during other work on the server. The learn site now keeps uploads in memory. `server-deploy.md` |
 | `detail http 503` | all Gemini listeners failed | `journalctl -u learn`; try again later |
 | `detail http 429` | 300 clips that day | `speech_check.PER_DAY` |
-| Mithu "hears" the wrong words | the listeners guessed wrong | the clip's `.json` (what each listener heard); the parent marks "heard wrong" in the report; tune the `keys` or `SAME` in `listen.js` |
+| Mithu "hears" the wrong words | the listeners guessed wrong, sometimes even in another language ("Was ist das?") | the clip's `.json` (what each listener heard, and how fast). If another listener had it right but came late: `WAIT_MORE` and `_fits` in `speech_check.py`. The parent marks "heard wrong" in the report; tune the `keys` or `SAME` in `listen.js` |
 | She presses before Mithu finishes, and Mithu is cut off | before 24 Dec the button was live at once | the button now sleeps while Mithu says the question or the words (`hush` in `speak()`) |
 | Mithu's reply comes 2–2.5 s late after she speaks (Android) | phone sound-mode switch when the mic closes | diary `delayMs` of the line after `speak`. Since 24 Dec: no echo cancelling, and the mic closes after the reply. If still slow, try keeping the mic open between speaking steps. |
 
@@ -18,7 +18,7 @@ Start with her diary (`logs.md`). Every row below says what the diary shows.
 
 | symptom | likely cause | look / fix |
 |---|---|---|
-| Silence for seconds, then the line, `src: live` | the line was not recorded on this server | queue it (`voice.md`); chapter-screen lines are easy to forget |
+| Silence for seconds, then the line, `src: live` | the line was not recorded on this server | on the live site: `tools/voice_to_live.py` says what is missing and copies it from the PC (`voice.md`) |
 | A line is cut short or a word is missing, or `[voice] gave up on:` in the log | wording the voice treats as an order (`Say: X!`), or English before Hindi in one line | reword: "Can you say X?", separate EN and HI lines |
 | Mithu says a line twice, leaves words out, or says something strange ("must reply", "Indian English accent, pace lively") | the recording itself is wrong: Gemini said a short line twice, or read its own instructions aloud | `tools/voice_check.py` lists such recordings and `--redo` records them again (`voice.md`). Each server has its own recordings, so check there too |
 | English sounds odd inside a Hindi line | expected: Gemini reads English words inside Hindi lines | have the parent listen; simplify the line |

@@ -16,12 +16,26 @@ The diary logs every line as `played` with `src` saved, live or browser, `delayM
 - The key is in `gemini_api.json` on the PC and `/etc/learn/secrets.env` on the server. **Never print it, never commit it, never send it to the browser.**
 - Before text goes to Google, `forCloud()` takes out her name and spells single letters as names ("d" → "dee").
 
-**Each server records its own voice.** `app/voice/` is not in git. The live server has its own copy, so **new lines must be queued on the server after a deploy**. When a part begins, the app asks its server for that part's missing lines, but the first ones then come late: queue them before she plays.
+**Each server has its own recordings.** `app/voice/` is not in git, so **after a deploy the new lines must be brought to the live server** (next part). When a part begins, the app asks its server for that part's missing lines, but the first ones then come late: bring them before she plays.
 
-## Queue new lines on the live server
+## After a deploy: take the PC's recordings to the live server
+
+The PC has recorded the new lines by then, Gemini has listened to them, and the parent has heard them on localhost. So the live site gets the very same ones, in seconds:
+```sh
+PYTHONUTF8=1 python tools/voice_to_live.py         # says what would be copied
+PYTHONUTF8=1 python tools/voice_to_live.py --go    # copies
+```
+- **Before that, on the PC:** every line recorded (`node tools/voice_lines.mjs lines.txt app/voice/index.json` lists none) and listened to (`tools/voice_check.py lines.txt --all`).
+- It copies the lines the live server has no recording of, and the ones that were found right here while the live one was never checked. Nothing is deleted there. The list from before is kept in `data/voice-index-before.json`.
+- **Letter sounds ("kuh") are never copied:** the good ones were made on the live server on 21 Dec with `phonics_voice.py`.
+- First done on 27 Dec: 380 lines were missing on the live site. Recording them there would have taken 15 minutes, and checking them longer.
+
+## Record new lines, and check them
+
+For the PC. The live server needs this only when the PC's recordings cannot be copied.
 
 1. List the lines on the PC: `node tools/voice_lines.mjs lines.txt`. It covers every lesson, with the questions about words that come back, the help after a wrong answer, the chapter-screen lines ("Homework. Let's play: <title>!") and the engine's own lines. (On 25 Dec 106 help lines of maths and the ladder were found without a recording: she would have waited for them just when she needed help.) `node tools/voice_lines.mjs lines.txt app/voice/index.json` lists only what this PC has not recorded.
-2. Send them and queue the missing ones. Lines already recorded are skipped:
+2. On the PC, `python voice_maker.py --seed lines.txt` queues the missing ones, and the running preview records them. For the live server, send them and queue them there. Lines already recorded are skipped:
    ```sh
    scp -i ~/.ssh/krushiflow_studio_setup_ed25519 -o IdentitiesOnly=yes lines.txt root@187.127.163.210:/tmp/lines.txt
    ssh -i ~/.ssh/krushiflow_studio_setup_ed25519 -o IdentitiesOnly=yes root@187.127.163.210 \
@@ -37,7 +51,8 @@ The diary logs every line as `played` with `src` saved, live or browser, `delayM
    PYTHONUTF8=1 python tools/voice_check.py lines.txt --redo   # and records those again
    PYTHONUTF8=1 python tools/voice_check.py                    # no list: every recording of this server
    ```
-   - It takes the risky lines, the very long and the very short ones, about 20 a minute. `--all` takes every line. Letter sounds ("kuh") are left out.
+   - It takes the risky lines, the very long and the very short ones, about 20 a minute (whole sentences about 40). `--all` takes every line. Letter sounds ("kuh") are left out.
+   - **Not while she plays, on the PC or on the live site:** hearing her answers needs the same Gemini key, and Google allows only so many questions a minute.
    - Single words are hard to recognise, for the checker too ("taught" was heard as "tart"). A line that stays wrong after two rounds needs other words.
    - On the server, run it in `/srv/learn` as the user `learn` with `.venv/bin/python`.
 5. Ask the parent to listen to new Hindi lines.
@@ -51,6 +66,6 @@ The diary logs every line as `played` with `src` saved, live or browser, `delayM
 
 ## When Mithu is silent or late
 
-- **Silent for seconds at a chapter screen:** the line "<lesson>. Let's play: <unit>!" was never queued. Queue it.
+- **Silent for seconds at a chapter screen:** the line "<lesson>. Let's play: <unit>!" has no recording there. `tools/voice_to_live.py` lists and copies what is missing.
 - **The first line after she speaks starts 2–2.5 s late (Android):** the phone switching away from "call" sound mode. Since 24 Dec the mic has no echo cancelling and closes only after Mithu's reply. Check `delayMs` of the `played` line after a `speak` entry in the diary.
 - **`src: live` with a high `delayMs`:** the line had no recording yet. Queue it.

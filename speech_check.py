@@ -24,6 +24,7 @@ import urllib.error
 import urllib.request
 
 import websockets
+import websockets.exceptions  # not loaded by the line above before the first connection
 
 import voice_maker as vm
 
@@ -31,7 +32,7 @@ import voice_maker as vm
 MODELS = [("gemini-flash-lite-latest", {"thinkingLevel": "minimal"}), ("gemini-2.5-flash", {"thinkingBudget": 0})]
 SPARE = ("gemini-flash-latest", None)  # when both of the others fail
 MAX_SECONDS = 40
-WAIT_MORE = 4.5  # seconds from the start: how long to wait for the others when the first answer does not fit
+WAIT_MORE = 5    # seconds from the start: how long to wait for the others when the first answer does not fit
 PER_DAY = 300  # clips per player per day, so a stuck button cannot use up the Gemini quota
 QUIET_DB = -42  # loudest point below this: nobody spoke
 PROMPT = ("Transcribe this audio exactly: a 6-year-old child in India speaking English (an Indian accent is "
@@ -141,6 +142,9 @@ def _fits(texts, ask):
     near = lambda w: w in words or any(start(w) == start(x) and difflib.SequenceMatcher(None, w, x).ratio() >= 0.75 for x in words)
     if ask.get("kind") == "read" and ask.get("text"):
         return all(near(w) for w in re.findall(r"[a-z']+", str(ask["text"]).lower()))
+    if ask.get("kind") == "echo" and ask.get("text"):  # "Say it with me": the app takes 6 of 10 words (engine.js)
+        want = re.findall(r"[a-z']+", str(ask["text"]).lower())
+        return sum(near(w) for w in want) >= 0.6 * len(want)
     if ask.get("kind") == "answer" and isinstance(ask.get("keys"), list):
         return any((str(k).lower() in said) if " " in str(k) else near(str(k).lower()) for k in ask["keys"])
     return True  # a story: anything she says counts

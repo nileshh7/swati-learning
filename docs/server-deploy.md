@@ -40,7 +40,7 @@ Deploy when the parent says it passes, or says "deploy".
    git push -q origin main && ssh -i ~/.ssh/krushiflow_studio_setup_ed25519 -o IdentitiesOnly=yes root@187.127.163.210 'sh /srv/learn/deploy/update.sh'
    ```
    `update.sh` does `git pull --ff-only`, pip install, `chown -R learn:learn /srv/learn` and a restart, then prints `active` and the commit.
-4. **Queue the new voice lines** (`voice.md`).
+4. **Bring the new voice lines:** `PYTHONUTF8=1 python tools/voice_to_live.py --go` (`voice.md`).
 5. **Check:** `curl -s -o /dev/null -w '%{http_code}' https://learn.krushiflow.com/login` gives 200. Tell the parent what to try.
 
 An nginx change is not part of `update.sh`. Copy the file by hand, then `nginx -t`, then `systemctl reload nginx`, with a backup in `/root/`.

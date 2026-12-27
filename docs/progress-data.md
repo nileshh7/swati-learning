@@ -64,7 +64,8 @@ print(\"save number\", accounts.put_progress(\"swati\", here)[0])"' < data/progr
 ```
 - The two copies are joined: the most stars of each part, and every session and word. Her half-way places and practice list come from the PC, so first bring the live copy to the PC (above) if she has played on the live site since.
 - Her voice clips stay on the PC: the live report cannot play those of the sessions that were played here.
-- First done on 27 Dec: Mia 2, 3 and 4, from 79 to 87 stars.
+- First done on 27 Dec: Mia 2, 3 and 4, from 79 to 87 stars. Again that evening, after the path went live: Stop 1, her story and Champion day, from 87 to 94 stars.
+- The live file can have a few more sessions than the PC's afterwards (34 and 32 on 27 Dec): sessions that were only on the live site are kept.
 
 ## Changing a child's file by hand
 

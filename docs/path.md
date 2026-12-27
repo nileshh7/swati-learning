@@ -47,7 +47,7 @@ Code: `app/lessons/path.js` (the stops: what she plays), `app/path.js` (the rule
 5. **Check:** `node tools/path_check.mjs`. It must say "nothing to fix", and it shows the minutes of each stop (6 to 10 are good; the warm-up adds one).
 6. **Test, record, show on localhost** as always (`testing.md`, `voice.md`).
 
-## Week 1 (made 27 Dec 2026)
+## Week 1 (made 27 Dec 2026, live since that evening)
 
 | stop | games | why |
 |---|---|---|

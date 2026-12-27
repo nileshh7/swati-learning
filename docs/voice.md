@@ -28,7 +28,7 @@ PYTHONUTF8=1 python tools/voice_to_live.py --go    # copies
 - **Before that, on the PC:** every line recorded (`node tools/voice_lines.mjs lines.txt app/voice/index.json` lists none) and listened to (`tools/voice_check.py lines.txt --all`).
 - It copies the lines the live server has no recording of, and the ones that were found right here while the live one was never checked. Nothing is deleted there. The list from before is kept in `data/voice-index-before.json`.
 - **Letter sounds ("kuh") are never copied:** the good ones were made on the live server on 21 Dec with `phonics_voice.py`.
-- First done on 27 Dec: 380 lines were missing on the live site. Recording them there would have taken 15 minutes, and checking them longer.
+- First done on 27 Dec: 380 lines were missing on the live site. Recording them there would have taken 15 minutes, and checking them longer. That evening the 577 lines of the path followed.
 
 ## Record new lines, and check them
 

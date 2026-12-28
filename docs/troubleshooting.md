@@ -48,3 +48,4 @@ Start with her diary (`logs.md`). Every row below says what the diary shows.
 | An emoji or `#name` shows on screen | an emoji in a lesson, or a picture name without its file | the robot reports "emojis on screen"; check `app/pictures/<name>.svg` |
 | The robot hangs on a speaking step | it pressed the sleeping mic | wait for `.speak-box:not(.asleep)` |
 | A Python script crashes on Hindi text on Windows | console encoding | `PYTHONIOENCODING=utf-8` |
+| Chrome on the phone says "This app cannot be installed" | the install file (`app/manifest.webmanifest`) or its icons are behind the login: Chrome asks for them without the login cookie and gets the login page | they must be in `PUBLIC` in `serve.py` (since 28 Dec), so no child's name in them. Check without a login: `curl -s -o /dev/null -w '%{http_code}' https://learn.krushiflow.com/app/manifest.webmanifest` gives 200, not 302 |

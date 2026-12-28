@@ -41,7 +41,10 @@ HTTPS_PORT = int(os.environ.get("LEARN_HTTPS_PORT", "8443"))
 ROOT = os.path.dirname(os.path.abspath(__file__))
 ALLOWED = ("/app/",)
 # The login page may show the font and the drawings before anyone signs in.
-PUBLIC = ("/app/fonts/", "/app/pictures/")
+# Chrome asks for the install file and its icons without the login cookie: behind the login it gets the
+# login page instead and says "This app cannot be installed". So these are open too, and hold no child's name.
+PUBLIC = ("/app/fonts/", "/app/pictures/", "/app/manifest.webmanifest/", "/app/icon.svg/",
+          "/app/icon-192.png/", "/app/icon-512.png/", "/app/icon-maskable-512.png/")
 # The page loads the app's code from /app/v/<version>/..., which is /app/...: after an update the
 # address is new, so phones fetch the new code at once instead of using an old saved copy.
 VERSIONED = re.compile(r"^/app/v/[0-9a-z]+/")

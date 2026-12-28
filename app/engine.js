@@ -2348,7 +2348,7 @@ export async function playUnit(root, unit, ctx) {
         }
       };
       // Quiet for a while: a ladder question is asked again, then in Hindi, then becomes picture
-      // buttons; "say it with me" is said once more, then it goes on.
+      // buttons; "say it with me" is said once more, then a Next button comes and the microphone keeps waiting.
       const gap = window.__fast ? 600 : 10000;
       let nudges = 0;
       const nudge = async () => {
@@ -2361,7 +2361,7 @@ export async function playUnit(root, unit, ctx) {
         }
         nudges++;
         if (echo) {
-          if (nudges > 1) { endWith([[ECHO.goOn]]); return; }
+          if (nudges > 1) { talk(ECHO.turn); showNext(); return; } // still quiet: the button waits for her as long as she likes
           await talk(ECHO.listen);
           if (idle()) await hush(talk(step.text, null, STORY_RATE));
           if (idle()) await talk(ECHO.turn);
@@ -2397,6 +2397,18 @@ export async function playUnit(root, unit, ctx) {
       let pressAt = 0;
       let checkNo = 0;
       const finish = () => { state = 'done'; if (!fake) closeMic(); resolve(); };
+      let next = null; // the Next button: only she goes on, never Mithu by himself
+      const showNext = () => {
+        if (next) return;
+        next = document.createElement('button');
+        next.className = 'btn btn-go';
+        next.innerHTML = `Next ${ic('play')}`;
+        next.onclick = finish;
+        const row = document.createElement('div'); // side by side, so both fit on a small phone
+        row.className = 'speak-btns';
+        row.appendChild(next);
+        box.appendChild(row);
+      };
       // Ends the step after Mithu's lines ([text, rate]).
       // The microphone stays open until the next step: closing it first held up Mithu's reply on
       // Android phones by 2-2.5 s (24 Dec diary).
@@ -2413,18 +2425,38 @@ export async function playUnit(root, unit, ctx) {
       let quiet = 0;
       const stuck = (why, detail) => {
         vlog({ ev: 'speak', unit: unit.id, kind: step.kind, err: why, ...(detail && { detail }), secure: window.isSecureContext, page: location.origin });
-        if (echo) { endWith([[step.text, STORY_RATE], [ECHO.goOn]]); return; }
         if (ladder && step.tapBackup) { tapInstead(why); return; }
+        // Never on without her: until 28 Dec "say it with me" went on by itself here ("Let us go on!"), and
+        // Swati thought Mithu did not wait for her. Now the page says what is wrong, and she or a grown-up chooses.
         state = 'stuck';
         box.classList.remove('on', 'wait');
-        label.textContent = '';
+        const guest = detail === 'http 403'; // the server does not listen to guests: trying again cannot help
+        label.textContent = why === 'mic' ? 'The microphone is off. Ask a grown-up to allow it.'
+          : guest ? 'Guest cannot use the microphone. Log in with your name to talk.' : 'Mithu could not listen. Try again!';
         if (!fake) closeMic();
-        talk(why === 'mic' ? SPEAK_SAY.mic : SPEAK_SAY.offline);
+        mic.style.display = 'none';
+        const sayWhy = () => talk(why === 'mic' ? SPEAK_SAY.mic : SPEAK_SAY.offline);
+        sayWhy();
+        showNext();
+        if (guest) return;
         const b = document.createElement('button');
-        b.className = 'btn btn-go';
-        b.innerHTML = `Next ${ic('play')}`;
-        b.onclick = finish;
-        box.appendChild(b);
+        b.className = 'btn mic-again';
+        b.innerHTML = `${ic('mic')} Try again`;
+        b.onclick = async () => {
+          if (state !== 'stuck' || gone()) return;
+          stopSpeech();
+          ready = fake ? Promise.resolve() : openMic();
+          try { await ready; } catch { if (!gone() && state === 'stuck') sayWhy(); return; }
+          if (gone() || state !== 'stuck') return;
+          b.remove();
+          next?.remove();
+          next = null;
+          mic.style.display = '';
+          label.textContent = HOLD;
+          state = 'idle';
+          talk(echo ? ECHO.turn : SPEAK_SAY.holdMic);
+        };
+        next.before(b);
       };
       const begin = async () => {
         stopSpeech();
@@ -2475,6 +2507,8 @@ export async function playUnit(root, unit, ctx) {
         if (!awake) { box.classList.remove('wait-first'); void box.offsetWidth; box.classList.add('wait-first'); return; }
         pressed = true;
         if (state === 'rec') { if (toggle) end(); return; }
+        next?.remove(); // she talks after all
+        next = null;
         state = 'rec';
         toggle = false;
         pressAt = performance.now();

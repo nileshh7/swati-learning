@@ -829,6 +829,11 @@ svg.ic.good { color: #2fb86b; } svg.ic.dim { color: #b9c0d0; }
 /* "Say it with me" */
 .speak-box.echo .say-line { background: #ffe3ef; box-shadow: 0 4px 0 #f6c3d8; }
 /* The mic button sleeps while Mithu says the question or the words to say (engine.js speak: hush). */
+.speak-btns { display: flex; justify-content: center; gap: 12px; }
+.speak-btns:empty { display: none; }
+.speak-btns .btn { font-size: 20px; padding: 5px 18px; white-space: nowrap; }
+.speak-btns .mic-again { background: #fff; color: var(--ink); box-shadow: 0 5px 0 rgba(0,0,0,.14); }
+.mic-label { text-align: center; }
 .speak-box.asleep .mic-btn { opacity: .45; filter: saturate(.4); animation: none; }
 .speak-box.wait-first .mic-label { animation: wiggle .45s ease-in-out; }
 

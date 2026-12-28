@@ -18,10 +18,12 @@
 
 ## When it fails
 
-The engine never gets stuck:
-- an `echo` ends kindly;
+The engine never gets stuck, and **never goes on without her** (since 28 Dec):
 - a ladder question turns into picture buttons;
-- other questions show a Next button.
+- "Say it with me" (`echo`) and all other questions stay on the page, say what is wrong, and show **Try again** and **Next**. A guest gets only Next: the server does not listen to guests (`detail http 403`);
+- when she stays quiet at an `echo`, Mithu says it once more, then a Next button comes and the microphone keeps waiting.
+
+Until 28 Dec an `echo` went on by itself ("Let us go on!") when the microphone was blocked, and after about 20 s of quiet. That day all 5 of Swati's speaking turns were lost that way, and she said Mithu does not wait for her.
 
 The diary records a `speak` line with `err` and `detail`:
 

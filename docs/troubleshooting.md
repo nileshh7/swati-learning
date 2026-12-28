@@ -13,6 +13,7 @@ Start with her diary (`logs.md`). Every row below says what the diary shows.
 | Mithu "hears" the wrong words | the listeners guessed wrong, sometimes even in another language ("Was ist das?") | the clip's `.json` (what each listener heard, and how fast). If another listener had it right but came late: `WAIT_MORE` and `_fits` in `speech_check.py`. The parent marks "heard wrong" in the report; tune the `keys` or `SAME` in `listen.js` |
 | She presses before Mithu finishes, and Mithu is cut off | before 24 Dec the button was live at once | the button now sleeps while Mithu says the question or the words (`hush` in `speak()`) |
 | Mithu's reply comes 2–2.5 s late after she speaks (Android) | phone sound-mode switch when the mic closes | diary `delayMs` of the line after `speak`. Since 24 Dec: no echo cancelling, and the mic closes after the reply. If still slow, try keeping the mic open between speaking steps. |
+| Mithu says "Let us go on!" and does not wait for her | until 28 Dec "Say it with me" went on by itself when the microphone was blocked (diary `speak err mic NotAllowedError`), for a guest, or after 20 s of quiet | fixed in `stuck()` and `nudge()` of `speak()` in `engine.js`: the page waits and shows Try again and Next. Allow the microphone on that phone, and log in as the child, not as Guest. `listening.md` |
 
 ## Voice
 

@@ -133,6 +133,8 @@ with sync_playwright() as p:
                 page.locator("#play .actions .btn-go").click(timeout=20000)
         elif t == "speak":
             press()
+            if page.locator("#play .mic-again").count():  # no microphone: the page waits, and she goes on herself
+                page.locator("#play .actions .btn-go").click()
         elif t == "tap":
             for a in step["answer"] if step.get("all") else [step["answer"]]:
                 tap(a)

@@ -20,6 +20,7 @@ Start with her diary (`logs.md`). Every row below says what the diary shows.
 | symptom | likely cause | look / fix |
 |---|---|---|
 | Silence for seconds, then the line, `src: live` | the line was not recorded on this server | on the live site: `tools/voice_to_live.py` says what is missing and copies it from the PC (`voice.md`) |
+| Mithu stops in the middle of a sentence, "like a network problem" | the recording was played while it was still coming, on a weak phone line | diary: `lengthMs` more than about 800 ms over the length of the recording. Since 28 Dec a line is played only when all of it is here (`wholeVoice`), and the lines of this page and the next two are fetched ahead (`voicesAhead`, `engine.js`). A very weak line now gives a wait before the sentence (`delayMs`), at most 5 s, then it plays as before |
 | A line is cut short or a word is missing, or `[voice] gave up on:` in the log | wording the voice treats as an order (`Say: X!`), or English before Hindi in one line | reword: "Can you say X?", separate EN and HI lines |
 | Mithu says a line twice, leaves words out, or says something strange ("must reply", "Indian English accent, pace lively") | the recording itself is wrong: Gemini said a short line twice, or read its own instructions aloud | `tools/voice_check.py` lists such recordings and `--redo` records them again (`voice.md`). Each server has its own recordings, so check there too |
 | English sounds odd inside a Hindi line | expected: Gemini reads English words inside Hindi lines | have the parent listen; simplify the line |

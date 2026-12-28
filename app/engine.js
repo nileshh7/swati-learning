@@ -145,10 +145,39 @@ export function sayLetter(text, onStart) {
   }).catch(() => {});
   return letterQ;
 }
+// A recording is played only when all of it is here. Played while it was still coming, it stopped in the middle of a
+// sentence whenever the phone's line was weak for a moment (28 Dec 2026). voicesAhead() fetches the lines of the page
+// she is on and of the next ones, one after the other, so there is seldom anything to wait for.
+const here = new Map(); // file: a promise of its address in memory (null: it did not come)
+const KEEP_VOICES = 150; // about 15 KB each
+const WAIT_VOICE = 5000; // after that it is played while it comes, as a last way
+function wholeVoice(file) {
+  const kept = here.get(file);
+  here.delete(file); // the ones used last stay longest
+  const coming = kept || fetch(`voice/${file}`).then((r) => (r.ok && !r.redirected ? r.blob() : null))
+    .then((b) => (b?.size ? URL.createObjectURL(b) : null)).catch(() => null)
+    .then((url) => { if (!url) here.delete(file); return url; });
+  here.set(file, coming);
+  if (here.size > KEEP_VOICES) {
+    const [old, gone] = here.entries().next().value;
+    here.delete(old);
+    gone.then((url) => url && player.src !== url && URL.revokeObjectURL(url));
+  }
+  return coming;
+}
+let aheadNo = 0;
+let needed = Promise.resolve(); // the line she waits for has the phone's line for itself: no other one starts meanwhile
+function voicesAhead(texts) {
+  if (!voiceMap || window.__fast || window.__collect) return;
+  const no = ++aheadNo; // another page: its own lines come first
+  const files = [...new Set(texts.map((t) => voiceMap[forCloud(t)]).filter((f) => f && !here.has(f)))];
+  const next = async () => { while (files.length && no === aheadNo) { await wholeVoice(files.shift()); await needed; } };
+  next();
+}
 const DEVA = /[\u0900-\u097F]/; // Hindi (Devanagari) text
 // The speed of story sentences: 1 is as recorded (the parent found slowed-down sentences irritating).
 export const STORY_RATE = 1;
-function playFile(file, rate = 1) {
+function playFile(file, rate = 1, url = null) {
   return new Promise((resolve, reject) => {
     let done = false;
     const me = {
@@ -176,7 +205,7 @@ function playFile(file, rate = 1) {
     };
     // A new src puts playbackRate back to defaultPlaybackRate, so both are set, around it.
     player.defaultPlaybackRate = rate;
-    player.src = `voice/${file}`;
+    player.src = url || `voice/${file}`;
     player.playbackRate = rate;
     player.preservesPitch = player.webkitPreservesPitch = player.mozPreservesPitch = true;
     setTimeout(() => { if (!started && !done) { vlog({ ev: 'no-start', file }); me.finish(false); } }, 4000);
@@ -238,15 +267,26 @@ export async function say(text, isLetter = false, rate = 1) {
   }
   if (no !== sayNo) return; // something else started speaking meanwhile
   if (file) {
+    let slow;
+    needed = wholeVoice(file);
+    let url = await Promise.race([needed, new Promise((r) => { slow = setTimeout(r, WAIT_VOICE, null); })]);
+    clearTimeout(slow);
+    if (no !== sayNo) return;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const info = await playFile(file, rate);
+        const info = await playFile(file, rate, url);
         const startMs = info.startedAt ? Math.round(info.startedAt - t0) : null;
         vlog({ ev: 'played', src: source, delayMs: startMs, lengthMs: info.startedAt ? Math.round(performance.now() - info.startedAt) : null, ...(rate !== 1 ? { rate } : {}), text: key.slice(0, 60) });
         return;
       } catch (why) {
         if (no !== sayNo) return;
-        if (why !== 'blocked' || attempt) break;
+        if (attempt) break;
+        if (why !== 'blocked') {
+          if (!url) break;
+          url = null; // the copy in memory did not play: straight from the server
+          here.delete(file);
+          continue;
+        }
         await tapToHear();
         if (no !== sayNo) return;
       }
@@ -573,7 +613,7 @@ export async function playUnit(root, unit, ctx) {
   const loadNext = () => {
     if (!toLoad.length || me.stopped) return;
     const im = new Image();
-    im.onload = im.onerror = loadNext;
+    im.onload = im.onerror = () => needed.then(loadNext); // the line she waits for comes first
     im.src = toLoad.shift();
     me.pictures.push(im);
   };
@@ -2871,6 +2911,7 @@ export async function playUnit(root, unit, ctx) {
     me.teaching = step.type === 'teach';
     own = saysOf(step);
     window.__step = step;
+    voicesAhead([...stepLines(step), ...own.praise, ...own.oops, ...unit.steps.slice(i + 1, i + 3).flatMap((st) => stepLines(chosen(st, me.picks))), ...ALWAYS]);
     root.dataset.step = `${i}:${step.type}`;
     actions.classList.remove('stack');
     const before = me.mistakes;

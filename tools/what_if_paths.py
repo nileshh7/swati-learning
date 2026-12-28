@@ -238,10 +238,10 @@ with sync_playwright() as p:
         check(any(t.startswith("Right! In English we say castle") for t in s) and "They lived in a huge castle." in s, f"a Hindi answer: he gives the English word, she says it, then the full answer: {s}")
         s = said["make-they-lived-in-a-huge-castle"]
         check(s[0] == "Now make the full answer!" and "The full stop comes at the end!" in s, "sentence: a full stop too early is not a mistake, he says where it goes")
-        check(s.count("They lived in a huge castle.") == 3, f"sentence: after a wrong piece he says it again, and at the end: {s}")
+        check(s.count("They lived in a huge castle.") == 2 and "महल में कौन रहता था?" in s, f"sentence: after a wrong piece the question in Hindi, after a second one the sentence, and at the end: {s}")
         check(all_said.count(CAPITAL) == 1 and CAPITAL in s, "capital letter and full stop: explained once, at the first sentence")
         asked = [t for t in said["make-the-lamb-s-name-was-knight"] if t.endswith("?") or t.startswith("Now the")]
-        check(asked == ["Whose name?", "What?", "Now the full stop!"], f"sentence: he asks for each piece: {asked}")
+        check(asked == ["Whose name was Knight?", "What was the lamb's name?", "Now the full stop!"], f"sentence: he asks for each piece: {asked}")
         s = said["echo-they-lived-in-a-huge-castle"]
         check(s[0] == "Now you say it!" and s[1] != "They lived in a huge castle." and s[-1] in ("Well done!", "Super!"), f"say it: he does not say it first; wrong and silent still end well: {s}")
         s = said["mia-knight"]

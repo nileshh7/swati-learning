@@ -24,7 +24,8 @@ This is why the stories were rebuilt. Look at the newest data before changing th
 2. **Her turn, after every page.** She taps a picture, answers Yes or No, or speaks.
    - **This holds for every game, also Hindi, EVS and Maths:** never two pages of only listening one after the other, and at most about 16 s until she can do something. (Only the short page that tells what a story is about may stand before the first sentence.) `tools/path_check.mjs` warns above 20 s, and `tools/real_time.py` measures it with the real voice. (On 27 Dec it found up to 37 s at the start of 10 games of her first week. Now a small game stands between the pages.)
    - **Older lessons with one long page:** after about 12 s Mithu stops. He goes on when she taps Next, or by himself after 6 s (`LISTEN` in `teach`, `engine.js`).
-3. **She builds the full answer** (`build`): *Who? Did what? Whom? What? Where?*, one piece at a time, with the full stop last. These are the same questions Mithu explains with. Every full answer the school worksheet wants is built by her in this way.
+3. **She builds the full answer** (`build`), one piece at a time, with the full stop last. Mithu asks for each piece with a **whole question, with its Hindi under it**: *Who saw the puppy? Puppy को किसने देखा?* **Never a bare question word** ("Who?", "Did what?"): on 28 Dec she got 13 of 25 sentences wrong at first, 9 of them at the bare "Who?", and the parent saw that the question words themselves stopped her. Whole questions about the same stories she had answered. After a first wrong piece she hears the question in Hindi and has time to think; after a second one the whole sentence, and the right piece pulses. Every full answer the school worksheet wants is built by her in this way.
+   - **First the sentence, then the question words.** `Picture sentences` (`english-picture-sentences.js`, `make` with `like: true`) teaches how a sentence is put together before she needs any question word: she hears it, the empty places show little pictures, she finds the words by reading them, and one part changes from sentence to sentence. In the last ones the places are empty (`bare`). A wrong word is read to her, then the sentence again. One question word comes at the end, in a full question with its Hindi (Who = कौन). Next level when about 8 of 10 are right at once on two days.
 4. **"Now you say it!"** (`sayIt`): she says the sentence she has just built.
 
 A part ends with one or two short games: the past tense match (`tenseGame`), picture and word (`wordGame`), present or past (`nowOrPast`). It has 13–20 steps, 8–13 of them hers, and takes 4–5 minutes.
@@ -53,7 +54,7 @@ A part ends with one or two short games: the past tense match (`tenseGame`), pic
 
 Now (`ownUnits` in `english-homework.js`):
 1. **She chooses** what happens, six times: where the puppy was lost, how it was, who helped, what the friend gave, what the puppy found, what it did then. Every choice is right (a `pick` page: 3 pictures, one question).
-2. **She builds that sentence** (`build` with *Who? Did what? Where?*), so the whole story is sentences she made. The next pages follow her choices: if she took the grandma, it is "She gave it some milk."
+2. **She builds that sentence** (`build`, with a whole question for each piece), so the whole story is sentences she made. The next pages follow her choices: if she took the grandma, it is "She gave it some milk."
 3. **The finished story is hers.** It has Beginning, Middle and End like the boxes on the worksheet, two short sentences in each. It is kept in **My book**.
 4. **Another day** she puts it in order, writes three of its sentences with the capital letter and the full stop, tells it aloud, and copies it onto the worksheet.
 

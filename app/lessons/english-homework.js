@@ -177,21 +177,22 @@ const sayIt = (text, pic, like = '') => ({
   say: like ? `Say it like ${like}!` : 'Now you say it!', bg: 'paper', scene: [E('pic', pic, 50, 45, 40, { p: 1 })],
 });
 // Build the sentence piece by piece (engine: make): the same questions Mithu explains with.
-//   parts: [question, words, '#picture', small Hindi]; question '' = these words are already in place.
+//   parts: [role, words, '#picture', small Hindi, [the question, in Hindi]]; role '' = these words are already in place.
+//   The question is always a full one about this sentence ("Who saw the puppy?"), never the bare word "Who?" or
+//   "Whom?": Swati did not understand those, so she could not begin (28 Dec 2026). The role only gives the colour
+//   and the name of her mistake in the report.
 //   answer: it is the full answer to the question she has just answered, so Mithu does not say it first.
 //   mine:   her own story: she has just chosen what happens, so Mithu does not say the sentence first either.
 //   pic may also be a list of things for the scene (two pictures side by side: duo).
 const ASK = {
-  who: ['Who?', 'कौन?'], did: ['Did what?', 'क्या किया?'], what: ['What?', 'क्या?'], where: ['Where?', 'कहाँ?'],
-  whom: ['Whom?', 'किसको?'], helped: ['Whom?', 'किसकी?'], how: ['How?', 'कैसा?'], name: ['Whose name?', 'किसका नाम?'],
-  with: ['With what?', 'किससे?'], happened: ['What happened?', 'क्या हुआ?'],
+  who: 'Who?', did: 'Did what?', what: 'What?', where: 'Where?', whom: 'Whom?', helped: 'Whom?', how: 'How?', name: 'Whose name?', with: 'With what?',
 };
 const build = (pic, parts, { answer = false, mine = false } = {}) => {
   const text = `${parts.map(([, w]) => w).join(' ')}.`;
   return {
     type: 'make', skill: 'sentence', rid: `make-${slug(text)}`, label: `make: ${text}`, want: text, text, model: !answer && !mine,
     say: mine ? 'Now make your sentence!' : answer ? 'Now make the full answer!' : 'Make this sentence!', bg: 'paper', scene: Array.isArray(pic) ? pic : [E('pic', pic, 50, 48, 44, { p: 1 })],
-    parts: parts.map(([q, words, picture, sub]) => (q ? { q: ASK[q][0], hi: ASK[q][1], text: words, pic: picture, sub } : { given: true, text: words })),
+    parts: parts.map(([q, words, picture, sub, [ask, askHi] = []]) => (q ? { q: ASK[q], ask, askHi, text: words, pic: picture, sub } : { given: true, text: words })),
   };
 };
 // The past tense as a game: play - played. Each card says its word in a small sentence when tapped.
@@ -263,7 +264,7 @@ const miaUnits = [
         enHint: 'Look at the picture! A very big house for a king.', hiHint: 'याद करो, वो एक बहुत बड़े महल में रहती थीं। अब English में बोलो!',
         recast: 'Right! In English we say castle. Can you say castle?', recastKeys: ['castle'], recastWord: 'Castle!', tellAnswer: 'They lived in a castle. Can you say castle?',
         tapBackup: [['castle', '#castle'], ['small house', '#house']], words: ['castle'] }),
-      build('#castle', [['who', 'They', P('mia-grandma'), 'वो दोनों'], ['did', 'lived', '', 'रहती थीं'], ['where', 'in a huge castle', '#castle', 'एक बड़े महल में']], { answer: true }),
+      build('#castle', [['who', 'They', P('mia-grandma'), 'वो दोनों', ['Who lived in the castle?', 'महल में कौन रहता था?']], ['did', 'lived', '', 'रहती थीं', ['What did they do?', 'वो दोनों क्या करती थीं?']], ['where', 'in a huge castle', '#castle', 'एक बड़े महल में', ['Where did they live?', 'वो दोनों कहाँ रहती थीं?']]], { answer: true }),
       sayIt('They lived in a huge castle.', '#castle'),
       listen('They had a little lamb and they called him Knight.', P('mia-lamb'), {
         hi: 'Lamb मतलब मेमना, भेड़ का बच्चा। उन्होंने उसका नाम क्या रखा? Knight!',
@@ -272,13 +273,13 @@ const miaUnits = [
         hi: 'मिया के little lamb का नाम क्या था?', hiKeys: ['नाइट'], answer: "The lamb's name was Knight.",
         enHint: 'Listen! They called him Knight.', hiHint: 'याद करो, उन्होंने मेमने का नाम Knight रखा था। अब English में बोलो!',
         recastWord: 'Knight!', tellAnswer: 'His name was Knight. Can you say Knight?', tapBackup: [['Knight', '#lamb'], ['Max', '#dog']] }),
-      build('#lamb', [['name', "The lamb's name", '#lamb', 'मेमने का नाम'], ['', 'was'], ['what', 'Knight']], { answer: true }),
+      build('#lamb', [['name', "The lamb's name", '#lamb', 'मेमने का नाम', ['Whose name was Knight?', 'Knight किसका नाम था?']], ['', 'was'], ['what', 'Knight', '', '', ["What was the lamb's name?", 'मेमने का नाम क्या था?']]], { answer: true }),
       listen('Knight had a beautiful white fleece.', P('lamb-fleece'), {
         hi: 'Fleece मतलब भेड़ की मुलायम ऊन। Knight की ऊन कैसी थी? Beautiful and white, सुंदर और सफ़ेद।',
         words: ['fleece'], cards: [['fleece', 'मुलायम ऊन'], ['beautiful', 'सुंदर']] }),
       tapQ(pick('mia-fleece', 'Who had a beautiful white fleece? Tap him!', [['lamb', '#lamb', 'Knight'], ['dog', '#dog', 'a dog'], ['cat', '#cat', 'a cat']], 'lamb', 'Yes! Knight the lamb had a white fleece.'),
         { hint: 'Look! Who is white and soft?', hi: 'सुंदर सफ़ेद ऊन किसकी थी? उस पर tap करो!', words: ['fleece'] }),
-      build('#lamb', [['who', 'He', '#lamb', 'Knight'], ['', 'had'], ['what', 'a beautiful white fleece', '', 'सुंदर सफ़ेद ऊन']]),
+      build('#lamb', [['who', 'He', '#lamb', 'Knight', ['Who had a white fleece?', 'सफ़ेद ऊन किसकी थी?']], ['', 'had'], ['what', 'a beautiful white fleece', '', 'सुंदर सफ़ेद ऊन', ['What did he have?', 'उसके पास क्या था?']]]),
       listen('Every day, Grandma taught Mia hymns and songs.', P('grandma-teach'), {
         hi: 'Every day मतलब रोज़, hymns मतलब भजन। दादी मिया को रोज़ क्या सिखाती थीं? Hymns and songs, भजन और गाने।',
         words: ['songs'], cards: [['every day', 'रोज़'], ['hymns', 'भजन']] }),
@@ -287,7 +288,7 @@ const miaUnits = [
         enHint: 'Look at the picture! Grandma and Mia are singing.', hiHint: 'याद करो, दादी रोज़ मिया को भजन और गाने सिखाती थीं। अब English में बोलो!',
         recast: 'Right! In English we say songs. Can you say songs?', recastKeys: ['song', 'songs', 'hymn', 'hymns'], recastWord: 'Songs!', tellAnswer: 'Grandma taught Mia songs. Can you say songs?',
         tapBackup: [['songs', P('grandma-teach')], ['cake', '#cake']], words: ['songs'] }),
-      build(P('grandma-teach'), [['who', 'Grandma', '#grandma', 'दादी ने'], ['did', 'taught', '', 'सिखाया'], ['whom', 'Mia', '#girl-guitar', 'मिया को'], ['what', 'hymns and songs', '', 'भजन और गाने']], { answer: true }),
+      build(P('grandma-teach'), [['who', 'Grandma', '#grandma', 'दादी ने', ['Who taught Mia?', 'मिया को किसने सिखाया?']], ['did', 'taught', '', 'सिखाया', ['What did Grandma do?', 'दादी ने क्या किया?']], ['whom', 'Mia', '#girl-guitar', 'मिया को', ['Who did Grandma teach?', 'दादी ने किसको सिखाया?']], ['what', 'hymns and songs', '', 'भजन और गाने', ['What did Grandma teach?', 'दादी ने क्या सिखाया?']]], { answer: true }),
       sayIt('Grandma taught Mia hymns and songs.', P('grandma-teach')),
       tenseGame('mia-1', ['lived', 'called', 'taught']),
       tapQ(pick('review-pet', 'What pet does Mia have? Tap it!', [['lamb', '#lamb', 'a lamb'], ['dog', '#dog', 'a dog'], ['cat', '#cat', 'a cat']], 'lamb', 'Yes! Mia has a little lamb.'),
@@ -305,7 +306,7 @@ const miaUnits = [
         tip: 'played', hi: 'मिया ने क्या बजाया? The guitar, गिटार।', words: ['guitar'], cards: [['played', 'बजाया'], ['guitar', 'गिटार']] }),
       tapQ(pick('mia-guitar', 'What did Mia play? Tap it!', [['guitar', P('mia-guitar'), 'the guitar'], ['drum', '#drum', 'the drum'], ['bell', '#bell', 'the bell']], 'guitar', 'Yes! Mia played the guitar.'),
         { hint: 'Listen! Mia played the guitar.', hi: 'मिया ने क्या बजाया? उस पर tap करो!', words: ['guitar'] }),
-      build(P('mia-guitar'), [['who', 'Mia', P('mia-guitar'), 'मिया ने'], ['did', 'played', '', 'बजाया'], ['what', 'the guitar', '', 'गिटार']]),
+      build(P('mia-guitar'), [['who', 'Mia', P('mia-guitar'), 'मिया ने', ['Who played the guitar?', 'गिटार किसने बजाया?']], ['did', 'played', '', 'बजाया', ['What did Mia do?', 'मिया ने क्या किया?']], ['what', 'the guitar', '', 'गिटार', ['What did Mia play?', 'मिया ने क्या बजाया?']]]),
       sayIt('Mia played the guitar.', P('mia-guitar')),
       listen("They sat together in the garden singing songs to the rhythm of Mia's guitar,", P('garden-sing'), {
         bg: 'park', hi: 'Together मतलब साथ में। दोनों garden में साथ बैठकर क्या करती थीं? Singing songs, गाने गाती थीं।',
@@ -333,7 +334,7 @@ const miaUnits = [
         enHint: "Look at the picture! What is in Mia's hands?", hiHint: 'याद करो, मिया ने एक note लिखा और एक gift पैक किया। अब English में बोलो!',
         recast: 'Right! In English we say gift. Can you say gift?', recastKeys: ['gift', 'note', 'present'], recastWord: 'Gift!', tellAnswer: 'Mia gave Grandma a gift. Can you say gift?',
         tapBackup: [['a gift', '#gift'], ['a ball', '#ball-red']], words: ['gift'] }),
-      build(P('mia-write-note'), [['who', 'Mia', '#girl-guitar', 'मिया ने'], ['did', 'wrote', '', 'लिखी'], ['whom', 'Grandma', '#grandma', 'दादी को'], ['what', 'a beautiful note', '', 'एक सुंदर चिट्ठी']]),
+      build(P('mia-write-note'), [['who', 'Mia', '#girl-guitar', 'मिया ने', ['Who wrote a note?', 'चिट्ठी किसने लिखी?']], ['did', 'wrote', '', 'लिखी', ['What did Mia do?', 'मिया ने क्या किया?']], ['whom', 'Grandma', '#grandma', 'दादी को', ['Who did Mia write to?', 'मिया ने चिट्ठी किसको लिखी?']], ['what', 'a beautiful note', '', 'एक सुंदर चिट्ठी', ['What did Mia write?', 'मिया ने क्या लिखा?']]]),
       sayIt('Mia wrote Grandma a beautiful note.', P('mia-write-note')),
       tenseGame('mia-2', ['played', 'sat', 'wrote']),
       wordGame('mia-2', ['guitar', '#girl-guitar'], ['gift', '#gift'], ['birthday', '#cake']),
@@ -356,7 +357,7 @@ const miaUnits = [
         enHint: 'Look at her hand! Does it hurt?', hiHint: 'याद करो, बुनाई करते-करते दादी के हाथ दुख रहे थे। अब English में बोलो!',
         recast: 'Right! In English we say sore. Can you say sore?', recastKeys: ['sore'], recastWord: 'Sore!', tellAnswer: 'Her hand was sore. Can you say sore?',
         tapBackup: [['sore hand', '#fist'], ['happy', '#kid-happy']], words: ['sore'] }),
-      build(P('grandma-sore-hand'), [['what', 'Her knuckles and her thumb', '#fist', 'उनके जोड़ और अंगूठा'], ['', 'were'], ['how', 'sore', '', 'दुख रहे']], { answer: true }),
+      build(P('grandma-sore-hand'), [['what', 'Her knuckles and her thumb', '#fist', 'उनके जोड़ और अंगूठा', ['What was sore?', 'दादी को कहाँ दर्द था?']], ['', 'were'], ['how', 'sore', '', 'दुख रहे', ['How were they?', 'जोड़ और अंगूठा कैसे थे?']]], { answer: true }),
       listen('Let us have lunch."', P('lay-table'), {
         first: false, hi: 'Lunch मतलब दोपहर का खाना। दादी ने क्या कहा? Let us have lunch, चलो, lunch करते हैं!', words: ['lunch'], cards: [['let us', 'चलो'], ['lunch', 'दोपहर का खाना']] }),
       tapQ(pick('mia-want', 'What did Grandma want? Tap it!', [['lunch', '#spaghetti', 'lunch'], ['guitar', '#girl-guitar', 'a guitar'], ['bed', '#bed', 'a bed']], 'lunch', 'Yes! Grandma said, let us have lunch.'),
@@ -370,7 +371,7 @@ const miaUnits = [
         words: ['helped'], cards: [['helped', 'मदद की'], ['lay the table', 'table लगाना', 'lay the']] }),
       tapQ(pick('mia-help', 'Who did Mia help? Tap!', [['grandma', '#grandma', 'Grandma'], ['lamb', '#lamb', 'Knight'], ['boy', '#boy', 'a boy']], 'grandma', 'Yes! Mia helped Grandma.'),
         { hint: 'Think! They laid the lunch table.', hi: 'मिया ने किसकी मदद की? Tap करो!', words: ['helped'] }),
-      build(P('lay-table'), [['who', 'Mia', '#girl-guitar', 'मिया ने'], ['did', 'helped', '', 'मदद की'], ['helped', 'Grandma', '#grandma', 'दादी की']]),
+      build(P('lay-table'), [['who', 'Mia', '#girl-guitar', 'मिया ने', ['Who helped Grandma?', 'दादी की मदद किसने की?']], ['did', 'helped', '', 'मदद की', ['What did Mia do?', 'मिया ने क्या किया?']], ['helped', 'Grandma', '#grandma', 'दादी की', ['Who did Mia help?', 'मिया ने किसकी मदद की?']]]),
       sayIt('Mia helped Grandma.', P('lay-table')),
       tenseGame('mia-3', ['said', 'stopped', 'helped']),
       nowOrPast('mia-3', 'I am tired now.', 'Mia helped Grandma.'),
@@ -389,7 +390,7 @@ const miaUnits = [
         enHint: 'Look at the plate! Long, thin noodles.', hiHint: 'याद करो, दोनों ने spaghetti और garlic bread खाया। अब English में बोलो!',
         recast: 'Right! In English we say spaghetti. Can you say spaghetti?', recastKeys: ['spaghetti', 'spagetti', 'bread'], recastWord: 'Spaghetti!',
         tellAnswer: 'They had spaghetti. Can you say spaghetti?', tapBackup: [['spaghetti', '#spaghetti'], ['cake', '#cake']], words: ['spaghetti'] }),
-      build('#spaghetti', [['who', 'They', P('mia-grandma'), 'दोनों ने'], ['did', 'had', '', 'खाया'], ['what', 'spaghetti and garlic bread', '#spaghetti'], ['where', 'in the garden', '#tree', 'बगीचे में']], { answer: true }),
+      build('#spaghetti', [['who', 'They', P('mia-grandma'), 'दोनों ने', ['Who had lunch?', 'दोपहर का खाना किसने खाया?']], ['did', 'had', '', 'खाया', ['What did they do?', 'उन दोनों ने क्या किया?']], ['what', 'spaghetti and garlic bread', '#spaghetti', '', ['What did they have?', 'उन्होंने क्या खाया?']], ['where', 'in the garden', '#tree', 'बगीचे में', ['Where did they have it?', 'उन्होंने कहाँ खाया?']]], { answer: true }),
       sayIt('They had spaghetti and garlic bread.', '#spaghetti'),
       listen('while Knight sat next to them feeding on the crumbs that fell on the grass.', P('lamb-crumbs'), {
         bg: 'park', first: false, hi: 'Next to मतलब पास में। Knight उनके पास में बैठा था। वो क्या खा रहा था? Crumbs, खाने के छोटे टुकड़े।',
@@ -470,13 +471,13 @@ const puppyUnits = [
         first: false, tip: 'saw', hi: 'Puppy कहाँ बैठा था? Under a tree, एक पेड़ के नीचे।', words: ['tree'], cards: [['under', 'नीचे'], ['tree', 'पेड़']] }),
       tapQ(pick('puppy-tree', 'Where was the puppy sitting? Tap it!', [['tree', '#tree', 'under a tree'], ['car', '#car', 'in a car'], ['bed', '#bed', 'on a bed']], 'tree', 'Yes! The puppy was sitting under a tree.'),
         { hint: 'Listen! Sitting under a tree.', hi: 'Puppy कहाँ बैठा था? उस पर tap करो!', words: ['tree'] }),
-      build(P('puppy-tree'), [['who', 'Mona', '#girl', 'Mona ने'], ['did', 'saw', '', 'देखा'], ['what', 'a puppy', '#dog', 'एक puppy'], ['where', 'under a tree', '#tree', 'पेड़ के नीचे']]),
+      build(P('puppy-tree'), [['who', 'Mona', '#girl', 'Mona ने', ['Who saw a puppy?', 'Puppy को किसने देखा?']], ['did', 'saw', '', 'देखा', ['What did Mona do?', 'Mona ने क्या किया?']], ['what', 'a puppy', '#dog', 'एक puppy', ['What did Mona see?', 'Mona ने क्या देखा?']], ['where', 'under a tree', '#tree', 'पेड़ के नीचे', ['Where was the puppy?', 'Puppy कहाँ था?']]]),
       sayIt('Mona saw a puppy under a tree.', P('puppy-tree')),
       listen('The puppy looked scared and hungry.', P('puppy-scared'), {
         tip: 'looked', hi: 'Puppy कैसा दिख रहा था? Scared, डरा हुआ, and hungry, भूखा।', words: ['scared'], cards: [['scared', 'डरा हुआ'], ['hungry', 'भूखा']] }),
       tapQ(pick('puppy-scared', 'How did the puppy look? Tap it!', [['scared', '#puppy-lost', 'scared'], ['happy', '#dog-ball', 'happy']], 'scared', 'Yes! The puppy looked scared and hungry.'),
         { hint: 'Think! Was the puppy happy, or scared?', hi: 'Puppy कैसा लग रहा था? उस पर tap करो!', words: ['scared'] }),
-      build(P('puppy-scared'), [['who', 'The puppy', '#dog'], ['', 'was'], ['how', 'scared', '', 'डरा हुआ']]),
+      build(P('puppy-scared'), [['who', 'The puppy', '#dog', '', ['Who was scared?', 'कौन डरा हुआ था?']], ['', 'was'], ['how', 'scared', '', 'डरा हुआ', ['How was the puppy?', 'Puppy कैसा था?']]]),
       tenseGame('puppy-1', ['saw', 'looked', 'followed']),
       tell('beginning', 'Your turn! Tell me the beginning. What did Mona see?', P('puppy-tree'), 'Mona saw …',
         'Mona saw a puppy under a tree. The puppy was scared.', 'अब तुम बताओ! कहानी की शुरुआत में Mona ने क्या देखा? English में बोलो।'),
@@ -495,7 +496,7 @@ const puppyUnits = [
       listen('"Don\'t worry, little one. I\'ll help you," she said.', P('mona-hug-puppy'), {
         tip: 'said', hi: "Don't worry मतलब चिंता मत करो। Mona ने क्या कहा? I'll help you, मैं तुम्हारी मदद करूँगी।", cards: [["don't worry", 'चिंता मत करो'], ['help', 'मदद']] }),
       sayIt("I'll help you.", P('mona-hug-puppy'), 'Mona'),
-      build(P('mona-hug-puppy'), [['who', 'Mona', '#girl', 'Mona ने'], ['did', 'helped', '', 'मदद की'], ['helped', 'the puppy', '#dog', 'Puppy की']]),
+      build(P('mona-hug-puppy'), [['who', 'Mona', '#girl', 'Mona ने', ['Who helped the puppy?', 'Puppy की मदद किसने की?']], ['did', 'helped', '', 'मदद की', ['What did Mona do?', 'Mona ने क्या किया?']], ['helped', 'the puppy', '#dog', 'Puppy की', ['Who did Mona help?', 'Mona ने किसकी मदद की?']]]),
       listen('She carried the puppy home and gave it some water and bread.', [P('mona-carry-home'), ['water', P('puppy-water')], ['bread', P('puppy-bread')]], {
         hi: 'Carried मतलब उठाकर ले गई। Mona puppy को कहाँ ले गई? Home, घर। और उसे क्या दिया? Some water and bread, पानी और bread।',
         words: ['home', 'bread'], cards: [['carried', 'उठाकर ले गई'], ['gave', 'दिया']] }),
@@ -506,7 +507,7 @@ const puppyUnits = [
         enHint: 'Look at the picture! Something to drink, and something to eat.', hiHint: 'याद करो, Mona ने puppy को पानी और bread दी। अब English में बोलो!',
         recast: 'Right! In English we say water and bread. Can you say bread?', recastKeys: ['bread', 'water'], recastWord: 'Bread!', tellAnswer: 'She gave it water and bread. Can you say bread?',
         tapBackup: [['water and bread', P('puppy-bread')], ['a ball', '#ball-red']], words: ['bread'] }),
-      build(P('puppy-bread'), [['who', 'She', '#girl', 'Mona ने'], ['did', 'gave', '', 'दिया'], ['whom', 'it', '#dog', 'Puppy को'], ['what', 'some water and bread', '#bread', 'पानी और bread']], { answer: true }),
+      build(P('puppy-bread'), [['who', 'She', '#girl', 'Mona ने', ['Who gave the food?', 'खाना किसने दिया?']], ['did', 'gave', '', 'दिया', ['What did she do?', 'उसने क्या किया?']], ['whom', 'it', '#dog', 'Puppy को', ['Who got the food?', 'खाना किसको मिला?']], ['what', 'some water and bread', '#bread', 'पानी और bread', ['What did she give?', 'उसने क्या दिया?']]], { answer: true }),
       sayIt('She gave it some water and bread.', P('puppy-bread')),
       tenseGame('puppy-2', ['picked', 'carried', 'gave']),
       wordGame('puppy-2', ['bread', '#bread'], ['home', '#house'], ['puppy', '#dog']),
@@ -525,7 +526,7 @@ const puppyUnits = [
         enHint: 'Look at the picture! Who is with Mona?', hiHint: 'याद करो, Mona ने अपनी मम्मी को बताया। अब English में बोलो!',
         recast: 'Right! In English we say mom. Can you say mom?', recastKeys: ['mom', 'mother', 'mummy', 'mum', 'mama', 'mommy'], recastWord: 'Mom!',
         tellAnswer: 'She told her mom. Can you say mom?', tapBackup: [['her mom', '#woman'], ['a man', '#man']], words: ['mom'] }),
-      build(P('mona-tell-mom'), [['who', 'Mona', '#girl', 'Mona ने'], ['did', 'told', '', 'बताया'], ['whom', 'her mom', '#woman', 'अपनी मम्मी को']], { answer: true }),
+      build(P('mona-tell-mom'), [['who', 'Mona', '#girl', 'Mona ने', ['Who told Mom?', 'मम्मी को किसने बताया?']], ['did', 'told', '', 'बताया', ['What did Mona do?', 'Mona ने क्या किया?']], ['whom', 'her mom', '#woman', 'अपनी मम्मी को', ['Who did Mona tell?', 'Mona ने किसको बताया?']]], { answer: true }),
       sayIt('Mona told her mom.', P('mona-tell-mom')),
       listen('Her mom smiled and said, "Let\'s put up posters in the neighborhood', [P('mom-smile'), ["Let's", P('put-poster')]], {
         hi: "Neighborhood मतलब आस-पास के घर। मम्मी ने क्या कहा? Let's put up posters, चलो, posters लगाते हैं।",
@@ -554,7 +555,7 @@ const puppyUnits = [
         enHint: 'Look at the picture! Who is at the door?', hiHint: 'याद करो, एक आदमी उनके घर आया। अब English में बोलो!',
         recast: 'Right! In English we say man. Can you say man?', recastKeys: ['man'], recastWord: 'Man!', tellAnswer: 'A man came. Can you say man?',
         tapBackup: [['a man', '#man'], ['a clown', '#clown']], words: ['man'] }),
-      build(P('man-door'), [['who', 'A man', '#man', 'एक आदमी'], ['did', 'came', '', 'आया'], ['where', 'to the house', '#house', 'घर पर']], { answer: true }),
+      build(P('man-door'), [['who', 'A man', '#man', 'एक आदमी', ['Who came to the house?', 'घर पर कौन आया?']], ['did', 'came', '', 'आया', ['What did the man do?', 'आदमी ने क्या किया?']], ['where', 'to the house', '#house', 'घर पर', ['Where did the man come?', 'आदमी कहाँ आया?']]], { answer: true }),
       sayIt('A man came to the house.', P('man-door')),
       listen(['He looked worried but happy.', '"That\'s my puppy, Max!" he said.'], [P('man-worried'), ["That's", P('man-point')]], {
         hi: 'Worried मतलब परेशान, but मतलब लेकिन। वो आदमी कौन था? Max का मालिक! उसने कहा, ये मेरा puppy है।', cards: [['worried', 'परेशान'], ['my', 'मेरा', 'my puppy']] }),
@@ -578,7 +579,7 @@ const puppyUnits = [
         enHint: 'Think! Max went back with the man. Where?', hiHint: 'याद करो, Max फिर से अपने घर पहुँच गया। अब English में बोलो!',
         recast: 'Right! In English we say home. Can you say home?', recastKeys: ['home', 'house'], recastWord: 'Home!', tellAnswer: 'Max is home again. Can you say home?',
         tapBackup: [['home', '#house'], ['tree', '#tree']], words: ['home'] }),
-      build(P('max-home'), [['who', 'Max', '#dog'], ['', 'is'], ['where', 'home again', '#house', 'फिर से घर पर']], { answer: true }),
+      build(P('max-home'), [['who', 'Max', '#dog', '', ['Who is home again?', 'फिर से घर पर कौन है?']], ['', 'is'], ['where', 'home again', '#house', 'फिर से घर पर', ['Where is Max now?', 'Max अब कहाँ है?']]], { answer: true }),
       tenseGame('puppy-4', ['came', 'ran', 'thanked']),
       tell('end', 'Your turn! Tell me the end. Who came for Max?', P('max-home'), 'A man …', 'A man came to the house. Max was home again.',
         'अब तुम बताओ! कहानी के अंत में Max के लिए कौन आया? English में बोलो।'),
@@ -647,23 +648,38 @@ const FRIEND = {
   boy: ['#boy', 'a helpful boy', 'मदद करने वाला लड़का', 'a boy'], girl: ['#girl', 'a helpful girl', 'मदद करने वाली लड़की', 'a girl'],
   grandma: ['#grandma', 'a helpful grandma', 'मदद करने वाली दादी', 'a grandma'],
 };
+// in the questions: 'the girl', 'लड़की ने'
+const WHAT_DID = (en, hi) => [`What did ${en} do?`, `${hi} क्या किया?`];
+const NAME = (id) => (id === 'grandma' ? 'Grandma' : `the ${id}`);
+const PUPPY_DID = WHAT_DID('the puppy', 'Puppy ने');
+const BIRD_DID = WHAT_DID('the bird', 'चिड़िया ने');
 const HE = { boy: ['He', 'लड़के ने'], girl: ['She', 'लड़की ने'], grandma: ['She', 'दादी ने'] };
 const GAVE = { milk: ['#milk', 'some milk', 'दूध'], bread: ['#bread', 'some bread', 'ब्रेड'], bath: ['#bathtub', 'a bath', 'नहलाया'] };
+const GAVE_ASK = { // who gave it, who got it
+  milk: [['Who gave the milk?', 'दूध किसने दिया?'], ['Who got the milk?', 'दूध किसको मिला?']], bread: [['Who gave the bread?', 'ब्रेड किसने दी?'], ['Who got the bread?', 'ब्रेड किसको मिली?']],
+  bath: [['Who gave the bath?', 'किसने नहलाया?'], ['Who got the bath?', 'किसको नहलाया?']],
+};
+const FOUND_ASK = { // who found it, what it found
+  mother: [['Who found its mother?', 'अपनी मम्मी किसको मिली?'], ['Who did the puppy find?', 'Puppy को कौन मिला?']], owner: [['Who found its owner?', 'अपना मालिक किसको मिला?'], ['Who did the puppy find?', 'Puppy को कौन मिला?']],
+  home: [['Who found its home?', 'अपना घर किसको मिला?'], ['What did the puppy find?', 'Puppy को क्या मिला?']],
+};
 const FOUND = { mother: ['#dog', 'its mother', 'अपनी मम्मी'], owner: ['#man', 'its owner', 'अपना मालिक'], home: ['#house', 'its home', 'अपना घर'] };
 const FOUND_PIC = { mother: [E('one', '#dog', 34, 44, 40, { p: 1 }), E('two', '#dog', 72, 60, 24, { p: 1, flip: 1 })], owner: '#man-dog', home: '#house-dog' };
 const JOY = { ball: ['#dog-ball', 'it played with a ball', '', 'played'], cake: ['#cake', 'it ate some cake', '', 'ate cake'], bed: ['#bed', 'it slept in a soft bed', '', 'slept'] };
 const JOY_PIC = { ball: '#dog-ball', cake: ['#dog', '#cake'], bed: ['#dog', '#bed'] };
 const page = (pic) => (Array.isArray(pic) && typeof pic[0] === 'string' ? duo(...pic) : pic);
 const PUPPY = [
-  each('where', WHERE, (id, [pic, words, hi]) => mine(page(WHERE_PIC[id]), [['', 'One day,'], ['who', 'a puppy', '#dog', 'एक puppy'], ['', 'was lost'], ['where', words, pic, hi]])),
-  each('felt', FELT, (id, [pic, words, hi]) => mine(pic === '#dog-muddy' ? pic : duo('#dog', pic), [['who', 'The puppy', '#dog'], ['', 'was'], ['how', words, pic, hi]])),
-  each('friend', FRIEND, (id, [pic, words, hi]) => mine(duo(pic, '#dog'), [['who', cap(words), pic, hi], ['did', 'saw', '', 'देखा'], ['whom', 'the puppy', '#dog', 'puppy को']])),
-  each('gave', GAVE, (g, [pic, words, hi]) => each('friend', FRIEND, (f, [who]) => mine(duo(who, pic), [['who', HE[f][0], who, HE[f][1]], ['did', 'gave', '', 'दिया'], ['whom', 'it', '#dog', 'puppy को'], ['what', words, pic, hi]]))),
-  each('found', FOUND, (id, [pic, words, hi]) => mine(FOUND_PIC[id], [['who', 'The puppy', '#dog', 'puppy को'], ['did', 'found', '', 'मिला'], [id === 'home' ? 'what' : 'whom', words, pic, hi]])),
+  each('where', WHERE, (id, [pic, words, hi]) => mine(page(WHERE_PIC[id]), [['', 'One day,'], ['who', 'a puppy', '#dog', 'एक puppy', ['Who was lost?', 'कौन खो गया था?']], ['', 'was lost'], ['where', words, pic, hi, ['Where was the puppy lost?', 'Puppy कहाँ खो गया था?']]])),
+  each('felt', FELT, (id, [pic, words, hi]) => mine(pic === '#dog-muddy' ? pic : duo('#dog', pic), [['who', 'The puppy', '#dog', '', [`Who was ${words}?`, `कौन ${hi} था?`]], ['', 'was'], ['how', words, pic, hi, ['How was the puppy?', 'Puppy कैसा था?']]])),
+  each('friend', FRIEND, (id, [pic, words, hi]) => mine(duo(pic, '#dog'), [['who', cap(words), pic, hi, ['Who saw the puppy?', 'Puppy को किसने देखा?']], ['did', 'saw', '', 'देखा', WHAT_DID(NAME(id), HE[id][1])],
+    ['whom', 'the puppy', '#dog', 'puppy को', [`Who did ${NAME(id)} see?`, `${HE[id][1]} किसको देखा?`]]])),
+  each('gave', GAVE, (g, [pic, words, hi]) => each('friend', FRIEND, (f, [who]) => mine(duo(who, pic), [['who', HE[f][0], who, HE[f][1], GAVE_ASK[g][0]], ['did', 'gave', '', 'दिया', WHAT_DID(HE[f][0].toLowerCase(), 'उसने')],
+    ['whom', 'it', '#dog', 'puppy को', GAVE_ASK[g][1]], ['what', words, pic, hi, [`What did ${HE[f][0].toLowerCase()} give?`, 'उसने क्या दिया?']]]))),
+  each('found', FOUND, (id, [pic, words, hi]) => mine(FOUND_PIC[id], [['who', 'The puppy', '#dog', 'puppy को', FOUND_ASK[id][0]], ['did', 'found', '', 'मिला', PUPPY_DID], [id === 'home' ? 'what' : 'whom', words, pic, hi, FOUND_ASK[id][1]]])),
   by('joy', {
-    ball: mine('#dog-ball', [['who', 'The happy puppy', '#dog', 'खुश puppy'], ['did', 'played', '', 'खेला'], ['with', 'with a ball', '#ball-red', 'गेंद से']]),
-    cake: mine(duo('#dog', '#cake'), [['who', 'The happy puppy', '#dog', 'खुश puppy'], ['did', 'ate', '', 'खाया'], ['what', 'some cake', '#cake', 'केक']]),
-    bed: mine(duo('#dog', '#bed'), [['who', 'The happy puppy', '#dog', 'खुश puppy'], ['did', 'slept', '', 'सोया'], ['where', 'in a soft bed', '#bed', 'नरम बिस्तर में']]),
+    ball: mine('#dog-ball', [['who', 'The happy puppy', '#dog', 'खुश puppy', ['Who played with a ball?', 'गेंद से कौन खेला?']], ['did', 'played', '', 'खेला', PUPPY_DID], ['with', 'with a ball', '#ball-red', 'गेंद से', ['What did the puppy play with?', 'Puppy किससे खेला?']]]),
+    cake: mine(duo('#dog', '#cake'), [['who', 'The happy puppy', '#dog', 'खुश puppy', ['Who ate some cake?', 'केक किसने खाया?']], ['did', 'ate', '', 'खाया', PUPPY_DID], ['what', 'some cake', '#cake', 'केक', ['What did the puppy eat?', 'Puppy ने क्या खाया?']]]),
+    bed: mine(duo('#dog', '#bed'), [['who', 'The happy puppy', '#dog', 'खुश puppy', ['Who slept in a soft bed?', 'नरम बिस्तर में कौन सोया?']], ['did', 'slept', '', 'सोया', PUPPY_DID], ['where', 'in a soft bed', '#bed', 'नरम बिस्तर में', ['Where did the puppy sleep?', 'Puppy कहाँ सोया?']]]),
   }),
 ];
 const PUPPY_PARTS = [
@@ -680,18 +696,26 @@ const KIND = {
   elephant: ['#elephant', 'a kind elephant', 'दयालु हाथी', 'an elephant'], rabbit: ['#rabbit', 'a kind rabbit', 'दयालु खरगोश', 'a rabbit'], girl: ['#girl', 'a kind girl', 'दयालु लड़की', 'a girl'],
 };
 const BIRD_GOT = { umbrella: ['#umbrella', 'an umbrella', 'छाता'], nuts: ['#peanut', 'some nuts', 'मूँगफली'], tea: ['#tea', 'some hot tea', 'गरम चाय'] };
+const GOT_ASK = { // who gave it, who got it
+  umbrella: [['Who gave the umbrella?', 'छाता किसने दिया?'], ['Who got the umbrella?', 'छाता किसको मिला?']], nuts: [['Who gave the nuts?', 'मूँगफली किसने दी?'], ['Who got the nuts?', 'मूँगफली किसको मिली?']],
+  tea: [['Who gave the tea?', 'चाय किसने दी?'], ['Who got the tea?', 'चाय किसको मिली?']],
+};
+const KIND_HI = { elephant: 'हाथी ने', rabbit: 'खरगोश ने', girl: 'लड़की ने' };
 const SKY = { sun: ['#sun', 'the sun', 'सूरज'], rainbow: ['#rainbow', 'a rainbow', 'इंद्रधनुष'], moon: ['#night', 'the moon', 'चाँद'] };
 const BIRD_JOY = { sang: ['#bush-notes', 'it sang a song', '', 'sang'], flew: ['#nest', 'it flew home', '', 'flew home'], thanked: ['#namaste', 'it said thank you', '', 'thank you'] };
 const BIRD = [
-  each('perch', PERCH, (id, [pic, words, hi]) => mine(duo(pic, '#bird'), [['', 'One rainy day,'], ['who', 'a little bird', '#bird', 'छोटी चिड़िया'], ['did', 'sat', '', 'बैठी'], ['where', words, pic, hi]])),
+  each('perch', PERCH, (id, [pic, words, hi]) => mine(duo(pic, '#bird'), [['', 'One rainy day,'], ['who', 'a little bird', '#bird', 'छोटी चिड़िया', [`Who sat ${words}?`, `${hi} कौन बैठा?`]], ['did', 'sat', '', 'बैठी', BIRD_DID],
+    ['where', words, pic, hi, ['Where did the bird sit?', 'चिड़िया कहाँ बैठी?']]])),
   each('was', BIRD_WAS, (id, [pic, words]) => tiles(`The bird was ${words}.`, duo('#bird', pic), 'the', false)),
-  each('kind', KIND, (id, [pic, words, hi]) => mine(duo(pic, '#bird'), [['who', cap(words), pic, hi], ['did', 'saw', '', 'देखा'], ['whom', 'the bird', '#bird', 'चिड़िया को']])),
-  each('got', BIRD_GOT, (g, [pic, words, hi]) => each('kind', KIND, (f, [who, , , short]) => mine(duo(who, pic), [['who', `The ${short.split(' ')[1]}`, who], ['did', 'gave', '', 'दिया'], ['whom', 'it', '#bird', 'चिड़िया को'], ['what', words, pic, hi]]))),
+  each('kind', KIND, (id, [pic, words, hi]) => mine(duo(pic, '#bird'), [['who', cap(words), pic, hi, ['Who saw the bird?', 'चिड़िया को किसने देखा?']], ['did', 'saw', '', 'देखा', WHAT_DID(`the ${id}`, KIND_HI[id])],
+    ['whom', 'the bird', '#bird', 'चिड़िया को', [`Who did the ${id} see?`, `${KIND_HI[id]} किसको देखा?`]]])),
+  each('got', BIRD_GOT, (g, [pic, words, hi]) => each('kind', KIND, (f, [who, , , short]) => mine(duo(who, pic), [['who', `The ${short.split(' ')[1]}`, who, '', GOT_ASK[g][0]], ['did', 'gave', '', 'दिया', WHAT_DID(`the ${f}`, KIND_HI[f])],
+    ['whom', 'it', '#bird', 'चिड़िया को', GOT_ASK[g][1]], ['what', words, pic, hi, [`What did the ${f} give?`, `${KIND_HI[f]} क्या दिया?`]]]))),
   each('sky', SKY, (id, [pic, words]) => tiles(`Then ${words} came out.`, pic, 'then', false)),
   by('joy', {
-    sang: mine(duo('#bird', '#bush-notes'), [['who', 'The happy bird', '#bird', 'खुश चिड़िया'], ['did', 'sang', '', 'गाया'], ['what', 'a song', '#bush-notes', 'गाना']]),
-    flew: mine(duo('#bird', '#nest'), [['who', 'The happy bird', '#bird', 'खुश चिड़िया'], ['did', 'flew', '', 'उड़ी'], ['where', 'home', '#nest', 'घर']]),
-    thanked: mine(duo('#bird', '#namaste'), [['who', 'The happy bird', '#bird', 'खुश चिड़िया'], ['did', 'said', '', 'कहा'], ['what', 'thank you', '#namaste', 'धन्यवाद']]),
+    sang: mine(duo('#bird', '#bush-notes'), [['who', 'The happy bird', '#bird', 'खुश चिड़िया', ['Who sang a song?', 'गाना किसने गाया?']], ['did', 'sang', '', 'गाया', BIRD_DID], ['what', 'a song', '#bush-notes', 'गाना', ['What did the bird sing?', 'चिड़िया ने क्या गाया?']]]),
+    flew: mine(duo('#bird', '#nest'), [['who', 'The happy bird', '#bird', 'खुश चिड़िया', ['Who flew home?', 'उड़कर घर कौन गया?']], ['did', 'flew', '', 'उड़ी', BIRD_DID], ['where', 'home', '#nest', 'घर', ['Where did the bird fly?', 'चिड़िया उड़कर कहाँ गई?']]]),
+    thanked: mine(duo('#bird', '#namaste'), [['who', 'The happy bird', '#bird', 'खुश चिड़िया', ['Who said thank you?', 'धन्यवाद किसने कहा?']], ['did', 'said', '', 'कहा', BIRD_DID], ['what', 'thank you', '#namaste', 'धन्यवाद', ['What did the bird say?', 'चिड़िया ने क्या कहा?']]]),
   }),
 ];
 const BIRD_PARTS = [

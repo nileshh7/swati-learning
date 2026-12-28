@@ -53,9 +53,10 @@ Code: `app/lessons/path.js` (the stops: what she plays), `app/path.js` (the rule
 |---|---|---|
 | 1 | My own story · ऐ की मात्रा · Quick number check | Q5 of her English worksheet; Hindi Revision 6 |
 | 2 | Champion day of the ladder · ओ · Clean air, dirty air · Plus or minus | she wrote 49 − 1 = 50, and mixed up burning garbage and walking |
-| 3 | Write and tell my story · औ · The swap trick | her story goes on the worksheet; 34 + 25 = 25 + __ |
-| 4 | Little words · अं · Letter or telephone · Ten ones make a ten | the start of carrying |
-| 5 | My second story · अः · गिनती १६–२० | |
+| 3 (`d2b`, added 28 Dec) | Picture sentences · Letter or telephone · The swap trick | the bare question words stopped her: how a sentence is put together, before her story comes back; 34 + 25 = 25 + __ |
+| 4 (`d3`) | Write and tell my story · औ | her story goes on the worksheet |
+| 5 (`d4`) | Longer picture sentences · Little words · अं · Ten ones make a ten | the start of carrying |
+| 6 (`d5`) | My second story · अः · गिनती १६–२० | |
 | treasure | the mix · two sentences of her own | |
 
 Not in week 1, for later: The Lost Puppy 1–4 (a story to listen to, in All games), carrying in bigger sums (27 + 5), the ladder from Day 14 on, and the मात्रा she got wrong in the November worksheet (आ, उ, ऊ: साबुन, चूहा, सुराही).

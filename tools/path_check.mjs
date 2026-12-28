@@ -48,7 +48,7 @@ const first = (page) => everyWay(page)[0];
 const known = new Map();
 const minutes = (unit) => unit.steps.map(first).reduce((sum, st) => sum + 1.2 + (HERS[st.type] || 0) + [
   ...(st.beats || []).map((b) => b.say), st.say, st.alsoHi && st.sayHi, st.after?.say,
-  ...(st.parts || []).flatMap((p) => (st.type === 'story' ? everyWay(p)[0].lines || [] : p.given ? [] : [p.q, p.text])),
+  ...(st.parts || []).flatMap((p) => (st.type === 'story' ? everyWay(p)[0].lines || [] : p.given ? [] : [p.ask, p.askHi, p.text])),
   ...(st.pairs || []).flatMap((p) => p.map((side) => side.say)),
 ].filter((t) => typeof t === 'string' && t).reduce((s, t) => s + seconds(t) + 0.4, 0), 0) / 60;
 // The longest time of only listening: teaching pages one after the other, and the question that follows (docs/teaching-method.md).

@@ -473,6 +473,7 @@ const ECHO_SAY = { super: 'Super!', some: 'Good! Listen.', again: 'One more time
 // The same in a Hindi lesson (lang: 'hi'), where she reads a Hindi sentence aloud.
 const ECHO_HI = { super: 'शाबाश!', some: 'अच्छा! फिर से सुनो।', again: 'एक बार और!', english: 'फिर से सुनो।', listen: 'सुनो।', turn: 'अब तुम बोलो!', done: 'बहुत बढ़िया!', goOn: 'चलो, आगे चलते हैं!' };
 // "Make the sentence" (a make step). CAPITAL is said once, after the first sentence she ever makes.
+const LIKE_SHOW = 'Listen, and make the sentence! 🔊';
 const MAKE_SAY = { dot: 'Now the full stop!', dotLast: 'The full stop comes at the end!' };
 const CAPITAL = ['capital letter', 'हर sentence capital letter से शुरू होता है, और full stop पर ख़त्म होता है।', 'A capital letter first, a full stop at the end.'];
 // "I don't know" is not a wrong answer: Mithu shows the answer and she says it after him.
@@ -491,7 +492,7 @@ const BUILD_HELP = { more: (n) => `We need ${n}. Add more!`, less: (n) => `We ne
 const TYPE_LINES = {
   speak: (st) => [st.text, st.answer, ...Object.values(SPEAK_SAY), ...(st.kind === 'echo' ? Object.values(st.lang === 'hi' ? ECHO_HI : ECHO_SAY) : [])],
   pick: (st) => Object.values(st.lines || {}),
-  make: (st) => [st.text, ...st.parts.flatMap((p) => (p.given ? [] : [p.q, p.text])), ...Object.values(MAKE_SAY), CAPITAL[1]],
+  make: (st) => [st.text, ...st.parts.flatMap((p) => (p.given ? [] : [p.ask, p.askHi, p.text])), ...Object.values(MAKE_SAY), CAPITAL[1]],
   match: (st) => [st.tip?.[1], ...st.pairs.flatMap((p) => p.map((side) => side?.say)), !st.say && saysOf(st).pairs, ...saysOf(st).pair, saysOf(st).together],
   story: (st) => [...st.parts.flatMap((p) => p.lines || [])],
   trace: (st) => [`Let's write ${st.letter}! Watch me first.`, TRACE[st.letter].how, ...Object.values(TRACE_SAY)],
@@ -660,7 +661,7 @@ export async function playUnit(root, unit, ctx) {
     // Under a picture made small to save height, the words and buttons still get the whole phone's width.
     // Beside the picture they get what is left of the width.
     panel.style.width = build ? '' : `${side ? Math.max(sideW, Math.min(480, W - w - 24)) : Math.max(w, Math.min(W, 640))}px`;
-    main.classList.remove('scroll', 'tight', 'snug');
+    main.classList.remove('scroll', 'tight', 'snug', 'compact', 'no-scene');
     me.squeezed = false;
   };
   // The words and the buttons come first. When they need more room than was kept (a small phone, a long
@@ -691,7 +692,19 @@ export async function playUnit(root, unit, ctx) {
       me.squeezed = true;
       if (stage.offsetHeight <= room() + 1) return;
     }
-    if (me.making && room() < 110) main.classList.add('tight'); // long pieces: they lose their little pictures first
+    // She builds a sentence: the little pictures on the pieces tell her what they mean, and the picture on top
+    // shows the same things. So the question gets smaller first, then the top picture goes, and the pieces
+    // lose their pictures last.
+    if (me.making && room() < 130) {
+      main.classList.add('compact');
+      me.squeezed = true;
+      if (room() < 110 && panel.querySelector('.m-tile img.pic')) {
+        main.classList.add('no-scene');
+        if (panel.offsetHeight > H) main.classList.add('tight');
+        main.classList.toggle('scroll', panel.offsetHeight > H);
+        return;
+      }
+    }
     const w = Math.max(120, Math.min(stage.offsetWidth, Math.floor(room() / shape())));
     setStage(w);
     me.squeezed = true;
@@ -1857,11 +1870,12 @@ export async function playUnit(root, unit, ctx) {
     });
   }
 
-  // Make the sentence: its pieces go in one by one, asked for the way Mithu explains a sentence: Who? Did
-  // what? Where? Every empty place shows its question with the Hindi, and the full stop comes last. Only the
-  // right piece goes in: a wrong one shakes and she hears the sentence again; wrong twice, the right one
-  // pulses. One mistake at most is counted. step.parts: [{ q, hi, text, pic, sub, given }] (given: already
-  // in its place), step.text: the whole sentence, step.model: Mithu says it first.
+  // Make the sentence: its pieces go in one by one, each asked for with a full question about this sentence
+  // ("Who saw the puppy?", its Hindi under it), and the full stop comes last. The empty places have only a
+  // colour: the bare words Who? and Whom? stopped her (28 Dec). Only the right piece goes in: a wrong one shakes
+  // and Mithu asks in Hindi; wrong twice, she hears the sentence and the right one pulses. One mistake at most is
+  // counted. step.parts: [{ q, ask, askHi, text, pic, sub, given }] (q: the role, for the colour and the report;
+  // given: already in its place), step.text: the whole sentence, step.model: Mithu says it first.
   function make(step) {
     return new Promise((resolve) => {
       const g = me.gen;
@@ -1878,7 +1892,7 @@ export async function playUnit(root, unit, ctx) {
         const b = document.createElement('button');
         b.className = `m-tile${p.dot ? ' dot' : ''}`;
         b.dataset.w = p.text;
-        b.innerHTML = `${p.pic ? pic(p.pic) : ''}<span>${p.text}</span>${p.sub ? `<small>${p.sub}</small>` : ''}`;
+        b.innerHTML = `${p.pic && !step.like ? pic(p.pic) : ''}<span>${p.text}</span>${p.sub ? `<small>${p.sub}</small>` : ''}`;
         b.onclick = () => onTap(p, b);
         return b;
       };
@@ -1886,7 +1900,8 @@ export async function playUnit(root, unit, ctx) {
       const slots = new Map(all.map((p) => {
         const s = document.createElement('div');
         s.className = `m-slot q-${p.dot ? 'dot' : (p.q || 'given').split(/[^A-Za-z]/)[0].toLowerCase()}`;
-        if (p.given) { s.appendChild(tile(p)); s.classList.add('done'); } else s.innerHTML = p.dot ? '' : `<span>${p.q}</span><small>${p.hi}</small>`;
+        if (p.given) { s.appendChild(tile(p)); s.classList.add('done'); }
+        else if (step.like && !step.bare && p.pic) s.innerHTML = `<span class="m-ghost">${pic(p.pic)}</span>`;
         line.appendChild(s);
         return [p, s];
       }));
@@ -1901,15 +1916,24 @@ export async function playUnit(root, unit, ctx) {
       let missed = false;
       let done = false;
       let idleT = 0;
+      let quiet = 0; // how often she waited at this place
+      // like: she makes the sentence she has heard (lessons/english-picture-sentences.js). Nobody asks for a piece:
+      // the empty places show little pictures, and the bubble does not show the sentence, or she would only copy it.
+      const sayWhole = () => talk(step.text, null, 1, step.like && !done ? LIKE_SHOW : null);
       const still = (no) => !gone() && !done && no === turn;
       const ask = async () => {
         const p = queue[0];
         const no = turn;
         slots.forEach((s, q) => s.classList.toggle('now', q === p));
-        await (p.dot ? talk(MAKE_SAY.dot) : talk(p.q, null, 1, `${p.q} ${p.hi}`));
+        if (p.dot) await talk(MAKE_SAY.dot);
+        else if (!step.like) await talk(p.ask, null, 1, `${p.ask}\n${p.askHi}`);
+        else if (quiet) await sayWhole();
+        waitFor(p, no);
+      };
+      // Nothing tapped for a while: the right piece pulses and Mithu asks again.
+      const waitFor = (p, no) => {
         clearTimeout(idleT);
-        // Nothing tapped for a while: the right piece pulses and Mithu asks again.
-        idleT = setTimeout(() => { if (still(no)) { tiles.get(p).classList.add('pulse'); ask(); } }, window.__fast ? 1500 : 9000);
+        idleT = setTimeout(() => { if (still(no)) { if (++quiet > 1 || !step.like) tiles.get(p).classList.add('pulse'); ask(); } }, window.__fast ? 1500 : 9000);
       };
       const finish = async () => {
         done = true;
@@ -1943,7 +1967,20 @@ export async function playUnit(root, unit, ctx) {
           else {
             me.first ??= `${queue[0].q || ''} ${p.text}`.trim();
             if (!missed) { missed = true; me.mistakes++; }
-            if (++wrong >= 2) tiles.get(queue[0]).classList.add('pulse');
+            const want = queue[0];
+            if (step.like) { // he reads the word she took, then the sentence again; the second time the right one pulses
+              if (++wrong > 1) tiles.get(want).classList.add('pulse');
+              await talk(p.text);
+              if (still(no)) await sayWhole();
+              if (still(no)) waitFor(want, no);
+              return;
+            }
+            if (++wrong === 1 && want.askHi) { // the question in Hindi, and time to think
+              await talk(want.askHi, null, 1, `${want.ask}\n${want.askHi}`);
+              if (still(no)) waitFor(want, no);
+              return;
+            }
+            tiles.get(want).classList.add('pulse');
             await talk(step.text);
           }
           if (still(no)) ask();
@@ -1951,6 +1988,7 @@ export async function playUnit(root, unit, ctx) {
         }
         queue.shift();
         wrong = 0;
+        quiet = 0;
         b.classList.remove('pulse', 'shake');
         const s = slots.get(p);
         flip([b], () => { s.innerHTML = ''; s.appendChild(b); s.classList.add('done'); });
@@ -1964,7 +2002,7 @@ export async function playUnit(root, unit, ctx) {
         const wake = () => box.classList.remove('asleep');
         const t = setTimeout(() => { if (!gone()) wake(); }, 9000);
         await sayStep(step);
-        if (!gone() && step.model) await talk(step.text);
+        if (!gone() && step.model) await sayWhole();
         clearTimeout(t);
         if (gone()) return;
         wake();

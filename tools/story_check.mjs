@@ -90,7 +90,7 @@ for (const u of parts) {
     sound.forEach((b) => b.tip && told.add(b.tip));
     const page = sound.reduce((sum, b) => sum + seconds(b.say) + (b.wait ?? 1000) / 1000, 0);
     // What Mithu says on this step when she is right at once.
-    for (const t of [...sound.map((b) => b.say), st.say, st.after?.say, ...(st.type === 'make' ? [...st.parts.flatMap((p) => (p.given ? [] : [p.q, p.text])), st.text, ...(st.model ? [st.text] : [])] : []),
+    for (const t of [...sound.map((b) => b.say), st.say, st.after?.say, ...(st.type === 'make' ? [...st.parts.flatMap((p) => (p.given ? [] : [p.ask, p.text])), st.text, ...(st.model ? [st.text] : [])] : []),
       ...(st.type === 'match' ? st.pairs.flatMap((p) => p.map((side) => side.say)) : []), ...(st.type === 'speak' ? [st.answer] : [])].filter(Boolean)) {
       if (DEVA.test(t)) hi += seconds(t); else en += seconds(t);
     }

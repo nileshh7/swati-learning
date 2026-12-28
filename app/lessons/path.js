@@ -10,8 +10,9 @@
 export const STOPS = [
   { id: 'd1', games: ['English|homework:hw-my-story', 'Hindi|homework:hi-ai', 'Math|tricks:mt-check'] },
   { id: 'd2', games: ['English|reading-ladder:ladder-champ', 'Hindi|homework:hi-o', 'EVS|games:evs-air', 'Math|tricks:mt-sign'] },
-  { id: 'd3', games: ['English|homework:hw-my-story-2', 'Hindi|homework:hi-au', 'Math|tricks:mt-swap'], task: { story: 'puppy', text: 'Write your story on your worksheet!' } },
-  { id: 'd4', games: ['English|reading-ladder:sight-1', 'Hindi|homework:hi-an', 'EVS|games:evs-message', 'Math|tricks:mt-bundle'] },
+  { id: 'd2b', games: ['English|picture-sentences:ps-1', 'EVS|games:evs-message', 'Math|tricks:mt-swap'] }, // before her story comes back: how a sentence is put together
+  { id: 'd3', games: ['English|homework:hw-my-story-2', 'Hindi|homework:hi-au'], task: { story: 'puppy', text: 'Write your story on your worksheet!' } },
+  { id: 'd4', games: ['English|picture-sentences:ps-2', 'English|reading-ladder:sight-1', 'Hindi|homework:hi-an', 'Math|tricks:mt-bundle'] },
   { id: 'd5', games: ['English|homework:hw-my-story-3', 'Hindi|homework:hi-ah', 'Hindi|homework:hi-ginti'] },
   { id: 't1', games: ['path|mix:t1', 'English|homework:hw-two-lines'], prizes: ['rocket', 'crown', 'teddy'] },
 ];

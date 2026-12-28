@@ -62,8 +62,9 @@ A part looks like this:
 - **`tapQ(yesNo(id, question, 'Yes' or 'No', after, picture), { hint, hi, words })`**. `after` says what really happened. **Keep Yes and No equal** over all the parts.
 - Mix them. About one speaking question for two sentences keeps the story moving.
 
-**`build(picture, [[question, words, '#picture', 'small Hindi'], …], { answer })`**, make the sentence piece by piece.
-- Questions: `who`, `did`, `what`, `where`, `whom` (किसको), `helped` (किसकी), `how`, `name` (whose name). `''` means these words are already in place.
+**`build(picture, [[role, words, '#picture', 'small Hindi', ['Whole question?', 'पूरा सवाल?']], …], { answer })`**, make the sentence piece by piece.
+- **The whole question is what Mithu asks,** and it must fit this sentence: `['Who saw the puppy?', 'Puppy को किसने देखा?']`. It may not say the piece she is looking for. Never only "Who?". `WHAT_DID`, `GAVE_ASK` and the like make the usual ones.
+- The role gives the empty place its colour and its name in the report: `who`, `did`, `what`, `where`, `whom` (किसको), `helped` (किसकी), `how`, `name` (whose name). `''` means these words are already in place.
 - 3 or 4 pieces, short ones. Long pieces fill a small phone.
 - `{ answer: true }` when it is the answer to the question she has just answered. Otherwise Mithu says the sentence first.
 

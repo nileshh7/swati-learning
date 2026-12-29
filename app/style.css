@@ -764,6 +764,10 @@ svg.ic.good { color: #2fb86b; } svg.ic.dim { color: #b9c0d0; }
 /* A small, low phone: the sentence stays on two lines, so the words under the microphone are not cut off. */
 @media (max-width: 480px) and (max-height: 660px) { .say-line:not(.long) { font-size: 34px; } }
 .say-line .w { border-radius: 10px; padding: 0 4px; transition: color .3s, background .3s; }
+/* A sentence she reads alone: a tap on a word says it */
+.read-line { flex: 0 0 100%; box-sizing: border-box; }
+.read-line .w { font: inherit; color: inherit; background: none; border: 0; border-bottom: 3px dotted #c3cde4; border-radius: 0; cursor: pointer; }
+.read-line .w.told { background: #fff4d6; border-radius: 10px; }
 .say-line .w.ok { color: #1f9d55; background: #e3f8ea; }
 .say-line .w.no { color: #e8590c; background: #fff0e3; }
 .heard { font-size: 22px; color: #44506b; background: #f3f6fc; border-radius: 16px; padding: 6px 16px; max-width: 92%; text-align: center; }

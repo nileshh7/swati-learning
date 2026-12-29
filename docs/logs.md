@@ -28,6 +28,7 @@ One JSON object per line: `{at, who, device, ev, ...}`. Test runs (`__fast`) are
 | `unit-done` | `stars`, `mistakes`, `hiShare`, `hiPress` | a part finished |
 | `harder` / `easier` | `unit` | the adventure changed level |
 | `hindi-button` | `unit`, `text` | she pressed हिंदी: that English was too hard for her |
+| `word-help` | `unit`, `word`, `label` | she tapped this word of a sentence she reads alone: she could not read it yet |
 | `robot` | `text` | no recording and no live voice: the phone's own voice spoke |
 | `live` | `ok`, `ms`, `text` | a line recorded on the spot |
 | `save-failed` / `save-ok-again` | `status` | progress saving trouble (`progress-data.md`) |

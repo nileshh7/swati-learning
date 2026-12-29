@@ -4,6 +4,7 @@
 //              chapter 2 to her path (`leads`, app/app.js); the games she does not need are left out.
 //   mt-sign    49 - 1 = 50: she looked at the numbers, not at the sign
 //   mt-swap    34 + 25 = 25 + __: she wrote 25, the number next to the gap
+//   mt-equal   3 + 2 = 2 + ?: she said 5, the answer of the sum. '=' means both sides are the same: a balance shows it
 //   mt-bundle  8 + 5 with sticks: ten ones are tied into one ten (the start of carrying)
 import { numberLine } from '../engine.js';
 
@@ -52,6 +53,43 @@ const swap = (a, b, options, { colour = false, first = false } = {}) => {
     options: options.map(String), answer, hint: `The same two numbers change places. ${answer} is missing!`, after: { say: `${a} plus ${b} is the same as ${b} plus ${a}!` },
   };
 };
+
+// ---------- both sides equal ----------
+// A balance with balls on its pans. A side with less goes up; the right answer brings the missing balls and it is straight.
+const TILT = 8;
+const DOWN = (33.6 * Math.sin((TILT * Math.PI) / 180)) / 0.75; // how far a pan moves then
+const PAN = { l: 16.4, r: 83.6 };
+const beam = (tilt) => S('scale', 'scale', 50, 55, 84, 70, { tilt });
+const spot = (side, k, n, dy) => { const row = Math.floor(k / 3); const inRow = Math.min(3, n - 3 * row); return { x: PAN[side] + 7.2 * ((k % 3) - (inRow - 1) / 2), y: 49.5 - 9 * row + dy }; };
+// groups: [how many, picture] one after the other; hide: the balls from this one on are not there yet
+const balls = (side, groups, dy, hide = 99) => {
+  const all = groups.flatMap(([n, e]) => Array(n).fill(e));
+  return all.map((e, k) => { const { x, y } = spot(side, k, all.length, dy); return E(`${side}${k}`, e, x, y, 9, { p: 1, calm: true, ...(k >= hide && { hide: true }) }); });
+};
+const RB = '#ball-red';
+const MB = '#marble';
+const top = (text, more = {}) => card('sum', text, 50, 12, 76, 20, { p: 1, fs: 11, color: YELLOW, ...more });
+const GAP = '<span class="gap-box">?</span>';
+// a + b = c + ?   (b 0: a = c + ?). seen: with balls on the pans, otherwise the numbers lie on them.
+const equal = (a, b, c, options, { seen = false } = {}) => {
+  const all = a + b;
+  const d = all - c;
+  const left = b ? `${a} + ${b}` : `${a}`;
+  const right = seen ? balls('r', [[c, b === c || !b ? MB : RB], [d, b === c || !b ? RB : MB]], -DOWN, c) : [card('R', `${c} + ?`, PAN.r, 45 - DOWN, 30, 15, { p: 1, fs: 8 })];
+  const leftSide = seen ? balls('l', b ? [[a, RB], [b, MB]] : [[a, RB]], DOWN) : [card('L', left, PAN.l, 45 + DOWN, 30, 15, { p: 1, fs: 8 })];
+  const level = Object.fromEntries([...leftSide.map((it) => [it.id, { y: it.y - DOWN }]), ...right.map((it) => [it.id, { y: it.y + DOWN, hide: false }])]);
+  if (!seen) level.R.text = `${c} + ${d}`;
+  return {
+    type: 'choose', ladder: true, skill: 'equal', rid: `mt-equal-${a}-${b}-${c}`, label: `${left} = ${c} + ?`, want: String(d), bg: 'paper',
+    scene: [beam(-TILT), top(`${left} = ${c} + ${GAP}`), ...leftSide, ...right],
+    say: 'Make both sides equal! Which number is missing?', sayHi: 'दोनों तरफ़ बराबर करना है। दूसरी तरफ़ कितने और चाहिए?', options: options.map(String), answer: String(d),
+    hint: b ? `${a} plus ${b} is ${all}. ${c} plus what is ${all}?` : `This side has ${a}. ${c} plus what is ${a}?`,
+    after: { say: `${c} plus ${d} is ${all} too. Both sides are equal!`, set: { ...level, scale: { tilt: 0 }, sum: { text: `${left} = ${c} + ${d}` } } },
+  };
+};
+const isEqual = (rid, text, scene, yes, hint, after, say = 'Are both sides equal?', sayHi = 'क्या दोनों तरफ़ बराबर हैं?') => ({
+  type: 'choose', ladder: true, skill: 'equal', rid: `mt-equal-${rid}`, label: `${text}: equal?`, want: yes ? 'Yes' : 'No', bg: 'paper', scene, say, sayHi, options: ['Yes', 'No'], answer: yes ? 'Yes' : 'No', hint, after: { say: after },
+});
 
 // ---------- ten ones make a ten ----------
 const addSticks = (have, more, say, sayHi) => ({
@@ -124,6 +162,34 @@ const units = [
     ],
   },
   {
+    id: 'mt-equal', icon: '#scales', title: 'Both sides equal',
+    steps: [
+      {
+        type: 'teach', bg: 'paper', scene: [beam(0), ...balls('l', [[3, RB]], 0, 2), ...balls('r', [[2, MB]], 0), top('2 = 2')],
+        beats: [
+          { say: 'Look! 2 balls here, and 2 balls here. Both sides are equal!', wait: 300 },
+          { say: 'One more ball. This side goes down. Not equal!', set: { scale: { tilt: -TILT }, l0: { y: 49.5 + DOWN }, l1: { y: 49.5 + DOWN }, l2: { y: 49.5 + DOWN, hide: false }, r0: { y: 49.5 - DOWN }, r1: { y: 49.5 - DOWN }, sum: { text: '3 and 2' } }, wait: 400 },
+        ],
+      },
+      isEqual('4-2', '4 and 2', [beam(-TILT), ...balls('l', [[4, RB]], DOWN), ...balls('r', [[2, MB]], -DOWN)], false, 'Look! One side is down.', '4 is more than 2. Not equal!'),
+      isEqual('3-21', '3 and 2 + 1', [beam(0), top('3 = 2 + 1'), ...balls('l', [[3, RB]], 0), ...balls('r', [[2, RB], [1, MB]], 0)], true, 'Count the balls on each side!', '3 here, and 2 plus 1 is 3. Both sides are equal!'),
+      {
+        type: 'teach', bg: 'paper', scene: [beam(0), top('3 = 2 + 1', { fs: 13 }), ...balls('l', [[3, RB]], 0), ...balls('r', [[2, RB], [1, MB]], 0)],
+        beats: [
+          { say: 'This sign means equal.', pulse: 'sum', set: { sum: { text: '3 <span style="color:#e03131">=</span> 2 + 1' } }, wait: 200 },
+          { say: 'इस निशान का मतलब है, दोनों तरफ़ बराबर, जैसे सीधा तराजू।', show: '=  both sides are equal', wait: 300 },
+        ],
+      },
+      equal(4, 0, 3, [1, 4, 7], { seen: true }),
+      equal(3, 2, 2, [3, 5, 2], { seen: true }),
+      equal(4, 1, 3, [2, 5, 1], { seen: true }),
+      isEqual('23-4', '2 + 3 = 4', [sum('2 + 3 = 4')], false, 'Count it! What is 2 plus 3?', '2 plus 3 is 5, not 4!', 'Is this right?', 'क्या ये सही है?'),
+      equal(10, 5, 5, [10, 15, 5]),
+      equal(47, 21, 21, [47, 68, 21]),
+      isEqual('51-15', '5 + 1 = 1 + 5', [sum('5 + 1 = 1 + 5', 45, 84, 14)], true, '5 plus 1 is 6. What is 1 plus 5?', 'Both sides are 6!', 'Is this right?', 'क्या ये सही है?'),
+    ],
+  },
+  {
     id: 'mt-bundle', icon: '#stick-bundle', title: 'Ten ones make a ten',
     steps: [
       {
@@ -149,6 +215,6 @@ export default {
   id: 'math-tricks',
   title: 'Maths tricks',
   log: true, // keep each session for the parent report
-  skills: { numbers: 'Numbers up to 20', sign: 'Plus or minus', swap: 'The swap trick', bundle: 'Ten ones make a ten' },
+  skills: { numbers: 'Numbers up to 20', sign: 'Plus or minus', swap: 'The swap trick', equal: 'Both sides equal', bundle: 'Ten ones make a ten' },
   units,
 };

@@ -144,15 +144,16 @@ check(!tooHard(right(11, 15)) && !tooHard(right(7, 7, 4)) && !tooHard(right(6, 9
 // The quick check: seven gaps. Each comes on its own stop, none on the treasure; the rest wait for new stops.
 const path = {};
 const stars = {};
+const week = [...STOPS.slice(0, 5), STOPS.find((s) => s.prizes)]; // a short week, so that some of them have to wait
 const leads = unitOf('Math|tricks:mt-check').steps.map((st) => st.leads);
-leads.forEach((g) => comeBack(path, g, STOPS[0].id));
+leads.forEach((g) => comeBack(path, g, STOPS[0].id, week));
 const gaps = new Set(leads).size;
 check(path.again.length === gaps, 'one game for each gap');
 const places = path.again.map((a) => a.at).filter(Boolean);
 check(new Set(places).size === places.length && places[0] === STOPS[2].id && !places.some((id) => STOPS.find((s) => s.id === id).prizes), `the gaps come on ${places}`);
-const end = weeks(() => 3, { path, stars });
-check(!stopNow(path) && path.again.length === gaps - places.length && path.again.every((a) => a.at === null), 'what found no stop waits');
-const next = [...STOPS, { id: 'n1', games: ['Math|1_My_World_and_Numbers_up_to_9.pdf:x1'] }, { id: 'n2', games: ['Math|1_My_World_and_Numbers_up_to_9.pdf:x2'] }];
+const end = weeks(() => 3, { path, stars, stops: week });
+check(!stopNow(path, week) && path.again.length === gaps - places.length && path.again.every((a) => a.at === null), 'what found no stop waits');
+const next = [...week, { id: 'n1', games: ['Math|1_My_World_and_Numbers_up_to_9.pdf:x1'] }, { id: 'n2', games: ['Math|1_My_World_and_Numbers_up_to_9.pdf:x2'] }];
 const later = weeks(() => 3, { path, stars, stops: next, from: end.days });
 check(later.log.filter((x) => x.back).map((x) => x.stop).join() === 'n2', 'new stops take what waited (not the first one: she may be in the middle of it)');
 // New homework goes in front of the stops she has not finished.

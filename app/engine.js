@@ -529,6 +529,10 @@ const inTens = (n) => { const t = Math.floor(n / 10), o = n % 10; return `${t} t
 const tensAndOnes = (n) => `${n}! ${inTens(n)}`;
 // After a wrong build: more or fewer sticks (always recorded lines, so without the number she made), then the tens and ones.
 const BUILD_HELP = { more: (n) => `We need ${n}. Add more!`, less: (n) => `We need ${n}. Take some away!`, tens: (n) => `${n} is ${inTens(n)} Try again!` };
+// A sentence she reads alone (choose with step.read): its words, and how Mithu says one of them when she taps it. A little word
+// (the, a, an) comes with the next one: alone "a" sounded like "hey".
+const readWords = (text) => text.split(' ');
+const oneWord = (w, k, all) => `${(/^(the|an?)$/i.test(w) && all[k + 1] ? `${w} ${all[k + 1]}` : w).replace(/[.,!?]/g, '').toLowerCase()}!`;
 const TYPE_LINES = {
   speak: (st) => [st.text, st.answer, ...Object.values(SPEAK_SAY), ...(st.kind === 'echo' ? Object.values(st.lang === 'hi' ? ECHO_HI : ECHO_SAY) : [])],
   pick: (st) => Object.values(st.lines || {}),
@@ -549,6 +553,7 @@ const TYPE_LINES = {
   build: (st) => [!st.say && `Make ${st.target}!`, tensAndOnes(st.target), ...upTo(Math.max(st.target, 20)), ...Object.values(BUILD_HELP).map((help) => help(st.target)),
     '10 ones! Let us tie them into 1 ten!', 'That is enough tens for now!', 'Only 9 beads fit on the ones rod. 10 ones make 1 ten!'],
   drag: (st) => [!st.hint && 'Put it here, in the glowing place!'],
+  choose: (st) => (st.read ? [st.read, ...readWords(st.read).map(oneWord)] : []),
   order: (st) => [!st.hint && saysOf(st).next],
   tap: (st) => [!st.hint && saysOf(st).look(st.say), st.all && saysOf(st).more],
   mission: () => ['Wow! Mission complete!'],
@@ -1121,7 +1126,7 @@ export async function playUnit(root, unit, ctx) {
   };
   // Nothing tapped for a while: the question again, the pictures pulse; then in Hindi.
   const idleHelp = (step, still) => {
-    const gap = window.__fast ? 600 : 8000;
+    const gap = window.__fast ? 600 : step.read ? 20000 : 8000; // reading alone needs time
     setTimeout(async () => {
       if (!still()) return;
       flashPics();
@@ -1438,6 +1443,25 @@ export async function playUnit(root, unit, ctx) {
       // button a full stop is easy to miss.
       const sentences = step.options.some((o) => String(o).length > 12);
       actions.classList.toggle('stack', sentences);
+      // She reads the sentence alone: Mithu says a word only when she taps it, and her diary notes which one.
+      if (step.read) {
+        const line = document.createElement('div');
+        line.className = 'say-line read-line';
+        readWords(step.read).forEach((w, k, all) => {
+          const b = document.createElement('button');
+          b.className = 'w';
+          b.textContent = w;
+          b.onclick = () => {
+            if (done) return;
+            touched = true;
+            b.classList.add('told');
+            vlog({ ev: 'word-help', unit: unit.id, word: w, label: step.label });
+            say(oneWord(w, k, all));
+          };
+          line.appendChild(b);
+        });
+        actions.appendChild(line);
+      }
       let wrong = 0;
       let done = false;
       const fixed = step.keepOrder || step.options.map(String).join() === 'Yes,No';
@@ -2903,7 +2927,7 @@ export async function playUnit(root, unit, ctx) {
     skipBtn.hidden = !isTeach;
     pauseBtn.hidden = step.type !== 'teach';
     setPaused(false);
-    const reserve = step.type === 'sentence' ? (step.letters ? 230 : 260) : step.type === 'make' ? 300 : step.type === 'speak' ? 250 : 90;
+    const reserve = step.type === 'sentence' ? (step.letters ? 230 : 260) : step.type === 'make' ? 300 : step.type === 'speak' ? 250 : step.read ? 190 : 90;
     const tall = step.tall ? 1.6 : step.type === 'match' ? 1.15 : 0;
     if (reserve !== me.reserve || tall !== me.tall || me.squeezed) { me.reserve = reserve; me.tall = tall; me.making = step.type === 'make'; me.fit(); }
     me.gen++;

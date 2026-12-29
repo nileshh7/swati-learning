@@ -43,7 +43,7 @@ Code: `app/lessons/path.js` (the stops: what she plays), `app/path.js` (the rule
    - **Every question needs a `rid`** (a name of its own that never changes) **and a `skill`.** Without them a mistake cannot come back.
    - A question that makes no sense outside its game gets `alone: false`.
    - Wrong answers must be mistakes she could really make: b for d, the number next to the gap, a word with the same first letter.
-4. **Add the stops** to `STOPS` in `app/lessons/path.js`, always behind the stops she has finished. A new stop gets a new id (`d6`, …) that never changes. After five of them a treasure stop with three new stickers in `STICKERS`.
+4. **Add the stops** to `STOPS` in `app/lessons/path.js`, always behind the stops she has finished. The parent's rule (29 Dec): what she has finished never changes, also not the lessons in it. A fix is a new lesson ahead. A new stop gets a new id (`d6`, …) that never changes. After five of them a treasure stop with three new stickers in `STICKERS`.
 5. **Check:** `node tools/path_check.mjs`. It must say "nothing to fix", and it shows the minutes of each stop (6 to 10 are good; the warm-up adds one).
 6. **Test, record, show on localhost** as always (`testing.md`, `voice.md`).
 
@@ -54,9 +54,11 @@ Code: `app/lessons/path.js` (the stops: what she plays), `app/path.js` (the rule
 | 1 | My own story · ऐ की मात्रा · Quick number check | Q5 of her English worksheet; Hindi Revision 6 |
 | 2 | Champion day of the ladder · ओ · Clean air, dirty air · Plus or minus | she wrote 49 − 1 = 50, and mixed up burning garbage and walking |
 | 3 (`d2b`, added 28 Dec) | Picture sentences · Letter or telephone · The swap trick | the bare question words stopped her: how a sentence is put together, before her story comes back; 34 + 25 = 25 + __ |
-| 4 (`d3`) | Write and tell my story · औ | her story goes on the worksheet |
-| 5 (`d4`) | Longer picture sentences · Little words · अं · Ten ones make a ten | the start of carrying |
-| 6 (`d5`) | My second story · अः · गिनती १६–२० | |
+| 4 (`d2c`, added 30 Dec) | I read it myself · औ · Both sides equal | she said True to 4 of 5 false sentences; 3 + 2 = 2 + ? → 5 |
+| 5 (`d3`) | Write and tell my story | her story goes on the worksheet; My own story comes back here |
+| 6 (`d4`) | Longer picture sentences · Little words · अं | |
+| 7 (`d4b`, added 30 Dec) | I read it myself 2 · अः · Ten ones make a ten | the start of carrying |
+| 8 (`d5`) | My second story · गिनती १६–२० | |
 | treasure | the mix · two sentences of her own | |
 
 Not in week 1, for later: The Lost Puppy 1–4 (a story to listen to, in All games), carrying in bigger sums (27 + 5), the ladder from Day 14 on, and the मात्रा she got wrong in the November worksheet (आ, उ, ऊ: साबुन, चूहा, सुराही).

@@ -4,7 +4,7 @@
 // reads. Here he does not (choose with `read`, app/engine.js): a tap on a word says that word (the diary notes it:
 // word-help), and after a wrong answer he reads the sentence. True and False are balanced, and a false sentence is often
 // wrong only in its last word, for she likes to read the beginning and guess the rest.
-//   rf-1, rf-2   read and find: a sentence without its picture, and a question about it
+//   rf-1, rf-2   read and find: a sentence on a blank page, then a question about it
 //   rd-1   words she can sound out, or knows from Picture sentences
 //   rd-2   he, she, and where something is; true or false by chance
 const E = (id, e, x, y, s, more = {}) => ({ id, e, x, y, s, ...more });
@@ -34,20 +34,31 @@ const aloud = (pic, text) => ({
   type: 'speak', kind: 'read', skill: 'speak', rid: `rd-say-${slug(text)}`, label: `read: ${text}`, text, say: 'Now read this one to me!', sayHi: 'अब ये वाला मुझे पढ़कर सुनाओ!', bg: 'paper', scene: [E('pic', pic, 50, 48, 48, { p: 1 })],
 });
 
-// Read and find (the parent's idea, 30 Dec 2026): she reads a sentence alone, with no picture of it, and answers a question
-// about it with a tap: a guess is right only once in three. Chance chooses the sentence at each start, so it can be played
+// Read and find (the parent's idea, 30 Dec 2026), like a sentence on blank paper: first a page with nothing but the sentence,
+// which she reads aloud (does she read it?). Then the sentence is gone, and she answers a question about it with a tap on one
+// of three pictures (does she understand it?): a guess is right only once in three. Chance chooses the sentence at each start, so it can be played
 // again and again as a small test. The three answers look alike where they can (bed, box, bus): she has to read to the end.
 // ways: [id, picture, sentence]
-const find = (name, q, hi, ways) => ({ by: name, of: Object.fromEntries(ways.map(([id, , text]) => [id, {
-  type: 'tap', ladder: true, read: text, skill: 'find', rid: `rf-${slug(text)}`, label: `read and find: ${text} ${q}`, want: id, bg: 'paper',
-  say: q, sayHi: `${hi} वाक्य में पढ़ो!`, hint: text, after: { say: text },
+// keys: the words of this sentence that are not in all three; others: the words that stand there in the other two.
+const LITTLE = ['a', 'an', 'the'];
+const wordsOf = (text) => text.toLowerCase().replace(/[^a-z ]/g, '').split(' ').filter((w) => !LITTLE.includes(w));
+const keysOf = (text, ways) => {
+  const all = ways.map(([, , t]) => wordsOf(t));
+  const keys = [...new Set(wordsOf(text))].filter((w) => !all.every((x) => x.includes(w)));
+  return { keys, others: [...new Set(all.flat())].filter((w) => !wordsOf(text).includes(w)) };
+};
+const find = (name, q, hi, ways) => ['page', 'question'].map((part) => ({ by: name, of: Object.fromEntries(ways.map(([id, , text]) => [id, part === 'page' ? {
+  type: 'speak', kind: 'read', plain: true, skill: 'speak', rid: `rf-page-${slug(text)}`, label: `blank page: ${text}`, text, ...keysOf(text, ways), say: 'Now read this one to me!', sayHi: 'अब ये वाला मुझे पढ़कर सुनाओ!', bg: 'paper', scene: [],
+} : {
+  type: 'tap', ladder: true, aloneRead: text, skill: 'find', rid: `rf-${slug(text)}`, label: `understands: ${text} ${q}`, want: id, bg: 'paper',
+  say: q, sayHi: hi, hint: text, after: { say: text },
   scene: ways.map(([w, pic], k) => E(w, pic, 19 + 31 * k, 50, 27)), answer: id,
-}])) });
+}])) }));
 // Which answers are right this time: never the same place for all of them.
 const drawFind = (asks) => {
   for (;;) {
-    const at = asks.map((a) => Math.floor(Math.random() * Object.keys(a.of).length));
-    if (new Set(at).size > 1) return Object.fromEntries(asks.map((a, k) => [a.by, Object.keys(a.of)[at[k]]]));
+    const at = asks.map(([a]) => Math.floor(Math.random() * Object.keys(a.of).length));
+    if (new Set(at).size > 1) return Object.fromEntries(asks.map(([a], k) => [a.by, Object.keys(a.of)[at[k]]]));
   }
 };
 const FIND_1 = [
@@ -100,18 +111,18 @@ const units = [
     steps: [
       {
         type: 'teach', bg: 'paper', scene: [E('pic', '#detective', 50, 38, 46, { p: 1 }), S('c', 'card', 50, 85, 74, 18, { p: 1, text: 'The pig is in the van.', fs: 7.5, color: '#fff0a3' })],
-        beats: [{ say: 'पहले वाक्य खुद पढ़ो। फिर सवाल का जवाब ढूँढो, और सही picture पर tap करो!', show: 'Read. Then find the answer!', pulse: 'c', wait: 300 }],
+        beats: [{ say: 'कागज़ पर सिर्फ़ एक वाक्य है, कोई picture नहीं। उसे ज़ोर से पढ़ो, और याद रखो। फिर मेरे सवाल का जवाब ढूँढो!', show: 'Read it aloud. Then find the answer!', pulse: 'c', wait: 300 }],
       },
-      ...FIND_1,
+      ...FIND_1.flat(),
     ],
   },
-  { id: 'rf-2', icon: '#magnifier', title: 'Read and find 2', needs: 'rf-1', draw: () => drawFind(FIND_2), steps: FIND_2 },
+  { id: 'rf-2', icon: '#magnifier', title: 'Read and find 2', needs: 'rf-1', draw: () => drawFind(FIND_2), steps: FIND_2.flat() },
 ];
 
 export default {
   id: 'english-read-myself',
   title: 'I read it myself',
   log: true, // keep each session for the parent report
-  skills: { myself: 'Reading a sentence alone', find: 'Understands what she reads', speak: 'Speaking' },
+  skills: { myself: 'Reading a sentence alone', find: 'Understands what she reads', speak: 'Reads aloud alone' },
   units,
 };

@@ -769,6 +769,9 @@ svg.ic.good { color: #2fb86b; } svg.ic.dim { color: #b9c0d0; }
 .read-line .w { font: inherit; color: inherit; background: none; border: 0; border-bottom: 3px dotted #c3cde4; border-radius: 0; cursor: pointer; }
 .read-line .gap { border: 0; }
 .read-line .gap i { display: inline-block; width: 2.6em; height: .95em; border: 3px dashed #b9a6ff; border-radius: 10px; background: #f6f2ff; vertical-align: -.12em; }
+/* A blank page: nothing on the lined paper but the sentence she reads aloud */
+.read-line.paper-line { position: absolute; inset: 0; align-content: center; background: none; box-shadow: none; padding: 0 calc(var(--u) * 5); font-size: calc(var(--u) * 11.5); line-height: 1.4; }
+.read-line.paper-line.long { font-size: calc(var(--u) * 9.6); }
 .read-line .w.told { background: #fff4d6; border-radius: 10px; }
 .say-line .w.ok { color: #1f9d55; background: #e3f8ea; }
 .say-line .w.no { color: #e8590c; background: #fff0e3; }

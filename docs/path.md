@@ -14,7 +14,7 @@ Code: `app/lessons/path.js` (the stops: what she plays), `app/path.js` (the rule
 4. **Maths last.** She is quick at it, so she stops with a smile.
 5. "Well done! You finished your stop. **See you tomorrow!**" One more stop is possible the same day, if she asks for it. Then it rests until tomorrow.
 
-**After five stops, a treasure stop:** a mix of the week (at most 5 of her mistakes, then quick questions of every subject), two sentences of her own for her notebook, and a box with a sticker.
+**After five stops or so (the parent says where), a treasure stop:** a mix of the week (at most 5 of her mistakes, then quick questions of every subject), two sentences of her own for her notebook, and a box with a sticker.
 
 ## The rules (`app/path.js`)
 
@@ -58,9 +58,9 @@ Code: `app/lessons/path.js` (the stops: what she plays), `app/path.js` (the rule
 | 5 (`d3`) | Read and find (added 30 Dec) · Write and tell my story | a small test: does she understand what she reads alone?; her story goes on the worksheet; My own story comes back here |
 | 6 (`d4`) | EVS: Animals · अं · Little words | the EVS worksheet of 30 Dec |
 | 7 (`d4b`) | EVS: Weather · अः · I read it myself 2 | |
+| treasure (`t1`) | the mix · two sentences of her own | after stop 7 (the parent, 30 Dec); the stops after it keep their numbers |
 | 8 (`d5`) | EVS: Missing letters · गिनती १६–२० · Read and find 2 | EVS and Hindi worksheets are both done here; the reading test again, with new sentences |
 | 9 (`d6`) | Longer picture sentences · Ten ones make a ten | the start of carrying |
 | 10 (`d7`) | My second story | |
-| treasure | the mix · two sentences of her own | |
 
 Not in week 1, for later: The Lost Puppy 1–4 (a story to listen to, in All games), carrying in bigger sums (27 + 5), the ladder from Day 14 on, and the मात्रा she got wrong in the November worksheet (आ, उ, ऊ: साबुन, चूहा, सुराही).

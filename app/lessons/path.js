@@ -16,10 +16,10 @@ export const STOPS = [
   // The EVS worksheet of 30 Dec first of all, together with the rest of the Hindi one: both are done with d5.
   { id: 'd4', games: ['EVS|homework:ew-animals', 'Hindi|homework:hi-an', 'English|reading-ladder:sight-1'] },
   { id: 'd4b', games: ['EVS|homework:ew-weather', 'Hindi|homework:hi-ah', 'English|read-myself:rd-2'] },
+  { id: 't1', games: ['path|mix:t1', 'English|homework:hw-two-lines'], prizes: ['rocket', 'crown', 'teddy'] }, // after stop 7: the parent, 30 Dec
   { id: 'd5', games: ['EVS|homework:ew-letters', 'Hindi|homework:hi-ginti', 'English|read-myself:rf-2'] },
   { id: 'd6', games: ['English|picture-sentences:ps-2', 'Math|tricks:mt-bundle'] },
   { id: 'd7', games: ['English|homework:hw-my-story-3'] },
-  { id: 't1', games: ['path|mix:t1', 'English|homework:hw-two-lines'], prizes: ['rocket', 'crown', 'teddy'] },
 ];
 // The stickers: '#picture', and what Mithu says when she finds it.
 export const STICKERS = {

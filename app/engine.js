@@ -534,7 +534,7 @@ const BUILD_HELP = { more: (n) => `We need ${n}. Add more!`, less: (n) => `We ne
 const readWords = (text) => text.split(' ');
 const oneWord = (w, k, all) => `${(!/^(the|an?)$/i.test(w) || !all[k + 1] ? w : all[k + 1][0] !== '_' ? `${w} ${all[k + 1]}` : `${all[k - 1] || ''} ${w}`).trim().replace(/[.,!?]/g, '').toLowerCase()}!`;
 const TYPE_LINES = {
-  speak: (st) => [st.text, st.answer, ...Object.values(SPEAK_SAY), ...(st.kind === 'echo' ? Object.values(st.lang === 'hi' ? ECHO_HI : ECHO_SAY) : [])],
+  speak: (st) => [st.text, ...(st.plain ? readWords(st.text).map(oneWord) : []), st.answer, ...Object.values(SPEAK_SAY), ...(st.kind === 'echo' ? Object.values(st.lang === 'hi' ? ECHO_HI : ECHO_SAY) : [])],
   pick: (st) => Object.values(st.lines || {}),
   make: (st) => [st.text, ...st.parts.flatMap((p) => (p.given ? [] : [p.ask, p.askHi, p.text])), ...Object.values(MAKE_SAY), CAPITAL[1]],
   match: (st) => [st.tip?.[1], ...st.pairs.flatMap((p) => p.map((side) => side?.say)), !st.say && saysOf(st).pairs, ...saysOf(st).pair, saysOf(st).together],
@@ -678,7 +678,9 @@ export async function playUnit(root, unit, ctx) {
   me.reserve = 90;
   me.tall = 0;
   me.high = 1;
+  // me.plain: a page with only a sentence on it. On a small phone it gets less high, never narrower: its letters stay big.
   me.making = false;
+  me.plain = false;
   const shape = () => (me.tall ? me.high : 0.75);
   const setStage = (w) => {
     stage.style.width = `${w}px`;
@@ -702,8 +704,10 @@ export async function playUnit(root, unit, ctx) {
     main.classList.toggle('side', side && !build);
     main.classList.toggle('build', build);
     main.classList.toggle('low', build && above < 130);
-    const w = Math.floor(Math.max(180, build ? Math.min(W - 444, above / 0.75, 700) : side ? sideStage : stackW));
+    const paper = me.plain && !side;
+    const w = Math.floor(Math.max(180, build ? Math.min(W - 444, above / 0.75, 700) : side ? sideStage : paper ? Math.max(stackW, Math.min(W, 480)) : stackW));
     setStage(w);
+    if (paper) stage.style.height = `${Math.floor(Math.min(w * 0.75, Math.max(110, left)))}px`;
     // Under a picture made small to save height, the words and buttons still get the whole phone's width.
     // Beside the picture they get what is left of the width.
     panel.style.width = build ? '' : `${side ? Math.max(sideW, Math.min(480, W - w - 24)) : Math.max(w, Math.min(W, 640))}px`;
@@ -750,6 +754,11 @@ export async function playUnit(root, unit, ctx) {
         main.classList.toggle('scroll', panel.offsetHeight > H);
         return;
       }
+    }
+    if (me.plain && room() >= 110) {
+      stage.style.height = `${Math.floor(room())}px`;
+      me.squeezed = true;
+      return;
     }
     const w = Math.max(120, Math.min(stage.offsetWidth, Math.floor(room() / shape())));
     setStage(w);
@@ -2419,7 +2428,10 @@ export async function playUnit(root, unit, ctx) {
       const ladder = !!step.ladder && step.kind === 'answer';
       const box = document.createElement('div');
       box.className = `speak-box ${step.kind}`;
-      const shown = step.kind === 'read' || echo ? step.text.split(/\s+/) : (step.starter || '').split(/\s+/).filter(Boolean);
+      // plain: a blank page with nothing but her sentence on it, no picture. A word she taps, Mithu says (diary: word-help).
+      const plain = step.plain && readLine({ ...step, read: step.text }, () => { if (state === 'idle' && awake) pressed = true; return state === 'idle' && awake; });
+      if (plain) { plain.classList.add('paper-line'); stage.appendChild(plain); }
+      const shown = plain ? [] : step.kind === 'read' || echo ? step.text.split(/\s+/) : (step.starter || '').split(/\s+/).filter(Boolean);
       const html = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
       const HOLD = 'Hold the button and talk';
       const LISTEN = 'Listen to Mithu first';
@@ -2500,12 +2512,12 @@ export async function playUnit(root, unit, ctx) {
       hush(intro()).then(() => {
         if (gone()) return;
         if (ladder && me.easy && step.tapBackup) { tapInstead('easy'); return; }
-        setTimeout(nudge, ladder || echo ? gap : window.__fast ? 50 : 12000);
+        setTimeout(nudge, ladder || echo ? gap : window.__fast ? 50 : plain ? 20000 : 12000); // reading alone needs time
       });
       const fake = window.__listenFake; // tests: no microphone, a made-up answer
       let ready = fake ? Promise.resolve() : openMic();
       ready.catch(() => {});
-      const maxMs = step.kind === 'tell' ? 40000 : 15000;
+      const maxMs = step.kind === 'tell' ? 40000 : plain ? 30000 : 15000;
       let tries = 0;
       let state = 'idle'; // idle | rec | done | stuck
       let rec = null;
@@ -2760,11 +2772,12 @@ export async function playUnit(root, unit, ctx) {
         let r = null;
         const dk = ladder && mode === 'answer' && hasAny(DONT_KNOW, texts, true).ok;
         if (step.kind === 'read' || echo) {
-          r = readCheck(step.text, texts, step.lang === 'hi');
+          // A blank page: the words that change (step.keys) must be those very words; of two sentences one other word may be misheard.
+          r = readCheck(step.text, texts, step.lang === 'hi', plain ? { keys: step.keys, others: step.others, slack: step.text.split(' ').length >= 8 ? 1 : 0 } : {});
           ({ ok, heard } = r);
           // Practice, not a test: most of the words is enough (the listeners mishear a child's small voice).
           if (echo && r.words.filter((w) => w.ok).length >= 0.6 * r.words.length) ok = true;
-          box.querySelectorAll('.say-line .w').forEach((el, k) => { el.classList.toggle('ok', r.words[k].ok); el.classList.toggle('no', !ok && !r.words[k].ok); });
+          (plain || box).querySelectorAll(plain ? '.w' : '.say-line .w').forEach((el, k) => { el.classList.toggle('ok', r.words[k].ok); el.classList.toggle('no', !ok && !r.words[k].ok); });
         } else if (step.kind === 'answer') {
           ({ ok, heard, key } = mode === 'answer' ? hasAny(step.keys, texts, !!step.hindi) : hasAny(step.recastKeys || step.keys, texts));
           if (dk) { ok = false; heard = hasAny(DONT_KNOW, texts, true).heard; }
@@ -2943,7 +2956,7 @@ export async function playUnit(root, unit, ctx) {
     setPaused(false);
     const reserve = step.type === 'sentence' ? (step.letters ? 230 : 260) : step.type === 'make' ? 300 : step.type === 'speak' ? 250 : step.read ? 190 : 90;
     const tall = step.tall ? 1.6 : step.type === 'match' ? 1.15 : 0;
-    if (reserve !== me.reserve || tall !== me.tall || me.squeezed) { me.reserve = reserve; me.tall = tall; me.making = step.type === 'make'; me.fit(); }
+    if (reserve !== me.reserve || tall !== me.tall || me.squeezed || me.plain !== !!step.plain) { me.reserve = reserve; me.tall = tall; me.making = step.type === 'make'; me.plain = !!step.plain; me.fit(); }
     me.gen++;
     closeMic(); // the microphone is only on during a speaking question
     me.teaching = step.type === 'teach';

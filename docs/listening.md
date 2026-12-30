@@ -9,6 +9,7 @@
    - Since 27 Dec this also counts for "Say it with me" (`echo`, 6 of 10 words are enough). Before, the first answer was always taken there: that day "What's that sound?" came back as "Was ist das?", and "Mia wrote Grandma…" as "miraculous grow brother…", though another listener had enough of the words. That was 2 of her 7 sentences.
    - To try another rule, replay the kept clips: each `.json` has every listener's words and how long they took (`heard_by`).
 5. **The answer is compared on her device.** `listen.js` `hasAny` (key words) and `readCheck` (each word), loosely: sounds-alike and common mishearings (knight/night, lamb/lam).
+   - On a blank page (`plain`: only a sentence, no picture) the words that change from one sentence to the next (`keys`) must be those very words: loosely, bus and bed also counted as box. The other words stay loose. On 30 Dec this rule was tried on her 36 kept English clips: no short word she really said was refused, only the endings of long words (played/play), and those are never keys.
    - Hindi words count only when the step accepts Hindi (`hindi: true`).
    - "I don't know" in English or Hindi is recognised.
 

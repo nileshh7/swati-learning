@@ -118,6 +118,7 @@ export function questionsOf(lessons) {
 // The question outside its game: Mithu says her sentence first, for she has not just heard or chosen it.
 export const alone = ({ key, step }) => ({
   ...step, home: key,
+  ...(step.aloneRead && { read: step.aloneRead }), // the sentence stood on the page before it
   ...(['make', 'sentence'].includes(step.type) && step.text && { say: 'Make this sentence!', model: true }),
   ...(step.type === 'sentence' && step.text && { show: 'Make this sentence! 🔊' }),
 });

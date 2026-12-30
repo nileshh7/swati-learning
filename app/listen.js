@@ -133,6 +133,11 @@ const sameWord = (want, got, reading = false) => want === got || SAME[want]?.inc
   || (!!got && bones(want)[0] === bones(got)[0] && lev(bones(want), bones(got)) <= 1 && (reading || bones(want).length >= 3)
     && got.length >= 0.6 * want.length); // a much shorter word is another word: "said" is not spaghetti
 
+// The word a page is about (a page with only a sentence, step.keys): box is not bus, big or bed there. The same consonants
+// (bed = bad, books = box), or one letter off in a long word; never another word of that page (step.others: ball is not bell).
+const keyWord = (want, got, others) => want === got || (!others.includes(got) && (SAME[want]?.includes(got) || sound(want) === sound(got)
+  || bones(want) === bones(got) || (want.length >= 5 && lev(want, got) <= 1)));
+
 // A listener sometimes writes a child's English in another script (Korean, Hindi): that can never be
 // her answer, so only writing in Latin letters is compared or shown.
 const OTHER_SCRIPT = /(?=\p{L})\P{Script=Latin}/u;
@@ -144,21 +149,21 @@ const LITTLE = new Set(['the', 'a', 'an', 'is', 'to', 'of', 'it', 'and', 'in', '
 const hindiSound = (w) => w.normalize('NFD').replace(/[\u093C\u0901-\u0903\u094D]/g, '').replace(/ी/g, 'ि').replace(/ू/g, 'ु').replace(/ै/g, 'े').replace(/ौ/g, 'ो');
 const sameHindi = (want, got) => { const a = hindiSound(want), b = hindiSound(got); return a === b || (a.length >= 4 && lev(a, b) <= 1); };
 // Did she read `text`? Uses whichever guess of the listener fits best. One little word not heard is fine
-// when every other word was. hindi: a Hindi sentence.
+// when every other word was. hindi: a Hindi sentence. keys, others: see keyWord. slack: this many other words may be misheard.
 // Returns { words: [{ word, ok }], ok, heard }.
-export function readCheck(text, texts, hindi = false) {
+export function readCheck(text, texts, hindi = false, { keys = [], others = [], slack = 0 } = {}) {
   const shown = String(text).split(/\s+/).filter(Boolean);
   const want = shown.map(norm);
   texts = hindi ? texts.filter(Boolean) : latin(texts);
   let best = { marks: want.map(() => false), score: -1, heard: texts[0] || '' };
   for (const t of texts) {
     const got = norm(t).split(' ').filter(Boolean);
-    const marks = want.map((w) => !w || got.some((g) => (hindi ? sameHindi(w, g) : sameWord(w, g, true))));
+    const marks = want.map((w) => !w || got.some((g) => (hindi ? sameHindi(w, g) : keys.includes(w) ? keyWord(w, g, others) : sameWord(w, g, true))));
     const score = marks.filter(Boolean).length;
     if (score > best.score) best = { marks, score, heard: t };
   }
   const missed = want.filter((w, i) => !best.marks[i]);
-  const ok = !missed.length || (missed.length === 1 && LITTLE.has(missed[0]) && want.length >= 3);
+  const ok = !missed.length || (missed.length === 1 && LITTLE.has(missed[0]) && want.length >= 3) || (missed.length <= slack && !missed.some((w) => keys.includes(w)));
   return { words: shown.map((word, i) => ({ word, ok: ok || best.marks[i] })), ok, heard: best.heard };
 }
 

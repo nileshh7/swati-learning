@@ -33,6 +33,8 @@ A part ends with one or two short games: the past tense match (`tenseGame`), pic
 
 **Yes and No are balanced** (3 and 3), and picture answers are mixed each time. The checker counts them.
 
+**True and False never make a pattern.** On 30 Dec she saw that "I read it myself" begins False, True, False, True, so her score there no longer showed her reading. A game with 4 or more of these questions has a true and a false sentence for each picture (`either`), and chance chooses at each start (`draw` of the unit; she keeps her draw when she goes on half-way). `path_check` stops a fixed order. To test whether she understands, use `find` in the same file (a `tap` page with `read`): a sentence without its picture, a question, three pictures.
+
 **Hindi is heard, English is read.** While Mithu speaks Hindi, his bubble shows the short English it belongs to, never the Hindi text.
 
 **Pause button** (top bar, listening pages only): Mithu stops at once. On play he says the line he was in again from its start.

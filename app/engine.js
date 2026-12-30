@@ -555,7 +555,7 @@ const TYPE_LINES = {
   drag: (st) => [!st.hint && 'Put it here, in the glowing place!'],
   choose: (st) => (st.read ? [st.read, ...readWords(st.read).map(oneWord)] : []),
   order: (st) => [!st.hint && saysOf(st).next],
-  tap: (st) => [!st.hint && saysOf(st).look(st.say), st.all && saysOf(st).more],
+  tap: (st) => [!st.hint && saysOf(st).look(st.say), st.all && saysOf(st).more, ...TYPE_LINES.choose(st)],
   mission: () => ['Wow! Mission complete!'],
 };
 // A page (or a part of one) that follows her own choice: { by: 'where', of: { park: ..., shop: ... } }. The choice was
@@ -603,7 +603,8 @@ export async function playUnit(root, unit, ctx) {
   // ctx.left: she left this lesson half-way, and goes on. What ctx.onPlace told last: her page and all she had done.
   const left = ctx.left || {};
   // picks: what she chose for her own story (pick pages), also from an earlier part of it (ctx.picks).
-  const me = { picks: { ...ctx.picks, ...left.picks }, stopped: false, mistakes: 0, free: left.free || 0, talkMs: { en: 0, hi: 0, ...left.talkMs }, hiPress: left.hiPress || 0, wrongRow: 0, rightRow: 0, easy: false, hard: false };
+  // unit.draw: what chance chooses instead, anew at each start (which sentence is true); kept when she goes on.
+  const me = { picks: { ...ctx.picks, ...unit.draw?.(), ...left.picks }, stopped: false, mistakes: 0, free: left.free || 0, talkMs: { en: 0, hi: 0, ...left.talkMs }, hiPress: left.hiPress || 0, wrongRow: 0, rightRow: 0, easy: false, hard: false };
   run = me;
   // Which words she already knows in English (ctx.memory, kept with her progress): their Hindi is left out.
   const mem = ctx.memory || null;
@@ -1203,6 +1204,25 @@ export async function playUnit(root, unit, ctx) {
     }
   }
 
+  // The sentence she reads alone (step.read, in choose and tap). asks: may a word still be tapped?
+  function readLine(step, asks) {
+    const line = document.createElement('div');
+    line.className = `say-line read-line${step.read.length > 28 ? ' long' : ''}`;
+    readWords(step.read).forEach((w, k, all) => {
+      const b = document.createElement('button');
+      b.className = 'w';
+      b.textContent = w;
+      b.onclick = () => {
+        if (!asks()) return;
+        b.classList.add('told');
+        vlog({ ev: 'word-help', unit: unit.id, word: w, label: step.label });
+        say(oneWord(w, k, all));
+      };
+      line.appendChild(b);
+    });
+    return line;
+  }
+
   function tap(step) {
     return new Promise((resolve) => {
       const g = me.gen;
@@ -1225,6 +1245,7 @@ export async function playUnit(root, unit, ctx) {
       const need = step.all ? answers.size : 1;
       const got = new Set();
       let wrong = 0;
+      if (step.read) actions.appendChild(readLine(step, () => { if (got.size < need) touched = true; return got.size < need; }));
       for (const { it, el } of Object.values(items)) {
         if (isProp(it)) continue;
         el.classList.add('tappable');
@@ -1444,24 +1465,7 @@ export async function playUnit(root, unit, ctx) {
       const sentences = step.options.some((o) => String(o).length > 12);
       actions.classList.toggle('stack', sentences);
       // She reads the sentence alone: Mithu says a word only when she taps it, and her diary notes which one.
-      if (step.read) {
-        const line = document.createElement('div');
-        line.className = 'say-line read-line';
-        readWords(step.read).forEach((w, k, all) => {
-          const b = document.createElement('button');
-          b.className = 'w';
-          b.textContent = w;
-          b.onclick = () => {
-            if (done) return;
-            touched = true;
-            b.classList.add('told');
-            vlog({ ev: 'word-help', unit: unit.id, word: w, label: step.label });
-            say(oneWord(w, k, all));
-          };
-          line.appendChild(b);
-        });
-        actions.appendChild(line);
-      }
+      if (step.read) actions.appendChild(readLine(step, () => { if (!done) touched = true; return !done; }));
       let wrong = 0;
       let done = false;
       const fixed = step.keepOrder || step.options.map(String).join() === 'Yes,No';

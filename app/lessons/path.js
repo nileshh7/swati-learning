@@ -12,10 +12,10 @@ export const STOPS = [
   { id: 'd2', games: ['English|reading-ladder:ladder-champ', 'Hindi|homework:hi-o', 'EVS|games:evs-air', 'Math|tricks:mt-sign'] },
   { id: 'd2b', games: ['English|picture-sentences:ps-1', 'EVS|games:evs-message', 'Math|tricks:mt-swap'] }, // before her story comes back: how a sentence is put together
   { id: 'd2c', games: ['English|read-myself:rd-1', 'Hindi|homework:hi-au', 'Math|tricks:mt-equal'] }, // she said True to false sentences, and 3 + 2 = 2 + 5
-  { id: 'd3', games: ['English|homework:hw-my-story-2'], task: { story: 'puppy', text: 'Write your story on your worksheet!' } },
+  { id: 'd3', games: ['English|read-myself:rf-1', 'English|homework:hw-my-story-2'], task: { story: 'puppy', text: 'Write your story on your worksheet!' } },
   { id: 'd4', games: ['English|picture-sentences:ps-2', 'English|reading-ladder:sight-1', 'Hindi|homework:hi-an'] },
   { id: 'd4b', games: ['English|read-myself:rd-2', 'Hindi|homework:hi-ah', 'Math|tricks:mt-bundle'] },
-  { id: 'd5', games: ['English|homework:hw-my-story-3', 'Hindi|homework:hi-ginti'] },
+  { id: 'd5', games: ['English|read-myself:rf-2', 'English|homework:hw-my-story-3', 'Hindi|homework:hi-ginti'] },
   { id: 't1', games: ['path|mix:t1', 'English|homework:hw-two-lines'], prizes: ['rocket', 'crown', 'teddy'] },
 ];
 // The stickers: '#picture', and what Mithu says when she finds it.

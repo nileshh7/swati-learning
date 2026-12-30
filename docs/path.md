@@ -55,10 +55,10 @@ Code: `app/lessons/path.js` (the stops: what she plays), `app/path.js` (the rule
 | 2 | Champion day of the ladder · ओ · Clean air, dirty air · Plus or minus | she wrote 49 − 1 = 50, and mixed up burning garbage and walking |
 | 3 (`d2b`, added 28 Dec) | Picture sentences · Letter or telephone · The swap trick | the bare question words stopped her: how a sentence is put together, before her story comes back; 34 + 25 = 25 + __ |
 | 4 (`d2c`, added 30 Dec) | I read it myself · औ · Both sides equal | she said True to 4 of 5 false sentences; 3 + 2 = 2 + ? → 5 |
-| 5 (`d3`) | Write and tell my story | her story goes on the worksheet; My own story comes back here |
+| 5 (`d3`) | Read and find (added 30 Dec) · Write and tell my story | a small test: does she understand what she reads alone?; her story goes on the worksheet; My own story comes back here |
 | 6 (`d4`) | Longer picture sentences · Little words · अं | |
 | 7 (`d4b`, added 30 Dec) | I read it myself 2 · अः · Ten ones make a ten | the start of carrying |
-| 8 (`d5`) | My second story · गिनती १६–२० | |
+| 8 (`d5`) | Read and find 2 (added 30 Dec) · My second story · गिनती १६–२० | the same test with new sentences, to compare |
 | treasure | the mix · two sentences of her own | |
 
 Not in week 1, for later: The Lost Puppy 1–4 (a story to listen to, in All games), carrying in bigger sums (27 + 5), the ladder from Day 14 on, and the मात्रा she got wrong in the November worksheet (आ, उ, ऊ: साबुन, चूहा, सुराही).

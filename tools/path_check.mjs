@@ -10,7 +10,7 @@
 import { existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import './browser_stub.mjs';
-import { stepLines, everyWay } from '../app/engine.js';
+import { stepLines, chosen, everyWay } from '../app/engine.js';
 import { LESSONS } from '../app/lessons/index.js';
 import { pic } from '../app/pictures.js';
 import { STOPS, STICKERS, MIX, splitGame, gamesOf, stopNow, dayState, giveStops, comeBack, tooHard, played, closed, finishStops, questionsOf, dueOf, alone, mixOf } from '../app/path.js';
@@ -69,6 +69,16 @@ for (const g of new Set(games)) {
   check(picture(unit.icon), `${g}: no picture ${unit.icon}`);
   const [long, page] = listening(unit);
   check(long <= 20, `${g}: about ${long.toFixed(0)} s of only listening until page ${page} is her turn. Put a small game in between`);
+  // True or false: no order she can learn by heart (rd-1 had one; she has finished it, so it stays).
+  const tf = unit.steps.flatMap(everyWay).filter((st) => st.options?.join() === 'True,False');
+  if (tf.length >= 4 && g !== 'English|read-myself:rd-1') {
+    check(unit.draw, `${g}: ${tf.length} true-or-false questions always in the same order. Let chance choose (unit.draw)`);
+    for (let n = 0; unit.draw && n < 300; n++) {
+      const picks = unit.draw();
+      const row = unit.steps.map((page) => chosen(page, picks)).filter((st) => st.options?.join() === 'True,False').map((st) => st.answer[0]).join('');
+      check(!/TTT|FFF|TFTF|FTFT/.test(row), `${g}: true and false make a pattern: ${row}`);
+    }
+  }
   unit.steps.forEach((page, k) => {
     const at = `${g} page ${k + 1}`;
     for (const st of everyWay(page)) {

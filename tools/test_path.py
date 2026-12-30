@@ -269,7 +269,7 @@ def hard(b, keep):
     ph.page.wait_for_timeout(500)
     again = ph.server()["path"]["again"]
     print("  comes back:", [(a["g"].split(":")[1], a["at"]) for a in again])
-    check([a["at"] for a in again][:3] == ["d2b", "d2c", "d3"] and all(a["at"] is None for a in again if a["at"] not in ("d2b", "d2c", "d3", "d4", "d4b", "d5")), "each gap of the quick check gets its own stop")
+    check([a["at"] for a in again][:3] == ["d2b", "d2c", "d3"] and all(a["at"] is None for a in again if a["at"] not in ("d2b", "d2c", "d3", "d4", "d4b", "d5", "d6", "d7")), "each gap of the quick check gets its own stop")
     check(any(a["g"] == "Math|tricks:mt-check" for a in again), "the check itself was too hard: it comes back too")
     shut = "EVS|games:evs-air"
     ph.put(with_stars(ph.server(), "d2", but=[shut]))
@@ -305,9 +305,9 @@ def hard(b, keep):
 
 
 def treasure(b, keep):
-    for s in ("d1", "d2", "d2b", "d2c", "d3", "d4", "d4b", "d5"):
+    for s in ("d1", "d2", "d2b", "d2c", "d3", "d4", "d4b", "d5", "d6", "d7"):
         with_stars(keep, s)
-    keep["path"] = {"done": {s: day(-8 + k) for k, s in enumerate(("d1", "d2", "d2b", "d2c", "d3", "d4", "d4b", "d5"))}, "since": day(-8)}
+    keep["path"] = {"done": {s: day(-10 + k) for k, s in enumerate(("d1", "d2", "d2b", "d2c", "d3", "d4", "d4b", "d5", "d6", "d7"))}, "since": day(-10)}
     keep.setdefault("review", {})["Hindi|homework"] = [{"rid": "hi-digits", "label": "digits", "skill": "count", "day": day(-3)}]
     ph = Phone(b, keep)
     ph.home()

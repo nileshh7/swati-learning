@@ -300,10 +300,73 @@ def umbrella():
                + p("M165,38 C134,70 100,110 92,168 C110,148 144,148 165,168 C186,148 220,148 238,168 C230,110 196,70 165,38 Z", "#FF8AB3", sw=8) + p("M165,38 V20", sw=11) + shine("M54,124 C66,98 84,82 104,72", 9, ".6"))
 
 
+def cow():
+    white, patch, pink = "#FFFDF8", "#5B3A29", "#F7A8B0"
+    legs = "".join(p(f"M{x},205 V292 H{x + 28} V205 Z", fill) + p(f"M{x},279 H{x + 28} V293 H{x} Z", "#3B2A20", sw=7) for x, fill in ((150, "#E6E1D8"), (268, "#E6E1D8"), (124, white), (244, white)))
+    return svg(p("M292,146 C320,160 320,204 310,230", sw=11) + p("M302,224 L320,230 L308,262 Z", patch, sw=7) + legs
+               + p("M196,232 C196,262 240,262 240,232 Z", pink, sw=8) + p("M208,254 V264 M228,254 V264", s=pink, sw=9)
+               + p("M104,152 C114,126 146,116 180,120 C220,122 256,118 284,136 C304,150 304,205 290,228 C240,246 170,246 126,232 C108,216 100,186 104,152 Z", white)
+               + p("M168,121 C164,150 184,172 210,164 C234,156 236,134 230,121 Z", patch, s="none") + p("M297,164 C274,160 256,180 266,204 C274,220 288,220 293,218 C300,200 302,180 297,164 Z", patch, s="none")
+               + p("M134,196 C140,214 160,214 166,200 C166,184 140,180 134,196 Z", patch, s="none")
+               + p("M94,88 C94,66 108,54 124,56 C118,68 118,82 114,98 Z", "#EBD9B4") + p("M54,88 C54,66 40,54 24,56 C30,68 30,82 34,98 Z", "#EBD9B4")
+               + p("M110,108 C132,90 152,96 156,112 C146,130 126,134 108,126 Z", patch, sw=9) + p("M38,108 C16,90 4,98 4,112 C12,130 24,134 40,126 Z", patch, sw=9)
+               + p("M36,106 C48,80 100,80 112,106 C122,140 112,178 100,198 C88,214 60,214 48,198 C36,178 26,140 36,106 Z", white)
+               + p("M78,87 C104,86 116,104 113,132 C104,152 86,150 80,134 C76,118 80,100 78,87 Z", patch, s="none")
+               + p("M40,182 C50,166 98,166 108,182 C112,206 98,220 74,220 C50,220 36,206 40,182 Z", pink, sw=8)
+               + e(60, 190, 5, 7, INK, s="none") + e(88, 190, 5, 7, INK, s="none") + p("M58,205 C68,213 80,213 90,205", sw=6)
+               + e(56, 136, 10, 13, INK, s="none") + e(94, 136, 10, 13, "#120A04", s="none") + c(53, 131, 4, "#fff", s="none") + c(91, 131, 4, "#fff", s="none"))
+
+
+def tiger():
+    """The cat of sheet 1 in a tiger's colours: deeper orange, dark stripes."""
+    with open(os.path.join(OUT, "cat.svg"), encoding="utf-8") as f:
+        src = f.read()
+
+    def colour(m):
+        rr, gg, bb = (int(m.group(1)[k:k + 2], 16) / 255 for k in (0, 2, 4))
+        h, l, s = colorsys.rgb_to_hls(rr, gg, bb)
+        h *= 360
+        if l < 0.2 or l > 0.82 or s < 0.3 or h > 330 or h < 14:  # outline, white, pink nose and ears
+            return m.group(0)
+        return 'fill="#2B1A10"' if l < 0.46 and h < 40 else 'fill="#FF8A1F"'
+    return re.sub(r'fill="#([0-9A-Fa-f]{6})"', colour, src)
+
+
+def camel():
+    fur, dark, light = "#E2A65A", "#C98A3F", "#F3C98A"
+    leg = lambda x, fill: p(f"M{x},196 L{x + 4},290 H{x + 28} L{x + 30},196 Z", fill) + p(f"M{x},288 H{x + 34} V300 H{x} Z", "#7A5230", sw=7)
+    return svg(e(170, 300, 150, 16, "#FFE2A3", s="none") + p("M296,150 C314,168 312,196 304,216", sw=11) + p("M296,212 L312,216 L302,240 Z", "#7A5230", sw=7)
+               + leg(152, dark) + leg(258, dark)
+               + p("M88,96 C98,100 106,112 108,132 C112,152 124,152 138,142 C156,128 160,62 196,58 C234,56 238,124 262,136 C300,146 308,200 290,222 C250,236 180,236 140,222 C104,214 78,190 72,150 C70,130 70,112 72,100 Z", fur)
+               + p("M168,96 C172,72 184,62 197,62 C214,62 222,78 228,98 C210,108 186,108 168,96 Z", dark, s="none") + leg(126, fur) + leg(234, fur)
+               + p("M96,54 C100,36 114,32 120,40 C120,54 110,62 100,64 Z", fur, sw=9)
+               + p("M30,82 C32,62 58,44 84,46 C106,48 112,70 104,88 C98,104 84,110 68,110 C50,112 28,110 26,98 C26,92 28,88 30,82 Z", fur)
+               + p("M28,90 C36,82 52,84 56,94 C56,106 44,110 34,108 C26,106 24,98 28,90 Z", light, s="none") + p("M30,100 C42,104 52,102 60,96", sw=6) + c(35, 88, 3.6, INK, s="none")
+               + e(74, 70, 8, 10, INK, s="none") + c(71, 66, 3.4, "#fff", s="none") + p("M62,58 C68,52 78,52 84,56", sw=6)
+               + shine("M124,176 C130,190 140,198 152,202", 9, ".45"))
+
+
+def raincoat():
+    y, d = "#FFD02B", "#EBAE00"
+    return svg(p("M112,96 L52,150 L30,232 L74,246 L98,176 Z", y) + p("M218,96 L278,150 L300,232 L256,246 L232,176 Z", y) + p("M30,232 L74,246 L78,230 L34,216 Z", d, sw=8) + p("M300,232 L256,246 L252,230 L296,216 Z", d, sw=8)
+               + p("M104,92 C126,112 204,112 226,92 C244,150 252,240 256,296 C200,308 130,308 74,296 C78,240 86,150 104,92 Z", y) + p("M165,112 V303", sw=8)
+               + p("M165,18 C112,18 92,62 100,98 C128,122 202,122 230,98 C238,62 218,18 165,18 Z", y) + p("M165,42 C134,42 122,70 126,94 C146,106 184,106 204,94 C208,70 196,42 165,42 Z", "#8A6A12", sw=8)
+               + "".join(c(182, q, 7, "#3D9BFF", sw=6) for q in (150, 194, 238)) + p("M96,222 H140 V258 H94 Z", d, sw=8) + p("M190,222 H234 L236,258 H190 Z", d, sw=8) + shine("M112,60 C116,44 128,34 142,30", 9, ".8"))
+
+
+def den():
+    rock, dark, light = "#A9A39A", "#867F75", "#C6C0B6"
+    return svg(p("M14,290 C10,232 34,214 44,176 C52,130 88,120 108,84 C132,46 196,40 226,76 C246,104 284,120 292,168 C300,212 322,232 316,290 Z", rock)
+               + p("M58,180 C66,146 96,136 114,104", s=light, sw=13) + p("M250,120 C268,134 280,150 284,176 M284,214 C296,226 302,244 302,262", s=dark, sw=10) + p("M30,262 C32,244 40,232 48,222", s=dark, sw=10)
+               + p("M88,290 C80,218 112,154 166,154 C220,154 252,218 244,290 Z", "#2A211B") + p("M108,290 C104,234 130,184 166,180 C204,184 228,234 224,290 Z", "#17110D", s="none")
+               + p("M8,290 H322", sw=11) + p("M22,290 C24,270 32,264 36,250 C42,264 50,270 52,290 Z M270,290 C272,268 282,262 286,246 C292,262 302,268 304,290 Z", "#5DBB3F", sw=8), h=310)
+
+
 DRAW = {"camera": camera, "bull": bull, "gourd": gourd, "crow": lambda: bird("crow"), "myna": lambda: bird("myna"), "flag": flag, "namaste": namaste, "sunrise": sunrise,
         "bottle": bottle, "fan": fan, "trunk": trunk, "sage": sage, "cloth-bag": cloth_bag, "coin": coin, "peacock": peacock, "chess": chess, "cap": cap, "thali": thali,
         "pot-plant": pot_plant, "garbage-fire": garbage_fire, "factory": factory, "bicycle": bicycle, "letter": letter, "telephone": telephone, "tv": tv, "radio": radio,
-        "newspaper": newspaper, "computer": computer, "crackers": crackers, "smoke": smoke, "nest": nest, "umbrella": umbrella}
+        "newspaper": newspaper, "computer": computer, "crackers": crackers, "smoke": smoke, "nest": nest, "umbrella": umbrella,
+        "cow": cow, "tiger": tiger, "camel": camel, "raincoat": raincoat, "den": den}
 
 if __name__ == "__main__":
     names = sys.argv[1:]

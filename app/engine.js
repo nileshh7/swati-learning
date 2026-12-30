@@ -530,9 +530,9 @@ const tensAndOnes = (n) => `${n}! ${inTens(n)}`;
 // After a wrong build: more or fewer sticks (always recorded lines, so without the number she made), then the tens and ones.
 const BUILD_HELP = { more: (n) => `We need ${n}. Add more!`, less: (n) => `We need ${n}. Take some away!`, tens: (n) => `${n} is ${inTens(n)} Try again!` };
 // A sentence she reads alone (choose with step.read): its words, and how Mithu says one of them when she taps it. A little word
-// (the, a, an) comes with the next one: alone "a" sounded like "hey".
+// (the, a, an) comes with the next one: alone "a" sounded like "hey". Before an empty place (____) it comes with the one before it.
 const readWords = (text) => text.split(' ');
-const oneWord = (w, k, all) => `${(/^(the|an?)$/i.test(w) && all[k + 1] ? `${w} ${all[k + 1]}` : w).replace(/[.,!?]/g, '').toLowerCase()}!`;
+const oneWord = (w, k, all) => `${(!/^(the|an?)$/i.test(w) || !all[k + 1] ? w : all[k + 1][0] !== '_' ? `${w} ${all[k + 1]}` : `${all[k - 1] || ''} ${w}`).trim().replace(/[.,!?]/g, '').toLowerCase()}!`;
 const TYPE_LINES = {
   speak: (st) => [st.text, st.answer, ...Object.values(SPEAK_SAY), ...(st.kind === 'echo' ? Object.values(st.lang === 'hi' ? ECHO_HI : ECHO_SAY) : [])],
   pick: (st) => Object.values(st.lines || {}),
@@ -553,7 +553,7 @@ const TYPE_LINES = {
   build: (st) => [!st.say && `Make ${st.target}!`, tensAndOnes(st.target), ...upTo(Math.max(st.target, 20)), ...Object.values(BUILD_HELP).map((help) => help(st.target)),
     '10 ones! Let us tie them into 1 ten!', 'That is enough tens for now!', 'Only 9 beads fit on the ones rod. 10 ones make 1 ten!'],
   drag: (st) => [!st.hint && 'Put it here, in the glowing place!'],
-  choose: (st) => (st.read ? [st.read, ...readWords(st.read).map(oneWord)] : []),
+  choose: (st) => (st.read ? [st.read, ...readWords(st.read).map(oneWord)].filter((t) => !t.includes('_')) : []), // (a sentence with a gap is never said)
   order: (st) => [!st.hint && saysOf(st).next],
   tap: (st) => [!st.hint && saysOf(st).look(st.say), st.all && saysOf(st).more, ...TYPE_LINES.choose(st)],
   mission: () => ['Wow! Mission complete!'],
@@ -1209,6 +1209,14 @@ export async function playUnit(root, unit, ctx) {
     const line = document.createElement('div');
     line.className = `say-line read-line${step.read.length > 28 ? ' long' : ''}`;
     readWords(step.read).forEach((w, k, all) => {
+      if (w[0] === '_') { // the missing word: an empty place, filled when she has found it
+        const gap = document.createElement('span');
+        gap.className = 'w gap';
+        gap.dataset.end = w.replace(/_/g, '');
+        gap.innerHTML = `<i></i>${gap.dataset.end}`;
+        line.appendChild(gap);
+        return;
+      }
       const b = document.createElement('button');
       b.className = 'w';
       b.textContent = w;
@@ -1486,6 +1494,8 @@ export async function playUnit(root, unit, ctx) {
             buddyDo('cheer');
             burstAt(b, 10);
             Object.entries(step.after?.set || {}).forEach(([id, ch]) => update(id, ch));
+            const gap = actions.querySelector('.read-line .gap');
+            if (gap) { gap.textContent = `${step.answer}${gap.dataset.end}`; gap.classList.add('ok'); }
             if (step.after?.say) await talk(step.after.say);
             await talk(praise());
             resolve();

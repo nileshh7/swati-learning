@@ -11,6 +11,7 @@ export const LESSONS = {
   'Math|homework': () => import('./math-homework.js'),
   'Math|tricks': () => import('./math-tricks.js'),
   'Hindi|homework': () => import('./hindi-homework.js'),
+  'EVS|homework': () => import('./evs-homework.js'),
   'EVS|games': () => import('./evs-games.js'),
 };
 
@@ -24,6 +25,7 @@ export const EXTRAS = {
     { id: 'homework', title: 'हिंदी Homework', icon: '📝', sub: 'School worksheet as games: मात्रा and गिनती' },
   ],
   EVS: [
+    { id: 'homework', title: 'EVS Homework', icon: '📝', sub: 'School worksheet as games: animals and weather' },
     { id: 'games', title: 'EVS games', icon: '#tree', sub: 'Clean air and dirty air, letter and telephone' },
   ],
   English: [

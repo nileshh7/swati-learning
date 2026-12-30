@@ -27,7 +27,7 @@ Code: `app/lessons/path.js` (the stops: what she plays), `app/path.js` (the rule
 | She knows something already | A quick check instead of a whole chapter (`mt-check`: 7 questions about numbers up to 20). Each question she misses brings its own game of the book chapter (`leads`). |
 | She misses some days | Nothing is lost. The stop waits, and there is no message about missed days. |
 | She has played a game of a stop before, in All games | It counts. A stop whose games all have stars is finished by itself. |
-| New homework comes from school | It goes **first**: new stops in front of the ones she has not done. |
+| New homework comes from school | It goes **first**: mixed into the next stops after the one she is about to play, and the games that were there move back (the parent, 30 Dec). Nothing she has finished changes. |
 | After the last stop | "New stops are coming soon!", and all games stay open for more stars. |
 
 - **A game stands in one stop only.** With stars it counts as played.
@@ -56,9 +56,11 @@ Code: `app/lessons/path.js` (the stops: what she plays), `app/path.js` (the rule
 | 3 (`d2b`, added 28 Dec) | Picture sentences · Letter or telephone · The swap trick | the bare question words stopped her: how a sentence is put together, before her story comes back; 34 + 25 = 25 + __ |
 | 4 (`d2c`, added 30 Dec) | I read it myself · औ · Both sides equal | she said True to 4 of 5 false sentences; 3 + 2 = 2 + ? → 5 |
 | 5 (`d3`) | Read and find (added 30 Dec) · Write and tell my story | a small test: does she understand what she reads alone?; her story goes on the worksheet; My own story comes back here |
-| 6 (`d4`) | Longer picture sentences · Little words · अं | |
-| 7 (`d4b`, added 30 Dec) | I read it myself 2 · अः · Ten ones make a ten | the start of carrying |
-| 8 (`d5`) | Read and find 2 (added 30 Dec) · My second story · गिनती १६–२० | the same test with new sentences, to compare |
+| 6 (`d4`) | EVS: Animals · अं · Little words | the EVS worksheet of 30 Dec |
+| 7 (`d4b`) | EVS: Weather · अः · I read it myself 2 | |
+| 8 (`d5`) | EVS: Missing letters · गिनती १६–२० · Read and find 2 | EVS and Hindi worksheets are both done here; the reading test again, with new sentences |
+| 9 (`d6`) | Longer picture sentences · Ten ones make a ten | the start of carrying |
+| 10 (`d7`) | My second story | |
 | treasure | the mix · two sentences of her own | |
 
 Not in week 1, for later: The Lost Puppy 1–4 (a story to listen to, in All games), carrying in bigger sums (27 + 5), the ladder from Day 14 on, and the मात्रा she got wrong in the November worksheet (आ, उ, ऊ: साबुन, चूहा, सुराही).

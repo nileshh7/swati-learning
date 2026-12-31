@@ -152,7 +152,7 @@ const shut = weeks((x) => (x.g === HARD ? 'close' : 3));
 check(shut.log.filter((x) => x.g === HARD && x.stop === 'd1').length === 2, 'closed twice: the path goes on');
 check(!stopNow(shut.path), 'a game she always closes must not hold her up');
 const right = (ok, all, extra = 0) => ({ stars: all - ok === 0 ? 3 : all - ok <= 3 ? 2 : 1, log: [...Array(extra).fill({ ok: false }), ...Array.from({ length: all }, (_, n) => ({ n, ok: n < ok }))] });
-check(!tooHard(right(11, 15)) && !tooHard(right(7, 7, 4)) && !tooHard(right(6, 9)) && tooHard(right(5, 9)) && tooHard(right(2, 4)) && tooHard({ stars: 1 }) && !tooHard({ stars: 2 }), 'which game was too hard');
+check(!tooHard(right(11, 15)) && !tooHard(right(7, 7, 4)) && !tooHard(right(6, 9)) && tooHard(right(5, 9)) && tooHard(right(2, 4)) && tooHard({ low: true }) && !tooHard({ low: false }), 'which game was too hard');
 // The quick check: seven gaps. Each comes on its own stop, none on the treasure; the rest wait for new stops.
 const path = {};
 const stars = {};

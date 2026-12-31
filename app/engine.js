@@ -3105,10 +3105,12 @@ export async function playUnit(root, unit, ctx) {
   progress(1);
 
   // ----- celebration -----
-  const stars = unit.adaptive ? 3 : mistakes === 0 ? 3 : mistakes <= 3 ? 2 : 1;
+  // A finished game has 2 stars or 3, never 1: one star frustrated her (the parent, 31 Dec). low: many mistakes (path.js, tooHard).
+  const stars = unit.adaptive || mistakes === 0 ? 3 : 2;
+  const low = !unit.adaptive && mistakes > 3;
   vlog({ ev: 'unit-done', unit: unit.id, stars, mistakes, hiShare: hiShare(), hiPress: me.hiPress });
   // Saved now, not after Map / Next: closing the lesson on this screen must not lose the stars.
-  const restLine = ctx.onDone?.({ stars, ...all }); // the same game again today: Mithu says it is enough
+  const restLine = ctx.onDone?.({ stars, low, ...all }); // the same game again today: Mithu says it is enough
   const over = document.createElement('div');
   over.className = 'overlay done';
   over.innerHTML = `<div class="done-card">

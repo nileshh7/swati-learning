@@ -70,10 +70,10 @@ const over = (path, game, stop) => {
   if (game.back) { const a = path.again.find((x) => x.g === game.g && x.at === stop.id); if (a) a.ok = true; } else (path.over ||= {})[game.g] = stop.id;
 };
 // Too hard: she got less than 6 in 10 right at once (n: a question of the game itself, not of the warm-up). A game
-// that keeps no answers: one star, which is more than three mistakes.
-export const tooHard = ({ stars, log = [] }) => {
+// that keeps no answers: more than three mistakes (low).
+export const tooHard = ({ low, log = [] }) => {
   const own = log.filter((e) => e.n !== undefined);
-  return own.length < 3 ? stars === 1 : own.filter((e) => e.ok).length / own.length < 0.6;
+  return own.length < 3 ? !!low : own.filter((e) => e.ok).length / own.length < 0.6;
 };
 // She has finished a game of this stop. One that was too hard comes back.
 export function played(path, game, stop, hard, stops = STOPS) {

@@ -44,6 +44,8 @@ A part ends with one or two short games: the past tense match (`tenseGame`), pic
 
 Three pictures, about 2 minutes. The steps: after Mithu → reads alone → **finishes his sentence (now)** → one sentence of her own → two about a picture → three pictures → a whole story. One step up only when 4 of 5 are right on two days. **No page asks for a whole story before that.**
 
+**A finished game gives 2 stars or 3, never 1.** One star frustrated her (the parent, 31 Dec). No mistake: 3 stars. How many mistakes she made is in the log and the report, and a game that was too hard still comes back.
+
 **Speaking never costs a star**, in any game (`miss()` in `speak`: a mistake that is also `free`). The log and the report still show it.
 
 **Mithu says exactly what is wrong.** When all her words are right and only the capital letter or the full stop is not, he says that (`MARK_SAY` in `sentence`), and the first time it is no mistake.

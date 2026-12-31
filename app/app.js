@@ -40,6 +40,7 @@ const progressData = () => ({ finished: [...finished], lessonStars, reports, rev
 function setProgress(p = {}) {
   finished = new Set(p.finished || []);
   lessonStars = p.lessonStars || {};
+  for (const units of Object.values(lessonStars)) for (const u in units) if (units[u] === 1) units[u] = 2; // from before 31 Dec: no finished game has one star now
   reports = p.reports || {};
   review = p.review || {};
   words = p.words || {};

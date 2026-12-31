@@ -805,8 +805,6 @@ const ownUnits = [
         lines: Object.fromEntries(Object.entries(THING).map(([id, [, words]]) => [id, `${cap(words)}!`])) },
       each('thing', THING, (id, [pic, words]) => tiles(`This is ${words}.`, pic, 'this', false)),
       each('thing', THING, (id, [pic, , like]) => tiles(`It is ${like}.`, pic, 'it', false)),
-      each('thing', THING, (id, [pic, words]) => ({ ...tell(`about ${words}`, `Now tell me one more thing about ${words.replace('my', 'your')}!`, pic, `I like ${words} …`, `I like ${words}. It is nice.`,
-        'उसके बारे में एक बात और बताओ! English में बोलो।'), keys: undefined })),
       { type: 'story', bg: 'paper', tall: true, title: 'My sentences', say: 'You made these sentences! Let us read them.', keep: 'sentences', mission: 'Mission! Write your two sentences in your notebook.',
         parts: [{ label: '', pic: each('thing', THING, (id, [pic]) => pic), lines: [each('thing', THING, (id, [, words]) => `This is ${words}.`), each('thing', THING, (id, [, , like]) => `It is ${like}.`)] }] },
     ],

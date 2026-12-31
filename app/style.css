@@ -842,6 +842,21 @@ svg.ic.good { color: #2fb86b; } svg.ic.dim { color: #b9c0d0; }
 .pic-choice img.pic { width: 84px; height: 84px; }
 @media (max-width: 480px) { .pic-choice { font-size: 19px; padding: 6px 14px 8px; } .pic-choice img.pic { width: 64px; height: 64px; } }
 /* "Say it with me" */
+/* "Say it with Mithu" (frame): he begins the sentence, the dashes are hers; together: each word lights up when he says it */
+.speak-box.frame .say-line { background: #fff0a3; box-shadow: 0 4px 0 #ead57c; }
+.pic-word { border-radius: 26px; min-width: 150px; font-size: 26px; padding: 10px 14px 12px; }
+.pic-word img.pic { width: 96px; height: 96px; }
+@media (max-width: 480px) {
+  .pic-word { min-width: 40%; font-size: 22px; } .pic-word img.pic { width: 78px; height: 78px; }
+  .speak-box.frame .say-line { font-size: 27px; padding: 8px 10px; gap: 0 .2em; }
+}
+.say-line .gap { width: 2.4em; border-bottom: 5px dashed #8f7bff; margin: 0 0 .28em .1em; align-self: flex-end; height: .7em; }
+.say-line.with .w { animation: say-lit .55s both; animation-delay: calc(var(--k) * .42s + .2s); }
+@keyframes say-lit { 0% { background: transparent; transform: none; } 45% { background: #ffb84d; transform: translateY(-3px); } 100% { background: #ffe08a; transform: none; } }
+.speak-box.said .mic-btn, .speak-box.said .mic-label, .speak-box.said .heard { display: none; }
+.part-dots { position: absolute; left: 0; right: 0; bottom: 4%; display: flex; justify-content: center; gap: calc(var(--u) * 2.4); }
+.part-dots i { width: calc(var(--u) * 4); height: calc(var(--u) * 4); border-radius: 50%; background: #cfd8e3; }
+.part-dots i.on { background: #2fb86b; animation: popit .5s; }
 .speak-box.echo .say-line { background: #ffe3ef; box-shadow: 0 4px 0 #f6c3d8; }
 /* The mic button sleeps while Mithu says the question or the words to say (engine.js speak: hush). */
 .speak-btns { display: flex; justify-content: center; gap: 12px; }

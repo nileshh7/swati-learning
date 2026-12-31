@@ -37,7 +37,7 @@ os.makedirs(OUTDIR, exist_ok=True)
 SETUP = """window.__fast = true; window.__spoken = [];
 const Real = Date; const ahead = () => (+(localStorage.getItem('__days') || 0)) * 864e5;
 window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + ahead()); } static now() { return Real.now() + ahead(); } };
-window.__listenFake = async () => { const st = window.__step; return { texts: [st.kind === 'read' ? st.text : st.kind === 'answer' ? st.answer : 'one day the puppy was lost in the park and a girl helped it'], spoke: true }; };"""
+window.__listenFake = async () => { const st = window.__step; return { texts: [st.kind === 'read' || st.kind === 'frame' ? st.text : st.kind === 'answer' ? st.answer : 'one day the puppy was lost in the park and a girl helped it'], spoke: true }; };"""
 
 
 def check(cond, what):

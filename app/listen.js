@@ -149,9 +149,9 @@ const LITTLE = new Set(['the', 'a', 'an', 'is', 'to', 'of', 'it', 'and', 'in', '
 const hindiSound = (w) => w.normalize('NFD').replace(/[\u093C\u0901-\u0903\u094D]/g, '').replace(/ी/g, 'ि').replace(/ू/g, 'ु').replace(/ै/g, 'े').replace(/ौ/g, 'ो');
 const sameHindi = (want, got) => { const a = hindiSound(want), b = hindiSound(got); return a === b || (a.length >= 4 && lev(a, b) <= 1); };
 // Did she read `text`? Uses whichever guess of the listener fits best. One little word not heard is fine
-// when every other word was. hindi: a Hindi sentence. keys, others: see keyWord. slack: this many other words may be misheard.
+// when every other word was. hindi: a Hindi sentence. keys, others: see keyWord. slack: this many other words may be misheard. small: any of the little words may be missing ("cat sleep": she says it, she does not read it).
 // Returns { words: [{ word, ok }], ok, heard }.
-export function readCheck(text, texts, hindi = false, { keys = [], others = [], slack = 0 } = {}) {
+export function readCheck(text, texts, hindi = false, { keys = [], others = [], slack = 0, small = false } = {}) {
   const shown = String(text).split(/\s+/).filter(Boolean);
   const want = shown.map(norm);
   texts = hindi ? texts.filter(Boolean) : latin(texts);
@@ -163,7 +163,8 @@ export function readCheck(text, texts, hindi = false, { keys = [], others = [], 
     if (score > best.score) best = { marks, score, heard: t };
   }
   const missed = want.filter((w, i) => !best.marks[i]);
-  const ok = !missed.length || (missed.length === 1 && LITTLE.has(missed[0]) && want.length >= 3) || (missed.length <= slack && !missed.some((w) => keys.includes(w)));
+  const ok = !missed.length || (missed.length === 1 && LITTLE.has(missed[0]) && want.length >= 3) || (missed.length <= slack && !missed.some((w) => keys.includes(w)))
+    || (small && missed.every((w) => LITTLE.has(w)));
   return { words: shown.map((word, i) => ({ word, ok: ok || best.marks[i] })), ok, heard: best.heard };
 }
 

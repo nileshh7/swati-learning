@@ -23,6 +23,7 @@ One JSON object per line: `{at, who, device, ev, ...}`. Test runs (`__fast`) are
 | `away` / `back` | `unit`, `n`, `of`, `seconds` | she left the app in the middle of page `n` (locked the phone, another app), or came back to it. No `back` and no `quit`: the app was closed there. `seconds` = how long the page had been open. |
 | `step` | `unit`, `n`, `of`, `type`, `label`, `seconds`, `tries`, `quit`, `nav`, `again` | each page; `quit: true` = she left here |
 | `speak` | `kind`, `heard`, `ok`, `try`, `mode`, `dontKnow` | each spoken answer |
+| `mark-help` | `capital`, `dot`, `label` | her words were right, but the capital letter or the full stop was missing |
 | `speak` with `err` | `err`, `detail`, `secure`, `page` | the microphone or listening failed: see `listening.md` |
 | `speak-tap` | `why` (offline, mic, silent, quiet, easy) | picture buttons were given instead of speaking |
 | `unit-done` | `stars`, `mistakes`, `hiShare`, `hiPress` | a part finished |

@@ -16,15 +16,18 @@ Code: `app/lessons/path.js` (the stops: what she plays), `app/path.js` (the rule
 
 **After five stops or so (the parent says where), a treasure stop:** a mix of the week (at most 5 of her mistakes, then quick questions of every subject), two sentences of her own for her notebook, and a box with a sticker.
 
+**One hard thing a day, between easy ones** (the parent, 31 Dec: do not exhaust her). Speaking grows in small steps: `teaching-method.md`, "Speaking in small steps".
+
 ## The rules (`app/path.js`)
 
 | what happens | what the path does |
 |---|---|
 | She closes a game half-way | It goes on at the same page, also tomorrow. |
-| A game was too hard: less than 6 in 10 of its own questions right at once | The path goes on. The game **comes back two stops later**, first of all, while she is fresh. At most two times. If it is still too hard then, the report tells the parent: "please play these together with her". |
+| A game was too hard: less than 6 in 10 of its own questions right at once | The path goes on. The game **comes back two stops later**, first of all, while she is fresh. At most two times (`BACK` in `lessons/path.js`: her long story once, "Say it with Mithu" never, it goes on with new pictures). If it is still too hard then, the report tells the parent: "please play these together with her". |
 | She closes the same game twice after a real try | The path goes on without it, and it comes back later in the same way. |
 | She answers a question wrong | It goes on her practice list (`review`) and comes back in a warm-up or in the mix until she gets it right. |
 | She knows something already | A quick check instead of a whole chapter (`mt-check`: 7 questions about numbers up to 20). Each question she misses brings its own game of the book chapter (`leads`). |
+| She plays the same game twice on one day | Mithu says "Well done! Let us rest." (31 Dec: 1 star, at once again, 1 star again.) |
 | She misses some days | Nothing is lost. The stop waits, and there is no message about missed days. |
 | She has played a game of a stop before, in All games | It counts. A stop whose games all have stars is finished by itself. |
 | New homework comes from school | It goes **first**: mixed into the next stops after the one she is about to play, and the games that were there move back (the parent, 30 Dec). Nothing she has finished changes. |
@@ -56,11 +59,11 @@ Code: `app/lessons/path.js` (the stops: what she plays), `app/path.js` (the rule
 | 3 (`d2b`, added 28 Dec) | Picture sentences · Letter or telephone · The swap trick | the bare question words stopped her: how a sentence is put together, before her story comes back; 34 + 25 = 25 + __ |
 | 4 (`d2c`, added 30 Dec) | I read it myself · औ · Both sides equal | she said True to 4 of 5 false sentences; 3 + 2 = 2 + ? → 5 |
 | 5 (`d3`) | Read and find (added 30 Dec) · Write and tell my story | a small test: does she understand what she reads alone?; her story goes on the worksheet; My own story comes back here |
-| 6 (`d4`) | EVS: Animals · अं · Little words | the EVS worksheet of 30 Dec |
-| 7 (`d4b`) | EVS: Weather · अः · I read it myself 2 | |
+| 6 (`d4`) | EVS: Animals · **Say it with Mithu** · अं | the EVS worksheet of 30 Dec; her first own sentences, 3 words (31 Dec) |
+| 7 (`d4b`) | EVS: Weather · **Say it with Mithu 2** · अः | |
 | treasure (`t1`) | the mix · two sentences of her own | after stop 7 (the parent, 30 Dec); the stops after it keep their numbers |
-| 8 (`d5`) | EVS: Missing letters · गिनती १६–२० · Read and find 2 | EVS and Hindi worksheets are both done here; the reading test again, with new sentences |
-| 9 (`d6`) | Longer picture sentences · Ten ones make a ten | the start of carrying |
-| 10 (`d7`) | My second story | |
+| 8 (`d5`) | EVS: Missing letters · Read and find 2 · गिनती १६–२० | EVS and Hindi worksheets are both done here; the reading test again, with new sentences |
+| 9 (`d6`) | **Say it with Mithu 3** · Longer picture sentences · Ten ones make a ten | the start of carrying; My own story no longer comes back here (4 times is enough) |
+| 10 (`d7`) | Little words · **Say it with Mithu 4** · I read it myself 2 | |
 
-Not in week 1, for later: The Lost Puppy 1–4 (a story to listen to, in All games), carrying in bigger sums (27 + 5), the ladder from Day 14 on, and the मात्रा she got wrong in the November worksheet (आ, उ, ऊ: साबुन, चूहा, सुराही).
+Not in week 1, for later: My second story (`hw-my-story-3`, only when small sentences of her own are easy), The Lost Puppy 1–4 (a story to listen to, in All games), carrying in bigger sums (27 + 5), the ladder from Day 14 on, and the मात्रा she got wrong in the November worksheet (आ, उ, ऊ: साबुन, चूहा, सुराही).

@@ -48,7 +48,7 @@ FIND_CUT = r"""() => {
   return [...new Set(out)];
 }"""
 # Every picture on the page is loaded and has popped in.
-PICTURES_IN = """() => [...document.querySelectorAll('#play .stage img')].every((m) => m.complete && m.naturalWidth)"""
+PICTURES_IN = """() => [...document.querySelectorAll('#play .stage img, #play .actions img')].every((m) => m.complete && m.naturalWidth)"""
 FIND_EMOJI = r"""() => { const t = document.body.innerText; return [...new Set(t.match(/\p{Extended_Pictographic}|[0-9]\uFE0F?\u20E3|#[a-z][a-z-]+/gu) || [])]; }"""
 
 STROKES = {
@@ -122,6 +122,14 @@ def act(page, step):
                 break
             bb = page.locator("#play .mic-btn").bounding_box()
             page.mouse.move(bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2); page.mouse.down(); page.wait_for_timeout(450); page.mouse.up()
+            if step.get("kind") == "frame":  # after her sentence (or after they said it together) she goes on with Next
+                page.wait_for_timeout(500)
+                if page.locator("#play .speak-box.said").count():
+                    page.wait_for_selector("#play .speak-box .btn-go", timeout=6000)
+                    page.screenshot(path=f"{OUT}/{step['rid']}_said.png")
+                    page.locator("#play .speak-box .btn-go").click()
+                else:
+                    page.screenshot(path=f"{OUT}/{step['rid']}_with.png")
             try:
                 page.wait_for_function("([s]) => document.querySelector('#play .overlay') || document.querySelector('#play').dataset.step !== s", arg=[start], timeout=1500)
                 break
@@ -293,7 +301,7 @@ def main():
           window.__tries = {};
           window.__listenFake = async () => {
             const st = window.__step; const n = (window.__tries[st.rid] = (window.__tries[st.rid] || 0) + 1);
-            const t = n === 1 && window.__offtopic && st.kind === 'tell' ? "I don't know" : n === 1 && st.kind !== 'tell' ? 'banana' : st.kind === 'read' ? st.text : st.kind === 'answer' ? st.answer : (window.__long ? 'once upon a time there was a little brown puppy who lived with a kind family and one day he ran after a red ball into the big park and he could not find his way home so he sat under a tree and cried' : 'the little puppy was lost in the park');
+            const t = n === 1 && window.__offtopic && st.kind === 'tell' ? "I don't know" : n === 1 && st.kind !== 'tell' ? 'banana' : st.kind === 'read' || st.kind === 'frame' ? st.text : st.kind === 'answer' ? st.answer : (window.__long ? 'once upon a time there was a little brown puppy who lived with a kind family and one day he ran after a red ball into the big park and he could not find his way home so he sat under a tree and cried' : 'the little puppy was lost in the park');
             return { texts: [t], spoke: true };
           };
           localStorage.setItem('account', JSON.stringify('test'));""")

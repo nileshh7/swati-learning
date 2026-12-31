@@ -716,6 +716,8 @@ async function renderPlay(ref, u, trip = null) {
       keep(all);
       if (trip && !path.done?.[trip.stop.id]) { gamePlayed(path, trip.game, trip.stop, tooHard(all)); stopDone(); }
       saveProgress();
+      const times = (reports[ref.key] || []).filter((r) => !r.quit && r.unit === unit.title && isoDay(new Date(r.date)) === today()).length;
+      return times >= 2 ? PATH_SAY.enough : undefined;
     },
   });
   if (!result) return;

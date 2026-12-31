@@ -12,7 +12,7 @@
 //   prizes  { treasure stop: her sticker }
 //   wrote   { stop: the day she wrote its story in her notebook }
 //   more    the day she asked for one more stop
-import { STOPS, STICKERS } from './lessons/path.js';
+import { STOPS, STICKERS, BACK } from './lessons/path.js';
 import { everyWay } from './engine.js';
 
 export { STOPS, STICKERS };
@@ -21,15 +21,19 @@ export const PATH_SAY = {
   done: 'Well done! You finished your stop. See you tomorrow!', treasure: 'You found the treasure! Pick a box!', inBook: 'It is in your book!',
   warm: "Warm up! Let's try a few tricky ones from before.", letters: 'Warm up! Quick, b or d?',
   first: 'First finish the stop before this one!', rest: 'No more stops today. See you tomorrow!', soon: 'New stops are coming soon!', wrote: 'Wow! You wrote your own story!',
+  enough: 'Well done! Let us rest.', // the same game a second time on one day
 };
 
 // 'English|homework:hw-my-story' → ['English|homework', 'hw-my-story']
 export const splitGame = (g) => { const k = g.lastIndexOf(':'); return [g.slice(0, k), g.slice(k + 1)]; };
 const starsOf = (stars, g) => { const [key, unit] = splitGame(g); return stars[key]?.[unit] || 0; };
 
+// Has this game come back more often than it may (BACK)? Then its place on the path is empty.
+const mayBack = (g) => BACK[g] ?? 2;
+const enough = (path, a) => !a.ok && (path.times?.[a.g] || 0) > mayBack(a.g);
 // The games of a stop in the order she plays them: one that comes back goes first, while she is fresh.
 export const gamesOf = (path, stop, stars) => [
-  ...(path.again || []).filter((a) => a.at === stop.id).map((a) => ({ g: a.g, back: true, done: !!a.ok })),
+  ...(path.again || []).filter((a) => a.at === stop.id && !enough(path, a)).map((a) => ({ g: a.g, back: true, done: !!a.ok })),
   ...stop.games.map((g) => ({ g, back: false, done: starsOf(stars, g) > 0 || path.over?.[g] === stop.id })),
 ];
 // The stop she is on: the first one that is not finished (undefined after the last one).
@@ -48,15 +52,15 @@ export function giveStops(path, stops = STOPS) {
   for (const a of path.again || []) {
     if (stops.some((s) => s.id === a.at)) continue;
     const from = Math.max(stops.findIndex((s) => s.id === a.from) + 2, now + 1);
-    a.at = (now < 0 ? undefined : stops.slice(from).find((s) => !s.prizes && !path.done?.[s.id] && !path.again.some((b) => b.at === s.id)))?.id ?? null;
+    a.at = (now < 0 ? undefined : stops.slice(from).find((s) => !s.prizes && !path.done?.[s.id] && !path.again.some((b) => b.at === s.id && !enough(path, b))))?.id ?? null;
   }
 }
-// At most two times: after that the report tells the parent (stuck).
+// At most two times (or BACK): after that the report tells the parent (stuck).
 export function comeBack(path, g, from, stops = STOPS) {
   path.again ||= [];
   path.times ||= {};
   if (path.again.some((a) => a.g === g && !a.ok)) return;
-  if ((path.times[g] || 0) >= 2) { (path.stuck ||= {})[g] = from; return; }
+  if ((path.times[g] || 0) >= mayBack(g)) { if (path.times[g]) (path.stuck ||= {})[g] = from; return; }
   path.times[g] = (path.times[g] || 0) + 1;
   path.again.push({ g, from, at: null });
   giveStops(path, stops);

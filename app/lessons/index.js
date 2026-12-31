@@ -5,6 +5,7 @@ export const LESSONS = {
   'English|sentence-check': () => import('./english-sentence-check.js'),
   'English|picture-sentences': () => import('./english-picture-sentences.js'),
   'English|read-myself': () => import('./english-read-myself.js'),
+  'English|say-it': () => import('./english-say-it.js'),
   'English|reading-ladder': () => import('./english-reading-ladder.js'),
   'English|letter-writing': () => import('./english-letter-writing.js'),
   'English|homework': () => import('./english-homework.js'),
@@ -31,6 +32,7 @@ export const EXTRAS = {
   English: [
     { id: 'homework', title: 'Homework', icon: '📝', sub: 'School worksheet as games: read, match and speak' },
     { id: 'picture-sentences', title: 'Picture sentences', icon: '#cat-run', sub: 'Hear a sentence, then build it from its words' },
+    { id: 'say-it', title: 'Say it with Mithu', icon: '#mithu-talk', sub: 'Mithu begins a sentence, she finishes it' },
     { id: 'read-myself', title: 'I read it myself', icon: '#girl-read', sub: 'Read a sentence alone: true or false?' },
     { id: 'reading-ladder', title: 'Reading Ladder', icon: '🪜', sub: '10 minutes a day: b and d, reading, spelling' },
     { id: 'letter-writing', title: 'Letter Writing', icon: '✏️', sub: 'Write b and d with your finger, again and again' },

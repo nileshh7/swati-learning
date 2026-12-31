@@ -13,6 +13,7 @@ import './browser_stub.mjs';
 import { stepLines, chosen, everyWay } from '../app/engine.js';
 import { LESSONS } from '../app/lessons/index.js';
 import { pic } from '../app/pictures.js';
+import { BACK } from '../app/lessons/path.js';
 import { STOPS, STICKERS, MIX, splitGame, gamesOf, stopNow, dayState, giveStops, comeBack, tooHard, played, closed, finishStops, questionsOf, dueOf, alone, mixOf } from '../app/path.js';
 
 const root = resolve(dirname(process.argv[1]), '..');
@@ -144,6 +145,7 @@ const plays = hard.log.filter((x) => x.g === HARD);
 check(plays.length === 3 && plays.slice(1).every((x) => x.back), `a game that stays too hard was played ${plays.length} times`);
 check(plays.map((x) => ids.indexOf(x.stop)).join() === '0,2,4', `it came back on the stops ${plays.map((x) => x.stop)}`);
 check(hard.days === STOPS.length, 'a hard game must not hold her up');
+for (const [g, n] of Object.entries(BACK)) { const k = weeks((x) => (x.g === g ? 1 : 3)).log.filter((x) => x.g === g).length; check(k <= n + 1, `${g} may come back ${n} times, she played it ${k} times`); }
 check(Object.keys(hard.path.stuck || {}).join() === HARD && !weeks((x) => (x.g === HARD && !x.back ? 1 : 3)).path.stuck, 'still too hard after two more tries: the parent is told, and only then');
 check(plays.slice(1).every((x) => hard.log.find((y) => y.stop === x.stop) === x), 'a game that comes back is the first one of its stop');
 const shut = weeks((x) => (x.g === HARD ? 'close' : 3));

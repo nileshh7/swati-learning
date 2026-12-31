@@ -47,12 +47,13 @@ const keysOf = (text, ways) => {
   const keys = [...new Set(wordsOf(text))].filter((w) => !all.every((x) => x.includes(w)));
   return { keys, others: [...new Set(all.flat())].filter((w) => !wordsOf(text).includes(w)) };
 };
-const find = (name, q, hi, ways) => ['page', 'question'].map((part) => ({ by: name, of: Object.fromEntries(ways.map(([id, , text]) => [id, part === 'page' ? {
+// more: more for the question page (askHi: the Hindi too, before the pictures wake up: on 31 Dec she tapped at once at "Who has a cat?").
+const find = (name, q, hi, ways, more = {}) => ['page', 'question'].map((part) => ({ by: name, of: Object.fromEntries(ways.map(([id, , text]) => [id, part === 'page' ? {
   type: 'speak', kind: 'read', plain: true, skill: 'speak', rid: `rf-page-${slug(text)}`, label: `blank page: ${text}`, text, ...keysOf(text, ways), say: 'Now read this one to me!', sayHi: 'अब ये वाला मुझे पढ़कर सुनाओ!', bg: 'paper', scene: [],
 } : {
   type: 'tap', ladder: true, aloneRead: text, skill: 'find', rid: `rf-${slug(text)}`, label: `understands: ${text} ${q}`, want: id, bg: 'paper',
   say: q, sayHi: hi, hint: text, after: { say: text },
-  scene: ways.map(([w, pic], k) => E(w, pic, 19 + 31 * k, 50, 27)), answer: id,
+  scene: ways.map(([w, pic], k) => E(w, pic, 19 + 31 * k, 50, 27)), answer: id, ...more,
 }])) }));
 // Which answers are right this time: never the same place for all of them.
 const drawFind = (asks) => {
@@ -68,10 +69,10 @@ const FIND_1 = [
   find('who-has', 'Who has a cat?', 'बिल्ली किसके पास है?', [['man', '#man', 'The boy has a dog. The man has a cat.'], ['boy', '#boy', 'The man has a dog. The boy has a cat.'], ['girl', '#girl', 'The boy has a dog. The girl has a cat.']]),
 ];
 const FIND_2 = [
-  find('where-hen', 'Where is the hen?', 'मुर्गी कहाँ है?', [['nest', '#nest', 'The hen is in the nest.'], ['net', '#net', 'The hen is in the net.'], ['box', '#box', 'The hen is in the box.']]),
-  find('what-has', 'What does the boy have?', 'लड़के के पास क्या है?', [['ball', '#ball-red', 'The boy has a ball.'], ['bell', '#bell', 'The boy has a bell.'], ['book', '#book-closed', 'The boy has a book.']]),
-  find('who-under', 'Who is under the tree?', 'पेड़ के नीचे कौन है?', [['man', '#man', 'The man is under the tree.'], ['monkey', '#monkey', 'The monkey is under the tree.'], ['mouse', '#mouse', 'The mouse is under the tree.']]),
-  find('who-naps', 'Who sleeps?', 'कौन सोता है?', [['pig', '#pig', 'The dog runs. The pig sleeps.'], ['dog', '#dog', 'The pig runs. The dog sleeps.'], ['cat', '#cat', 'The dog runs. The cat sleeps.']]),
+  find('where-hen', 'Where is the hen?', 'मुर्गी कहाँ है?', [['nest', '#nest', 'The hen is in the nest.'], ['net', '#net', 'The hen is in the net.'], ['box', '#box', 'The hen is in the box.']], { askHi: true }),
+  find('what-has', 'What does the boy have?', 'लड़के के पास क्या है?', [['ball', '#ball-red', 'The boy has a ball.'], ['bell', '#bell', 'The boy has a bell.'], ['book', '#book-closed', 'The boy has a book.']], { askHi: true }),
+  find('who-under', 'Who is under the tree?', 'पेड़ के नीचे कौन है?', [['man', '#man', 'The man is under the tree.'], ['monkey', '#monkey', 'The monkey is under the tree.'], ['mouse', '#mouse', 'The mouse is under the tree.']], { askHi: true }),
+  find('who-naps', 'Who sleeps?', 'कौन सोता है?', [['pig', '#pig', 'The dog runs. The pig sleeps.'], ['dog', '#dog', 'The pig runs. The dog sleeps.'], ['cat', '#cat', 'The dog runs. The cat sleeps.']], { askHi: true }),
 ];
 
 const units = [

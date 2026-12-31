@@ -35,6 +35,19 @@ A part ends with one or two short games: the past tense match (`tenseGame`), pic
 
 **True and False never make a pattern.** On 30 Dec she saw that "I read it myself" begins False, True, False, True, so her score there no longer showed her reading. A game with 4 or more of these questions has a true and a false sentence for each picture (`either`), and chance chooses at each start (`draw` of the unit; she keeps her draw when she goes on half-way). `path_check` stops a fixed order. To test whether she understands, use `find` in the same file in two pages: a blank page with only the sentence, which she reads aloud (a `speak` page with `plain`), then a question with three pictures and no sentence. So the log tells apart whether she can read it and whether she understands it.
 
+**Speaking in small steps** (`Say it with Mithu`, `english-say-it.js`, speak kind `frame`; plan: `PLAN_small_steps.html`). On 31 Dec she was asked for her whole story and said only the words on the page, "One day, a puppy". Her recordings: 3 to 5 words are easy, with 7 words "a" and "-ed" get lost.
+
+1. She taps one of two answers about a picture.
+2. Mithu begins ("The cat …"), she says the whole sentence. Little words may be missing (`readCheck` with `small`).
+3. Wrong, or quiet twice, or no try at all: they say it together, and then any try is fine.
+4. Mithu says it a little longer ("Yes! The cat sleeps on the bed."). She only listens.
+
+Three pictures, about 2 minutes. The steps: after Mithu → reads alone → **finishes his sentence (now)** → one sentence of her own → two about a picture → three pictures → a whole story. One step up only when 4 of 5 are right on two days. **No page asks for a whole story before that.**
+
+**Speaking never costs a star**, in any game (`miss()` in `speak`: a mistake that is also `free`). The log and the report still show it.
+
+**Mithu says exactly what is wrong.** When all her words are right and only the capital letter or the full stop is not, he says that (`MARK_SAY` in `sentence`), and the first time it is no mistake.
+
 **Hindi is heard, English is read.** While Mithu speaks Hindi, his bubble shows the short English it belongs to, never the Hindi text.
 
 **Pause button** (top bar, listening pages only): Mithu stops at once. On play he says the line he was in again from its start.

@@ -11,16 +11,16 @@
 //   over    { game: the stop that goes on without it }
 //   prizes  { treasure stop: her sticker }
 //   wrote   { stop: the day she wrote its story in her notebook }
-//   more    the day she asked for one more stop
+//   more    the day she asked for one more stop (gone when that stop is finished)
 import { STOPS, STICKERS, BACK } from './lessons/path.js';
 import { everyWay } from './engine.js';
 
 export { STOPS, STICKERS };
 export const MIX = 'path|mix'; // the mixed game of a treasure stop: it is made when she plays it (mixOf)
 export const PATH_SAY = {
-  done: 'Well done! You finished your stop. See you tomorrow!', treasure: 'You found the treasure! Pick a box!', inBook: 'It is in your book!',
+  done: 'Well done! You finished your stop!', open: 'Hooray! Now the treasure is open!', treasure: 'You found the treasure! Pick a box!', inBook: 'It is in your book!',
   warm: "Warm up! Let's try a few tricky ones from before.", letters: 'Warm up! Quick, b or d?',
-  first: 'First finish the stop before this one!', rest: 'No more stops today. See you tomorrow!', soon: 'New stops are coming soon!', wrote: 'Wow! You wrote your own story!',
+  first: 'पहले वो स्टॉप पूरा करो जो अभी खुला है!', soon: 'New stops are coming soon!', wrote: 'Wow! You wrote your own story!',
   enough: 'Well done! Let us rest.', // the same game a second time on one day
 };
 
@@ -39,11 +39,10 @@ export const gamesOf = (path, stop, stars) => [
 // The stop she is on: the first one that is not finished (undefined after the last one).
 export const stopNow = (path, stops = STOPS) => stops.find((s) => !path.done?.[s.id]);
 
-// One stop a day, and one more when she asks for it: 'play', 'more' (today's stop is done), 'rest' (until tomorrow).
-export function dayState(path, day) {
-  const n = Object.values(path.done || {}).filter((d) => d === day).length;
-  return n === 0 || (n === 1 && path.more === day) ? 'play' : n === 1 ? 'more' : 'rest';
-}
+// One stop a day, and one more each time she asks for it: 'play', or 'more' (a stop is done today, she may ask). There
+// is no wall after two stops, and a treasure (now: the stop she is on) is open as soon as she gets to it: she has
+// worked for it (the parent, 2 Jan).
+export const dayState = (path, day, now) => (now?.prizes || path.more === day || !Object.values(path.done || {}).includes(day) ? 'play' : 'more');
 
 // Each game that comes back gets its stop: the second one after the stop where it was too hard, one for each stop, and
 // none for a treasure stop.
@@ -98,7 +97,7 @@ export function finishStops(path, stars, day, stops = STOPS) {
     (path.done ||= {})[s.id] = day;
     path.again = (path.again || []).filter((a) => a.at !== s.id);
   }
-  if (now.length) giveStops(path, stops);
+  if (now.length) { delete path.more; giveStops(path, stops); }
   return now;
 }
 

@@ -265,7 +265,7 @@ async function renderAdmin() {
 const subjectOf = (g) => ISLANDS.find((x) => g.startsWith(`${x.subject}|`)) || { art: '#star', color: '#e0a800' }; // (the mix has none)
 const gameAt = (g) => { const [key, id] = splitGame(g); const u = (lessonCache[key]?.units || []).findIndex((x) => x.id === id); return { key, u, unit: lessonCache[key]?.units[u] }; };
 const nameOf = (stop) => (stop.prizes ? 'Treasure' : `Stop ${STOPS.filter((s) => !s.prizes).indexOf(stop) + 1}`);
-const stopOpen = (stop) => profile.role === 'admin' || !!path.done?.[stop.id] || (stop === stopNow(path) && dayState(path, today()) === 'play');
+const stopOpen = (stop) => profile.role === 'admin' || !!path.done?.[stop.id] || (stop === stopNow(path) && dayState(path, today(), stop) === 'play');
 // Her last finished stop, when it has something for her notebook that she has not written yet.
 const toWrite = () => {
   const last = [...STOPS].reverse().find((s) => path.done?.[s.id]);
@@ -283,7 +283,7 @@ function renderHome() {
   $('#starCount').textContent = totalStars();
   if (finishStops(path, lessonStars, today()).length) saveProgress(); // the last game of a stop was played on the map
   const now = stopNow(path);
-  const state = !now ? 'end' : profile.role === 'admin' ? 'play' : dayState(path, today());
+  const state = !now ? 'end' : profile.role === 'admin' ? 'play' : dayState(path, today(), now);
   const last = [...STOPS].reverse().find((s) => path.done?.[s.id]);
   const here = state === 'play' ? now : last;
   const chest = STOPS.find((s) => s.prizes && path.done?.[s.id] && !path.prizes?.[s.id]);
@@ -306,7 +306,7 @@ function renderHome() {
     const done = path.done?.[s.id];
     const sticker = STICKERS[path.prizes?.[s.id]]?.[0];
     return `<button class="stop ${done ? 'done' : s === now && state === 'play' ? 'now' : 'later'}${s.prizes ? ' chest' : ''}" data-stop="${s.id}" style="left:${x(k)}%;top:${y(k)}px" aria-label="${nameOf(s)}">
-          <span class="s-dot">${s.prizes ? pic(sticker || '#isle-treasure') : nameOf(s).slice(5)}${done ? ic('star', 'lit') : ''}</span>
+          <span class="s-dot">${s.prizes ? pic(sticker || '#isle-treasure') : nameOf(s).slice(5)}${done ? ic('star', 'lit') : s !== now && !stopOpen(s) ? ic('lock') : ''}</span>
           <span class="s-games">${gamesOf(path, s, lessonStars).map(({ g }) => pic(subjectOf(g).art)).join('')}</span></button>`;
   }).join('')}
       ${here ? `<span class="r-mithu ${x(STOPS.indexOf(here)) > 50 ? 'left' : ''}" style="left:${x(STOPS.indexOf(here))}%;top:${y(STOPS.indexOf(here))}px">${mascot(state === 'play' ? 'point' : 'cheer')}</span>` : ''}
@@ -320,7 +320,7 @@ function renderHome() {
       b.classList.remove('shake');
       void b.offsetWidth;
       b.classList.add('shake');
-      speak(state === 'play' || stop !== now ? PATH_SAY.first : PATH_SAY.rest);
+      speak(PATH_SAY.first);
     };
   });
 
@@ -334,7 +334,7 @@ function renderHome() {
     : state === 'play' ? `<b class="t-name">${nameOf(now)}</b>
       <div class="t-games">${games.map(({ g, done }, j) => `<span class="t-game${done ? ' done' : j === k ? ' now' : ''}" style="--c:${subjectOf(g).color}">${pic(gameAt(g).unit?.icon || '#star')}<small>${gameAt(g).unit?.title || ''}</small>${done ? `<i>${ic('check')}</i>` : ''}</span>`).join('')}</div>
       ${button('play', `${begun ? 'Go on' : 'Play'} ${ic('play')}`, 'btn-go')}`
-      : `<b class="t-name">${state === 'end' ? 'New stops are coming soon!' : 'See you tomorrow!'}</b>
+      : `<b class="t-name">${state === 'end' ? 'New stops are coming soon!' : 'Well done!'}</b>
       <div class="t-more">${todo ? button('book', `${pic('#notebook')} Write my story`, 'btn-go') : button('book', `${pic('#book-open')} My book`)}
       ${state === 'more' ? button('more', `One more stop ${ic('play')}`) : button('map', `${ic('map')} All games`)}</div>`;
   const acts = {
@@ -353,7 +353,7 @@ function renderHome() {
     news = null;
     sfx.win();
     confetti();
-    if (!chest) speak(PATH_SAY.done);
+    if (!chest) speak(now?.prizes ? PATH_SAY.open : PATH_SAY.done);
   }
 }
 

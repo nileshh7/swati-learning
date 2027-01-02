@@ -7,7 +7,7 @@ CHILD account (for an admin every stop is open), `parent` needs an admin one. PR
 begin with (a copy of a real one).
 
 first     the first day: the warm-up with her old mistakes, her own story, a game closed half-way goes on at the same
-          page, the stop is finished, My book has the story she made, one more stop and then no more
+          page, the stop is finished, My book has the story she made, one more stop as often as she asks
 hard      a quick check with every answer wrong brings its games back; a game closed twice comes back later; a game
           played on the map counts; the days go on
 treasure  the mix (closed half-way), two sentences for the notebook, the three boxes, the sticker in My book, the end
@@ -214,8 +214,8 @@ def first(b, keep):
     ph.press("Finish")
     ph.page.wait_for_selector("#home.active")
     ph.page.wait_for_timeout(600)
-    check("See you tomorrow!" in ph.card() and "One more stop" in ph.card(), f"the stop is done: {ph.card()}")
-    check("Well done! You finished your stop. See you tomorrow!" in ph.said(), "Mithu says it is done")
+    check("Well done!" in ph.card() and "One more stop" in ph.card(), f"the stop is done: {ph.card()}")
+    check("Well done! You finished your stop!" in ph.said(), "Mithu says it is done")
     ph.shot("done")
     ph.page.locator("#bookBtn").click()
     ph.page.wait_for_selector("#book.active")
@@ -237,15 +237,19 @@ def first(b, keep):
     check("Stop 2" in ph.card(), "still there when she opens the app again")
     d = ph.server()
     check(d["path"]["done"] == {"d1": day(0)} and d["path"].get("more") == day(0), f"on the server: {d['path']}")
-    # the second stop is played too: no third one today
+    # the second stop is played too: she may ask for a third one
     ph.put(with_stars(d, "d2"))
     ph.home()
-    check("See you tomorrow!" in ph.card() and "One more" not in ph.card() and "All games" in ph.card(), f"after two stops: {ph.card()}")
-    ph.shot("rest")
+    check("Well done!" in ph.card() and "One more stop" in ph.card(), f"after two stops: {ph.card()}")
+    ph.shot("two_stops")
     ph.said()
+    ph.page.locator(".stop[data-stop=d2c]").click(force=True)
+    ph.page.wait_for_timeout(300)
+    check(ph.said() == ["पहले वो स्टॉप पूरा करो जो अभी खुला है!"], "a tap on a stop that is not open yet")
+    check(ph.page.locator(".stop[data-stop=d2c] .ic-lock").count() == 1 and not ph.page.locator(".stop[data-stop=d2b] .ic-lock").count(), "it has a lock, the next one has none")
     ph.page.locator(".stop[data-stop=d2b]").click(force=True)
     ph.page.wait_for_timeout(300)
-    check(ph.said() == ["No more stops today. See you tomorrow!"], "a tap on the next stop: tomorrow")
+    check("Stop 3" in ph.card() and "Play" in ph.card(), f"a tap on the next stop opens it: {ph.card()}")
     ph.page.locator(".stop[data-stop=d1]").click(force=True)
     ph.page.wait_for_selector("#chapter.active")
     check(ph.page.locator("#units .node").count() == n, "a finished stop shows its games, to play again")
@@ -282,7 +286,7 @@ def hard(b, keep):
         if n == 1:
             check("Go on" in ph.card(), "closed once: it waits for her")
         else:
-            check("See you tomorrow!" in ph.card(), f"closed twice after real tries: the path goes on ({ph.card()})")
+            check("Well done!" in ph.card(), f"closed twice after real tries: the path goes on ({ph.card()})")
     p = ph.server()["path"]
     back = [a for a in p["again"] if a["g"] == shut]
     check(back and back[0]["from"] == "d2" and p["over"].get(shut) == "d2", f"it comes back later: {back}")
@@ -348,7 +352,7 @@ def treasure(b, keep):
     ph.shot("book")
     ph.home()
     ph.shot("end")
-    check("See you tomorrow!" in ph.card() or "New stops are coming soon!" in ph.card(), f"the end of the path: {ph.card()}")
+    check("Well done!" in ph.card() or "New stops are coming soon!" in ph.card(), f"the end of the path: {ph.card()}")
     ph.home(1)
     check("New stops are coming soon!" in ph.card() and "All games" in ph.card(), f"a day later: {ph.card()}")
 
@@ -375,7 +379,7 @@ def devices(b, keep):
     d = two.server()
     check(d["path"]["done"].get("d1") == day(0) and any(s["id"] == "sentences" for s in d["stories"]), "both are joined on the server")
     two.home()
-    check("See you tomorrow!" in two.card(), f"the second phone shows it: {two.card()}")
+    check("Well done!" in two.card(), f"the second phone shows it: {two.card()}")
     one.home()
     one.page.locator("#bookBtn").click()
     one.page.wait_for_selector("#book.active")

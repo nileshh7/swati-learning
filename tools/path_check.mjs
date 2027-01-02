@@ -118,8 +118,8 @@ function weeks(how, { days = 40, asks = false, stops = STOPS, path = {}, stars =
     for (let tries = 0; tries < 60; tries++) {
       const stop = stopNow(path, stops);
       if (!stop) return { path, stars, log, days: log.length ? log[log.length - 1].day - from + 1 : 0 };
-      const state = dayState(path, day);
-      if (state === 'rest' || (state === 'more' && !asks)) break;
+      const state = dayState(path, day, stop);
+      if (state === 'more' && !asks) break;
       if (state === 'more') { path.more = day; continue; }
       const list = gamesOf(path, stop, stars);
       check(list.filter((x) => x.back).length <= 1, `two games come back on ${stop.id}`);
@@ -139,14 +139,18 @@ function weeks(how, { days = 40, asks = false, stops = STOPS, path = {}, stars =
   return { path, stars, log, days: null };
 }
 const good = weeks(() => 3);
-check(good.days === STOPS.length && good.log.length === games.length, `a good week took ${good.days} days and ${good.log.length} games`);
-check(weeks(() => 3, { asks: true }).days === Math.ceil(STOPS.length / 2), 'one more stop a day: at most two stops on one day');
+const DAYS = STOPS.filter((s) => !s.prizes).length; // a treasure is open on the day she gets to it
+check(good.days === DAYS && good.log.length === games.length, `a good week took ${good.days} days and ${good.log.length} games`);
+check(STOPS.every((s, k) => !s.prizes || good.path.done[s.id] === good.path.done[ids[k - 1]]), 'a treasure opens on the same day as the stop before it');
+check(weeks(() => 3, { asks: true }).days === 1, 'she may ask for one more stop as often as she likes');
+const two = { done: { d4: DAY(0), d4b: DAY(0) } };
+check(dayState(two, DAY(0), STOPS.find((s) => s.prizes)) === 'play' && dayState(two, DAY(0), { id: 'x' }) === 'more' && dayState({ ...two, more: DAY(0) }, DAY(0), { id: 'x' }) === 'play' && dayState(two, DAY(1), { id: 'x' }) === 'play', 'two stops on one day: the treasure is open, and she may ask for more');
 const HARD = STOPS[0].games[1];
 const hard = weeks((x) => (x.g === HARD ? 1 : 3));
 const plays = hard.log.filter((x) => x.g === HARD);
 check(plays.length === 3 && plays.slice(1).every((x) => x.back), `a game that stays too hard was played ${plays.length} times`);
 check(plays.map((x) => ids.indexOf(x.stop)).join() === '0,2,4', `it came back on the stops ${plays.map((x) => x.stop)}`);
-check(hard.days === STOPS.length, 'a hard game must not hold her up');
+check(hard.days === DAYS, 'a hard game must not hold her up');
 for (const [g, n] of Object.entries(BACK)) { const k = weeks((x) => (x.g === g ? 1 : 3)).log.filter((x) => x.g === g).length; check(k <= n + 1, `${g} may come back ${n} times, she played it ${k} times`); }
 check(Object.keys(hard.path.stuck || {}).join() === HARD && !weeks((x) => (x.g === HARD && !x.back ? 1 : 3)).path.stuck, 'still too hard after two more tries: the parent is told, and only then');
 check(plays.slice(1).every((x) => hard.log.find((y) => y.stop === x.stop) === x), 'a game that comes back is the first one of its stop');
@@ -183,8 +187,8 @@ for (let n = 0; n < 1000; n++) {
   check(Object.values(r.path.times || {}).every((x) => x <= 2), 'a game came back three times');
   check(ids.filter((id) => r.path.done[id]).join() === ids.join() && ids.every((id, k) => !k || r.path.done[id] >= r.path.done[ids[k - 1]]), 'the stops were not finished in order');
   const perDay = {};
-  Object.values(r.path.done).forEach((d) => { perDay[d] = (perDay[d] || 0) + 1; });
-  check(Math.max(...Object.values(perDay)) <= (n % 2 === 0 ? 2 : 1), 'too many stops on one day');
+  STOPS.filter((s) => !s.prizes).forEach((s) => { const d = r.path.done[s.id]; perDay[d] = (perDay[d] || 0) + 1; });
+  check(n % 2 === 0 || Math.max(...Object.values(perDay)) === 1, 'two stops on one day, and she did not ask');
   if (bad.length > 20) break;
 }
 

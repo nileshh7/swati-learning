@@ -26,7 +26,7 @@ All the rules: [docs/rules.md](docs/rules.md)
 |---|---|
 | **Something broke** (symptom → cause → fix) | [docs/troubleshooting.md](docs/troubleshooting.md) |
 | What happened when she played (diary, server logs, clips) | [docs/logs.md](docs/logs.md) |
-| **Her path**: one stop a day with all subjects, its rules, making the next week | [docs/path.md](docs/path.md) |
+| **Her path**: one stop a day (more when she asks) with all subjects, its rules, making the next week | [docs/path.md](docs/path.md) |
 | How Mithu teaches: bites, Hindi sandwich, help ladders, Hindi fading | [docs/teaching-method.md](docs/teaching-method.md) |
 | Making a story or homework lesson, step by step | [docs/making-stories.md](docs/making-stories.md) |
 | Mithu's voice: recording, queueing lines, wording rules | [docs/voice.md](docs/voice.md) |

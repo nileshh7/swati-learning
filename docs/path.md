@@ -12,9 +12,9 @@ Code: `app/lessons/path.js` (the stops: what she plays), `app/path.js` (the rule
 2. **English**, the longest part.
 3. **Hindi or EVS.** While there is Hindi homework, Hindi comes every day and EVS is a short extra on two days.
 4. **Maths last.** She is quick at it, so she stops with a smile.
-5. "Well done! You finished your stop. **See you tomorrow!**" One more stop is possible the same day, if she asks for it. Then it rests until tomorrow.
+5. "Well done! You finished your stop!" **One more stop** is there for her, as often as she asks. There is no wall after two stops (the parent, 2 Jan 2027: she had done two, and the treasure she had worked for stayed shut).
 
-**After five stops or so (the parent says where), a treasure stop:** a mix of the week (at most 5 of her mistakes, then quick questions of every subject), two sentences of her own for her notebook, and a box with a sticker.
+**After five stops or so (the parent says where), a treasure stop**, open at once on the day she gets to it: a mix of the week (at most 5 of her mistakes, then quick questions of every subject), two sentences of her own for her notebook, and a box with a sticker.
 
 **One hard thing a day, between easy ones** (the parent, 31 Dec: do not exhaust her). Speaking grows in small steps: `teaching-method.md`, "Speaking in small steps".
 

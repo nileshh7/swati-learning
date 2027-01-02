@@ -44,6 +44,8 @@ A part ends with one or two short games: the past tense match (`tenseGame`), pic
 
 Three pictures, about 2 minutes. The steps: after Mithu → reads alone → **finishes his sentence (now)** → one sentence of her own → two about a picture → three pictures → a whole story. One step up only when 4 of 5 are right on two days. **No page asks for a whole story before that.**
 
+**Harder, but step by step** (the parent, 1 Jan 2027). The app looks at that rule itself (`helpFor` in `english-say-it.js`): in part 3 and 4 Mithu says only the end ("An apple!") when she was ready on her last two days, else he still says the whole sentence first. She can go back to more help the same way. A new part with a harder step uses the same rule.
+
 **A finished game gives 2 stars or 3, never 1.** One star frustrated her (the parent, 31 Dec). No mistake: 3 stars. How many mistakes she made is in the log and the report, and a game that was too hard still comes back.
 
 **Speaking never costs a star**, in any game (`miss()` in `speak`: a mistake that is also `free`). The log and the report still show it.

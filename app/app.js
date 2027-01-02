@@ -693,6 +693,7 @@ async function renderPlay(ref, u, trip = null) {
     memory,
     left,
     picks: stories.filter((s) => s.id === unit.story).pop()?.picks, // what she chose for this story before
+    runs: reports[ref.key], // how she did in this lesson until now (unit.draw)
     endButtons: trip && (() => (more() >= 0 ? [[`${ic('map')} Path`, 'map', 'btn-soft'], [`Next ${ic('play')}`, 'next']] : [[`${trip.again ? 'OK' : 'Finish'} ${ic('check')}`, 'map']])),
     onAnswer: (entry) => {
       if (!entry.ok) missed++;

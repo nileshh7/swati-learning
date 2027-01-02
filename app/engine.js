@@ -609,8 +609,9 @@ export async function playUnit(root, unit, ctx) {
   // ctx.left: she left this lesson half-way, and goes on. What ctx.onPlace told last: her page and all she had done.
   const left = ctx.left || {};
   // picks: what she chose for her own story (pick pages), also from an earlier part of it (ctx.picks).
-  // unit.draw: what chance chooses instead, anew at each start (which sentence is true); kept when she goes on.
-  const me = { picks: { ...ctx.picks, ...unit.draw?.(), ...left.picks }, stopped: false, mistakes: 0, free: left.free || 0, talkMs: { en: 0, hi: 0, ...left.talkMs }, hiPress: left.hiPress || 0, wrongRow: 0, rightRow: 0, easy: false, hard: false };
+  // unit.draw: what chance chooses instead, anew at each start (which sentence is true), or how she did before (ctx.runs: the kept
+  // sessions of this lesson; help: how much Mithu helps, lessons/english-say-it.js). Kept when she goes on.
+  const me = { picks: { ...ctx.picks, ...unit.draw?.(ctx.runs), ...left.picks }, stopped: false, mistakes: 0, free: left.free || 0, talkMs: { en: 0, hi: 0, ...left.talkMs }, hiPress: left.hiPress || 0, wrongRow: 0, rightRow: 0, easy: false, hard: false };
   run = me;
   // Which words she already knows in English (ctx.memory, kept with her progress): their Hindi is left out.
   const mem = ctx.memory || null;
@@ -3012,7 +3013,7 @@ export async function playUnit(root, unit, ctx) {
   me.gen = 0;
   const startAt = firstPage(Math.min(left.at || 0, unit.steps.length - 1));
   // The size of her screen is noted, so a page can be looked at the way she sees it.
-  vlog({ ev: 'unit-start', unit: unit.id, from: startAt + 1, screen: `${innerWidth}x${innerHeight}` });
+  vlog({ ev: 'unit-start', unit: unit.id, from: startAt + 1, screen: `${innerWidth}x${innerHeight}`, ...(me.picks.help && { help: me.picks.help }) });
   // An adventure left half-way starts again at the page (in a story: the sentence) where she stopped.
   spot = startAt;
   if (startAt > 0) await waitFor(talk((SAYS[unit.lang] || SAYS.en).recap));

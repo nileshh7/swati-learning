@@ -7,6 +7,7 @@
 // 3  the rules (app/path.js), played through: a week that goes well, one more stop a day, a game that is too hard,
 //    games she closes, a quick check that finds gaps, new stops, and a thousand made-up children
 // 4  the questions that come back: the warm-up and the treasure's mix
+// 5  Say it with Mithu gets harder only when she is ready
 import { existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import './browser_stub.mjs';
@@ -14,6 +15,7 @@ import { stepLines, chosen, everyWay } from '../app/engine.js';
 import { LESSONS } from '../app/lessons/index.js';
 import { pic } from '../app/pictures.js';
 import { BACK } from '../app/lessons/path.js';
+import { helpFor } from '../app/lessons/english-say-it.js';
 import { STOPS, STICKERS, MIX, splitGame, gamesOf, stopNow, dayState, giveStops, comeBack, tooHard, played, closed, finishStops, questionsOf, dueOf, alone, mixOf } from '../app/path.js';
 
 const root = resolve(dirname(process.argv[1]), '..');
@@ -212,6 +214,32 @@ for (let n = 0; n < 300; n++) {
 }
 const due = dueOf({ 'Hindi|homework': [{ rid: all.find((q) => q.key === 'Hindi|homework').step.rid, day: '2027-01-02' }], 'English|homework': [{ rid: all.find((q) => q.key === 'English|homework').step.rid, day: '2027-01-01' }, { rid: 'gone' }] }, questions);
 check(due.length === 2 && due[0].key === 'English|homework', 'the oldest mistake comes first, and a question that is gone is left out');
+
+// ---------- 5: harder only when she is ready ----------
+// A session: the day, the game, and a letter for each sentence: y by herself, n with Mithu, q quiet, m the microphone did not work.
+const sat = (day, unit, row, more = {}) => ({ date: `${DAY(day)}T12:00:00.000Z`, unit, ...more, log: [{ skill: 'answer', ok: false, first: 'x' }, ...[...row].map((c) => ({ skill: 'speak', ok: 'ym'.includes(c), first: 'yn'.includes(c) ? 'the cat sleeps' : null }))] });
+for (const [want, why, ...runs] of [
+  ['more', 'nothing played yet'],
+  ['more', 'one good day is not enough', sat(0, '1', 'yyy')],
+  ['less', 'two good days', sat(0, '1', 'yyy'), sat(1, '2', 'yyy')],
+  ['less', '5 of 6', sat(0, '1', 'yny'), sat(3, '2', 'yyy')],
+  ['more', '4 of 6', sat(0, '1', 'yny'), sat(1, '2', 'yqy')],
+  ['more', 'two games on one day are one day', sat(0, '1', 'yyy'), sat(0, '2', 'yyy')],
+  ['more', 'the second time on a day does not count', sat(0, '1', 'nnn'), sat(0, '1', 'yyy'), sat(1, '2', 'yyy')],
+  ['more', 'a game she left does not count', sat(0, '1', 'yyy'), sat(1, '2', 'yyy', { quit: true })],
+  ['more', 'a day without a microphone is no good day', sat(0, '1', 'yyy'), sat(1, '2', 'mmm')],
+  ['less', 'and no bad day', sat(0, '1', 'yyy'), sat(1, '2', 'mmm'), sat(2, '2', 'yyy')],
+  ['more', 'the harder step was too hard: more help again', sat(0, '1', 'yyy'), sat(1, '2', 'yyy'), sat(2, '3', 'nny')],
+  ['less', 'two stops on one day: the newest game counts', sat(0, '1', 'nyn'), sat(0, '2', 'yyy'), sat(0, '2', 'yyy'), sat(1, '3', 'yyy')],
+  ['more', 'after two stops on one day there is still one day', sat(0, '1', 'nyn'), sat(0, '2', 'yyy'), sat(0, '2', 'yyy')],
+  ['less', 'only the last two days count', sat(0, '1', 'nnn'), sat(1, '2', 'yyy'), sat(2, '3', 'yyy')],
+]) check(helpFor(runs) === want, `Say it with Mithu, ${why}: ${helpFor(runs)} help, not ${want}`);
+for (const id of ['say-3', 'say-4']) {
+  const u = unitOf(`English|say-it:${id}`);
+  const says = (help) => u.steps.map((st) => chosen(st, { help })).filter((st) => st.type === 'choose').map((st) => st.after.say);
+  const whole = u.steps.filter((st) => st.kind === 'frame').map((st) => st.text);
+  check(u.draw([]).help === 'more' && says('more').join() === whole.join() && says('less').every((t, k) => t !== whole[k] && whole[k].toLowerCase().endsWith(t.toLowerCase().replace('!', '.'))), `${id}: Mithu says the whole sentence, or only its end`);
+}
 
 console.log(bad.length ? `\n${bad.length} to fix:\n- ${[...new Set(bad)].slice(0, 40).join('\n- ')}` : '\nnothing to fix');
 process.exitCode = bad.length ? 1 : 0;

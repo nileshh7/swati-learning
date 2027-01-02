@@ -142,6 +142,8 @@ def _fits(texts, ask):
     near = lambda w: w in words or any(start(w) == start(x) and difflib.SequenceMatcher(None, w, x).ratio() >= 0.75 for x in words)
     if ask.get("kind") == "read" and ask.get("text"):
         return all(near(w) for w in re.findall(r"[a-z']+", str(ask["text"]).lower()))
+    if ask.get("kind") == "frame" and ask.get("text"):  # "Say it with Mithu": little words may be missing. On 2 Jan "The girl reads" came back as "doggal reads"
+        return all(near(w) for w in re.findall(r"[a-z']+", str(ask["text"]).lower()) if w not in ("the", "a", "an", "is"))
     if ask.get("kind") == "echo" and ask.get("text"):  # "Say it with me": the app takes 6 of 10 words (engine.js)
         want = re.findall(r"[a-z']+", str(ask["text"]).lower())
         return sum(near(w) for w in want) >= 0.6 * len(want)

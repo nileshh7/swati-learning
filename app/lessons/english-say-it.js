@@ -6,25 +6,44 @@
 // after a wrong or a quiet try they say it together. Three pictures, about 2 minutes, never more.
 //   say-1   3 words (The cat sleeps.)            Mithu says the sentence first
 //   say-2   4 words with "is"                    Mithu says the sentence first
-//   say-3   4 or 5 words                         he says only the end (An apple!), she makes the sentence
-//   say-4   5 words with "has a" ("a" gets lost when she speaks)
-// The next step (a sentence with no beginning from Mithu) only when 4 of 5 are right on two days.
+//   say-3   4 or 5 words                         he says only the end (An apple!), she makes the sentence: when she is ready
+//   say-4   5 words with "has a" ("a" gets lost when she speaks): the same
+// Harder, but step by step (the parent, 1 Jan 2027): say-3 and say-4 look at how she did (helpFor). Not ready yet: Mithu says the
+// whole sentence first, as in say-1 and say-2. The next step (a sentence with no beginning from Mithu) goes by the same rule.
 const E = (id, e, x, y, s, more = {}) => ({ id, e, x, y, s, ...more });
 const S = (id, shape, x, y, w, h, more = {}) => ({ id, shape, x, y, w, h, ...more });
+// How much Mithu helps now: 'less' when she said 4 of 5 sentences by herself (right on the first try) on the last two days she
+// played this, else 'more'. runs: the kept sessions of this lesson (the report), the oldest first. Of a day the newest game counts
+// (after two stops on one day: the harder one), and only its first time: the second time she has just heard it. A page where the microphone did not work says nothing about her
+// (no mistake, and nothing heard).
+export function helpFor(runs = []) {
+  const days = new Map();
+  for (const r of runs.filter((x) => !x.quit)) {
+    const day = new Date(r.date).toDateString();
+    const own = r.log.filter((e) => e.skill === 'speak' && !(e.ok && e.first == null));
+    if (!days.has(day)) days.set(day, { games: new Set(), said: [] });
+    const now = days.get(day);
+    if (own.length && !now.games.has(r.unit)) { now.games.add(r.unit); now.said = own; }
+  }
+  const said = [...days.values()].map((d) => d.said).filter((list) => list.length).slice(-2);
+  const all = said.flat();
+  return said.length === 2 && all.length >= 5 && all.filter((e) => e.ok).length >= 0.8 * all.length ? 'less' : 'more';
+}
 const slug = (t) => t.toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '');
 
 // q, hi: the question; ways: [[words, picture], [the other words, picture]], the right one first; text: her sentence;
-// begin: what Mithu says of it; heard: what he says after the tap; longer: the same, a little longer.
-const page = (n, { scene, q, hi, ways, text, begin, heard = text, longer }) => [
-  {
+// begin: what Mithu says of it; end: what he says after the tap when she needs less help (else the whole sentence);
+// longer: the same, a little longer.
+const page = (n, { scene, q, hi, ways, text, begin, end, longer }) => {
+  const ask = (say) => ({
     type: 'choose', ladder: true, skill: 'answer', rid: `sy-${slug(text)}`, label: `chooses: ${q} ${ways[0][0]}`, bg: 'paper', scene, say: q, sayHi: hi,
-    options: ways.map(([w]) => w), pics: Object.fromEntries(ways), answer: ways[0][0], hint: text, after: { say: heard },
-  },
-  {
+    options: ways.map(([w]) => w), pics: Object.fromEntries(ways), answer: ways[0][0], hint: text, after: { say },
+  });
+  return [end ? { by: 'help', of: { more: ask(text), less: ask(end) } } : ask(text), {
     type: 'speak', kind: 'frame', skill: 'speak', rid: `sy-say-${slug(text)}`, label: `finishes: ${text}`, bg: 'paper', scene, text, begin, longer, part: [n, 3],
     say: 'Now you say it!', sayHi: 'अब तुम बोलो! पूरा वाक्य बोलो।',
-  },
-];
+  }];
+};
 const pic = (name) => [E('pic', name, 50, 48, 62, { p: 1 })];
 
 const units = [
@@ -67,36 +86,36 @@ const units = [
     ],
   },
   {
-    id: 'say-3', icon: '#girl-apple', title: 'Say it with Mithu 3', needs: 'say-2',
+    id: 'say-3', icon: '#girl-apple', title: 'Say it with Mithu 3', needs: 'say-2', draw: (runs) => ({ help: helpFor(runs) }),
     steps: [
       ...page(1, {
         scene: pic('#girl-apple'), q: 'What does the girl eat?', hi: 'लड़की क्या खाती है?',
-        ways: [['an apple', '#apple'], ['a banana', '#banana']], text: 'The girl eats an apple.', begin: 'The girl eats …', heard: 'An apple!', longer: 'Yes! The girl eats a red apple.',
+        ways: [['an apple', '#apple'], ['a banana', '#banana']], text: 'The girl eats an apple.', begin: 'The girl eats …', end: 'An apple!', longer: 'Yes! The girl eats a red apple.',
       }),
       ...page(2, {
         scene: pic('#boy-kick'), q: 'What does the boy kick?', hi: 'लड़का किसे kick करता है?',
-        ways: [['the ball', '#football'], ['the box', '#box']], text: 'The boy kicks the ball.', begin: 'The boy kicks …', heard: 'The ball!', longer: 'Yes! The boy runs and kicks the ball.',
+        ways: [['the ball', '#football'], ['the box', '#box']], text: 'The boy kicks the ball.', begin: 'The boy kicks …', end: 'The ball!', longer: 'Yes! The boy runs and kicks the ball.',
       }),
       ...page(3, {
         scene: pic('#girl-guitar'), q: 'What does she play?', hi: 'वो क्या बजाती है?',
-        ways: [['the guitar', '#girl-guitar'], ['the drum', '#drum']], text: 'She plays the guitar.', begin: 'She plays …', heard: 'The guitar!', longer: 'Yes! She sits and plays the guitar.',
+        ways: [['the guitar', '#girl-guitar'], ['the drum', '#drum']], text: 'She plays the guitar.', begin: 'She plays …', end: 'The guitar!', longer: 'Yes! She sits and plays the guitar.',
       }),
     ],
   },
   {
-    id: 'say-4', icon: '#man-dog', title: 'Say it with Mithu 4', needs: 'say-3',
+    id: 'say-4', icon: '#man-dog', title: 'Say it with Mithu 4', needs: 'say-3', draw: (runs) => ({ help: helpFor(runs) }),
     steps: [
       ...page(1, {
         scene: pic('#man-dog'), q: 'What does the man have?', hi: 'आदमी के पास क्या है?',
-        ways: [['a dog', '#dog'], ['a cat', '#cat']], text: 'The man has a dog.', begin: 'The man has …', heard: 'A dog!', longer: 'Yes! The man has a little dog.',
+        ways: [['a dog', '#dog'], ['a cat', '#cat']], text: 'The man has a dog.', begin: 'The man has …', end: 'A dog!', longer: 'Yes! The man has a little dog.',
       }),
       ...page(2, {
         scene: pic('#girl-gift'), q: 'What does the girl have?', hi: 'लड़की के पास क्या है?',
-        ways: [['a gift', '#gift'], ['a kite', '#kite']], text: 'The girl has a gift.', begin: 'The girl has …', heard: 'A gift!', longer: 'Yes! The girl has a big gift.',
+        ways: [['a gift', '#gift'], ['a kite', '#kite']], text: 'The girl has a gift.', begin: 'The girl has …', end: 'A gift!', longer: 'Yes! The girl has a big gift.',
       }),
       ...page(3, {
         scene: pic('#dog-ball'), q: 'What does the dog have?', hi: 'कुत्ते के पास क्या है?',
-        ways: [['a ball', '#ball-red'], ['a hat', '#cap']], text: 'The dog has a ball.', begin: 'The dog has …', heard: 'A ball!', longer: 'Yes! The dog has a big ball.',
+        ways: [['a ball', '#ball-red'], ['a hat', '#cap']], text: 'The dog has a ball.', begin: 'The dog has …', end: 'A ball!', longer: 'Yes! The dog has a big ball.',
       }),
     ],
   },

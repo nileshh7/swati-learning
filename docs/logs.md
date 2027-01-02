@@ -18,7 +18,7 @@ One JSON object per line: `{at, who, device, ev, ...}`. Test runs (`__fast`) are
 
 | `ev` | fields | tells you |
 |---|---|---|
-| `unit-start` | `unit`, `from`, `screen` | a part opened: the page she begins at (more than 1: she goes on where she stopped), and the size of her screen. Look at a page in that size to see what she sees. |
+| `unit-start` | `unit`, `from`, `screen`, `help` | a part opened: the page she begins at (more than 1: she goes on where she stopped), and the size of her screen. Look at a page in that size to see what she sees. `help` (Say it with Mithu 3 and 4): `less` = she was ready for the harder step, `more` = not yet. |
 | `played` | `src` (saved/live/browser), `delayMs`, `lengthMs`, `rate`, `text` | each line Mithu said. `lengthMs` well under normal means it was cut off (she pressed or tapped). `delayMs` over 1.5 s means a slow start. |
 | `away` / `back` | `unit`, `n`, `of`, `seconds` | she left the app in the middle of page `n` (locked the phone, another app), or came back to it. No `back` and no `quit`: the app was closed there. `seconds` = how long the page had been open. |
 | `step` | `unit`, `n`, `of`, `type`, `label`, `seconds`, `tries`, `quit`, `nav`, `again` | each page; `quit: true` = she left here |
